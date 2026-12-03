@@ -156,8 +156,16 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
 - Activities matched by code (stable across re-exports), not internal IDs
 
 **Review workflow**
-- Attach notes with severity tags (Query / Risk / Logic Issue / Resolved) to any activity;
+- Attach notes with severity tags (Query / Risk / Logic Issue) to any activity;
   flags show across every view, persisted in your browser per project
+- **Notes carry forward across submissions.** A note is tied to the activity's code, so when the
+  next draft of the programme is opened its notes are already there. Each note is **Open** or
+  **Closed** (you close it, by hand: the app never decides) and remembers the file it was raised
+  in and the one that closed it. A note whose activity code is not in the open file is never
+  lost: it appears under **Unmatched notes** at the top of the Review page, where you can close
+  it, re-link it to another activity, or delete it. The Gantt's Notes filter has Open and
+  Closed; closed notes are drawn only while it is set to Any or Closed. Notes stay in this
+  browser, matched by project name; they are never uploaded
 - Export an annotated Review Report (.xlsx), a full schedule workbook, or filtered CSVs
 - The app remembers your last opened file (browser-local) for one-click reopening
 

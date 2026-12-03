@@ -4,6 +4,31 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.17.0] - 2026-12-03
+
+### Added
+- **Review notes carry forward across submissions.** Notes are now tied to the activity code
+  (a P6 `task_id` can change between exports), so opening the next draft of a programme brings
+  the previous draft's notes with it, on the same activities.
+- Each note has a status, **Open** or **Closed**, set by the reviewer with one click in the
+  note editor (nothing closes a note automatically), and remembers the file and data date it
+  was raised in and, once closed, the one that closed it.
+- **Unmatched notes** at the top of the Review page: notes on activity codes that are not in
+  the open file are listed, never dropped. Close, reopen, re-link to another activity (refused
+  if that activity already has a note) or delete them. They come back by themselves when a
+  later file contains the code again.
+- The Gantt Notes filter gains Open and Closed. Closed notes are not drawn on the chart unless
+  the filter is Any or Closed; the Review page lists open notes first; the Review Report
+  (.xlsx) and the per-note text export carry status and provenance, and the report adds an
+  Unmatched notes sheet.
+
+### Changed
+- The `Resolved` severity is now the Closed status. Existing notes migrate automatically the
+  first time a file of their project is opened: a `Resolved` note becomes a closed note, a
+  note on an id that is not in that file becomes an unmatched note, and nothing is lost. The
+  notes' storage in this browser changed format (version 2); older versions of XERlock cannot
+  read it.
+
 ## [1.16.0] - 2026-12-03
 
 ### Changed
