@@ -1,12 +1,37 @@
-const PREFIX = 'schedule-app:annotations:'
+// The reviewer's notes on activities. This module owns the store; nothing else knows its
+// format.
+//
+// Persisted: keyed by the activity CODE (`task_code`), which survives a re-export, where
+// the P6 `task_id` may be renumbered. An activity whose code is empty or shared gets the
+// key `#<task_id>` instead, which re-matches only while that id exists.
+// In memory (what every view reads): keyed by the open file's `task_id`.
+// A note whose code is not in the open file is never dropped: it is returned as
+// `unmatched`, for the Review page to list.
 
-export type Severity = 'query' | 'risk' | 'logic' | 'resolved'
+import type { Schedule } from '../types/schedule'
+
+const PREFIX = 'schedule-app:annotations:'
+const STORE_VERSION = 2
+
+export type Severity = 'query' | 'risk' | 'logic'
+export type NoteStatus = 'open' | 'closed'
+
+/** Which submission a note was raised or closed in. */
+export interface Provenance {
+  file: string
+  dataDate: string | null
+  /** A note that predates 1.17 was moved here from the old store, not raised in `file`. */
+  migrated?: boolean
+}
 
 export interface Annotation {
   /** null for a note saved without a severity flag. */
   severity: Severity | null
   note: string
+  status: NoteStatus
   updatedAt: number
+  raisedIn: Provenance
+  closedIn?: Provenance
   /** Present while the note's callout is shown on the Gantt: its offset in pixels from
    *  the bar's finish end, so it follows the bar through zoom and scroll. */
   callout?: CalloutOffset
@@ -17,78 +42,215 @@ export interface CalloutOffset { dx: number; dy: number }
 /** Where a newly opened callout sits: just right of the bar end, a little below it. */
 export const DEFAULT_CALLOUT: CalloutOffset = { dx: 18, dy: 10 }
 
-/** task_id -> annotation. Keys are strings once round-tripped through JSON. */
+/** task_id -> annotation, for the file that is open. */
 export type Annotations = Record<string, Annotation>
 
-export const SEVERITIES: readonly Severity[] = ['query', 'risk', 'logic', 'resolved']
-export const SEVERITY_LABELS: Record<string, string> = { query: 'Query', risk: 'Risk', logic: 'Logic Issue', resolved: 'Resolved' }
+/** A note whose activity code is not in the open file. */
+export interface UnmatchedNote extends Annotation { code: string }
 
-// The Gantt's notes filter: every noted activity, one severity, or notes saved without one.
-export type NoteFilter = '' | 'any' | 'unflagged' | Severity
+export interface NotesView { annotations: Annotations; unmatched: UnmatchedNote[] }
+
+/** What a note operation needs to know about the open file. */
+export interface NoteSession {
+  projectKey: string
+  file: string
+  dataDate: string | null
+  codeById: Record<number, string>
+  idByCode: Record<string, number>
+}
+
+export const SEVERITIES: readonly Severity[] = ['query', 'risk', 'logic']
+export const SEVERITY_LABELS: Record<string, string> = { query: 'Query', risk: 'Risk', logic: 'Logic Issue' }
+export const NOTE_STATUS_LABELS: Record<NoteStatus, string> = { open: 'Open', closed: 'Closed' }
+
+// The Gantt's notes filter: every noted activity, one status, one severity, or notes saved
+// without a severity.
+export type NoteFilter = '' | 'any' | 'open' | 'closed' | 'unflagged' | Severity
 
 export const NOTE_FILTER_LABELS: Record<Exclude<NoteFilter, ''>, string> = {
-  any: 'Any note', ...SEVERITY_LABELS, unflagged: 'No severity',
+  any: 'Any note', open: 'Open', closed: 'Closed', ...SEVERITY_LABELS, unflagged: 'No severity',
 } as Record<Exclude<NoteFilter, ''>, string>
 
 export function matchesNoteFilter(a: Annotation | undefined, f: NoteFilter): boolean {
   if (!f) return true
   if (!a) return false
   if (f === 'any') return true
+  if (f === 'open' || f === 'closed') return a.status === f
   if (f === 'unflagged') return a.severity === null
   return a.severity === f
 }
 
-function keyFor(projectKey: string | null | undefined): string {
-  return PREFIX + (projectKey || 'default')
+type Notes = Record<string, Annotation>
+
+function storageKey(projectKey: string): string {
+  return PREFIX + projectKey
 }
 
-export function loadAnnotations(projectKey: string | null | undefined): Annotations {
+function readRaw(projectKey: string): unknown {
   try {
-    const raw = localStorage.getItem(keyFor(projectKey))
-    return raw ? (JSON.parse(raw) as Annotations) : {}
+    const raw = localStorage.getItem(storageKey(projectKey))
+    return raw ? JSON.parse(raw) : null
   } catch {
-    return {}
+    return null
   }
 }
 
-function persist(projectKey: string | null | undefined, annotations: Annotations): void {
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return typeof x === 'object' && x !== null && !Array.isArray(x)
+}
+
+function readNotes(projectKey: string): Notes {
+  const raw = readRaw(projectKey)
+  return isRecord(raw) && raw.v === STORE_VERSION && isRecord(raw.notes) ? (raw.notes as Notes) : {}
+}
+
+function persist(projectKey: string, notes: Notes): void {
   try {
-    localStorage.setItem(keyFor(projectKey), JSON.stringify(annotations))
+    localStorage.setItem(storageKey(projectKey), JSON.stringify({ v: STORE_VERSION, notes }))
   } catch {
-    // Quota exceeded or storage unavailable — annotations just won't persist across reloads.
+    // Quota exceeded or storage unavailable — notes just won't persist across reloads.
   }
+}
+
+/** The pre-1.17 store: `{ [task_id]: { severity, note, updatedAt, callout? } }`. */
+function migrate(old: Record<string, unknown>, s: NoteSession): Notes {
+  const notes: Notes = {}
+  for (const [id, v] of Object.entries(old)) {
+    if (!isRecord(v)) continue
+    const closed = v.severity === 'resolved'
+    const sev = v.severity === 'query' || v.severity === 'risk' || v.severity === 'logic' ? v.severity : null
+    const key = s.codeById[Number(id)] ?? `#${id}`
+    notes[key] = {
+      severity: sev,
+      note: typeof v.note === 'string' ? v.note : '',
+      status: closed ? 'closed' : 'open',
+      updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
+      raisedIn: { file: s.file, dataDate: s.dataDate, migrated: true },
+      ...(isRecord(v.callout) ? { callout: v.callout as unknown as CalloutOffset } : {}),
+    }
+  }
+  return notes
+}
+
+function view(s: NoteSession, notes: Notes): NotesView {
+  const annotations: Annotations = {}
+  const unmatched: UnmatchedNote[] = []
+  for (const [key, n] of Object.entries(notes)) {
+    const id = s.idByCode[key]
+    if (id === undefined) unmatched.push({ ...n, code: key })
+    else annotations[id] = n
+  }
+  return { annotations, unmatched }
+}
+
+/**
+ * Open the notes for a file just loaded: the session every later call needs, the notes
+ * that belong to this file's activities, and those that do not. Converts a pre-1.17 store
+ * the first time it sees one.
+ */
+export function openNotes(schedule: Schedule, file: string): { session: NoteSession } & NotesView {
+  const counts = new Map<string, number>()
+  for (const a of schedule.activities) counts.set(a.task_code, (counts.get(a.task_code) || 0) + 1)
+  const codeById: Record<number, string> = {}
+  const idByCode: Record<string, number> = {}
+  for (const a of schedule.activities) {
+    const key = a.task_code && counts.get(a.task_code) === 1 ? a.task_code : `#${a.task_id}`
+    codeById[a.task_id] = key
+    idByCode[key] = a.task_id
+  }
+  const session: NoteSession = {
+    projectKey: schedule.project.proj_short_name || 'default',
+    file,
+    dataDate: schedule.project.data_date ?? null,
+    codeById,
+    idByCode,
+  }
+  const raw = readRaw(session.projectKey)
+  let notes: Notes
+  if (isRecord(raw) && raw.v === STORE_VERSION) {
+    notes = readNotes(session.projectKey)
+  } else if (isRecord(raw)) {
+    notes = migrate(raw, session)
+    persist(session.projectKey, notes)
+  } else {
+    notes = {}
+  }
+  return { session, ...view(session, notes) }
+}
+
+function provenance(s: NoteSession): Provenance {
+  return { file: s.file, dataDate: s.dataDate }
+}
+
+/** Run one change against the stored notes and return the resulting view. */
+function change(s: NoteSession, fn: (notes: Notes) => void): NotesView {
+  const notes = readNotes(s.projectKey)
+  fn(notes)
+  persist(s.projectKey, notes)
+  return view(s, notes)
+}
+
+function close(n: Annotation, status: NoteStatus, s: NoteSession): void {
+  n.status = status
+  if (status === 'closed') n.closedIn = provenance(s)
+  else delete n.closedIn
 }
 
 export function saveAnnotation(
-  projectKey: string | null | undefined,
-  taskId: number | string,
+  s: NoteSession,
+  taskId: number,
   { severity, note }: { severity: Severity | null; note: string },
-): Annotations {
-  const all = loadAnnotations(projectKey)
-  // Editing the text keeps the callout where the reviewer put it.
-  all[taskId] = { ...all[taskId], severity, note, updatedAt: Date.now() }
-  persist(projectKey, all)
-  return all
+): NotesView {
+  return change(s, notes => {
+    const key = s.codeById[taskId]
+    if (key === undefined) return
+    const prev = notes[key]
+    // Editing the text keeps the status, where it was raised and the callout.
+    notes[key] = prev
+      ? { ...prev, severity, note, updatedAt: Date.now() }
+      : { severity, note, status: 'open', updatedAt: Date.now(), raisedIn: provenance(s) }
+  })
 }
 
-export function removeAnnotation(projectKey: string | null | undefined, taskId: number | string): Annotations {
-  const all = loadAnnotations(projectKey)
-  delete all[taskId]
-  persist(projectKey, all)
-  return all
+export function removeAnnotation(s: NoteSession, taskId: number): NotesView {
+  return change(s, notes => { delete notes[s.codeById[taskId]] })
 }
 
 /** Show (with an offset) or hide (null) a note's callout. No-op for an unannotated task. */
-export function setCallout(
-  projectKey: string | null | undefined,
-  taskId: number | string,
-  callout: CalloutOffset | null,
-): Annotations {
-  const all = loadAnnotations(projectKey)
-  const a = all[taskId]
-  if (!a) return all
-  if (callout) a.callout = { dx: Math.round(callout.dx), dy: Math.round(callout.dy) }
-  else delete a.callout
-  persist(projectKey, all)
-  return all
+export function setCallout(s: NoteSession, taskId: number, callout: CalloutOffset | null): NotesView {
+  return change(s, notes => {
+    const n = notes[s.codeById[taskId]]
+    if (!n) return
+    if (callout) n.callout = { dx: Math.round(callout.dx), dy: Math.round(callout.dy) }
+    else delete n.callout
+  })
+}
+
+/** Close (recording this file as where) or reopen a note. */
+export function setStatus(s: NoteSession, taskId: number, status: NoteStatus): NotesView {
+  return change(s, notes => {
+    const n = notes[s.codeById[taskId]]
+    if (n) close(n, status, s)
+  })
+}
+
+export function setUnmatchedStatus(s: NoteSession, code: string, status: NoteStatus): NotesView {
+  return change(s, notes => {
+    const n = notes[code]
+    if (n) close(n, status, s)
+  })
+}
+
+export function deleteUnmatched(s: NoteSession, code: string): NotesView {
+  return change(s, notes => { delete notes[code] })
+}
+
+/** Move an unmatched note onto an activity of the open file; refused if it already has a note. */
+export function relinkUnmatched(s: NoteSession, code: string, taskId: number): NotesView | { error: string } {
+  const target = s.codeById[taskId]
+  if (target === undefined) return { error: 'That activity is not in this file.' }
+  const notes = readNotes(s.projectKey)
+  if (!notes[code]) return { error: 'That note no longer exists.' }
+  if (notes[target]) return { error: 'That activity already has a note. Close or remove it first.' }
+  return change(s, n => { n[target] = n[code]; delete n[code] })
 }
