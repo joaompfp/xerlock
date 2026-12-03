@@ -1,7 +1,7 @@
 import { statusLabel, formatDate, formatFloat } from './format'
 import { SEVERITY_LABELS } from './annotations'
 import { relTypeLabel, displayStart, displayEnd } from './p6'
-import type { Annotation, Annotations } from './annotations'
+import { provenanceText, type Annotation, type Annotations, type UnmatchedNote } from './annotations'
 import type { Activity, Schedule, WbsNode } from '../types/schedule'
 import type { Workbook, Worksheet, Column } from 'exceljs'
 
@@ -232,7 +232,7 @@ export async function exportWorkbook(data: Schedule): Promise<void> {
  * schedule data (dates, float, WBS) alongside the note so the report stands
  * on its own without needing the app open.
  */
-export async function exportReviewReport(data: Schedule, annotations: Annotations): Promise<void> {
+export async function exportReviewReport(data: Schedule, annotations: Annotations, unmatched: UnmatchedNote[] = []): Promise<void> {
   const wb = await newWorkbook()
   const actLookup = new Map(data.activities.map(a => [a.task_id, a]))
   const wbsLevelsMap = buildWbsLevelsMap(data.wbs_tree)
@@ -240,6 +240,7 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
   const ws = wb.addWorksheet('Review Report')
   ws.columns = [
     { header: 'Severity', key: 'severity', width: 13 },
+    { header: 'Status', key: 'status', width: 9 },
     { header: 'Activity ID', key: 'task_code', width: 14 },
     { header: 'Activity Name', key: 'task_name', width: 42 },
     { header: 'WBS Path', key: 'wbs_path', width: 40 },
@@ -250,15 +251,16 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
     // adjacent "Last updated" column, which always has content next to it.
     { header: 'Note', key: 'note', width: 60, style: { alignment: { wrapText: true, vertical: 'top' } } },
     { header: 'Last updated', key: 'updated', width: 16, style: { numFmt: 'dd-mmm-yy hh:mm' } },
+    { header: 'Raised / closed in', key: 'provenance', width: 44 },
   ]
 
-  ws.mergeCells('A1:I1')
+  ws.mergeCells('A1:K1')
   ws.getCell('A1').value = `Review Report — ${data.project.proj_short_name}`
   ws.getCell('A1').font = { bold: true, size: 14 }
-  ws.mergeCells('A2:I2')
+  ws.mergeCells('A2:K2')
   ws.getCell('A2').value =
     `${data.project.total_activities} activities · data date ${data.project.data_date ? formatDate(data.project.data_date) : 'unknown'} · ` +
-    `${Object.keys(annotations).length} annotated activities, generated ${new Date().toLocaleString('en-GB')}`
+    `${Object.keys(annotations).length} annotated activities (${Object.values(annotations).filter(a => a.status === 'open').length} open), ${unmatched.length} unmatched notes, generated ${new Date().toLocaleString('en-GB')}`
   ws.getCell('A2').font = { italic: true, color: { argb: 'FF6B7280' } }
   ws.addRow([])
 
@@ -284,6 +286,8 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
   entries.forEach(({ activity: a, ann }) => {
     const row = ws.addRow({
       severity: SEVERITY_LABELS[ann.severity ?? ''] || '—',
+      status: ann.status === 'closed' ? 'Closed' : 'Open',
+      provenance: provenanceText(ann),
       task_code: a.task_code,
       task_name: a.task_name,
       wbs_path: a.wbs_path || (wbsLevelsMap.get(a.wbs_id) || []).join(' / '),
@@ -300,6 +304,21 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
   })
   ws.autoFilter = { from: { row: headerRowNum, column: 1 }, to: { row: headerRowNum, column: ws.columns.length } }
 
+  if (unmatched.length) {
+    const us = wb.addWorksheet('Unmatched notes')
+    us.columns = [
+      { header: 'Activity ID (not in this file)', key: 'code', width: 28 },
+      { header: 'Severity', key: 'severity', width: 13 },
+      { header: 'Status', key: 'status', width: 9 },
+      { header: 'Note', key: 'note', width: 60, style: { alignment: { wrapText: true, vertical: 'top' } } },
+      { header: 'Raised / closed in', key: 'provenance', width: 44 },
+    ]
+    us.getRow(1).font = { bold: true }
+    for (const u of unmatched) {
+      us.addRow({ code: u.code, severity: SEVERITY_LABELS[u.severity ?? ''] || '—', status: u.status === 'closed' ? 'Closed' : 'Open', note: u.note, provenance: provenanceText(u) })
+    }
+  }
+
   await downloadWorkbook(wb, `${slug(data.project.proj_short_name)}-review-report.xlsx`)
 }
 
@@ -314,6 +333,7 @@ function formatNoteText(projectName: string | null | undefined, activity: Activi
     `Activity: ${activity.task_code} — ${activity.task_name}`,
     activity.wbs_path ? `WBS: ${activity.wbs_path}` : null,
     `Severity: ${SEVERITY_LABELS[annotation.severity ?? ''] || '—'}`,
+    `Status: ${annotation.status === 'closed' ? 'Closed' : 'Open'} (${provenanceText(annotation)})`,
     `Dates: ${formatDate(displayStart(activity))} → ${formatDate(displayEnd(activity))} · Float: ${formatFloat(activity.total_float_hrs, activity.calendar_hrs_per_day)}`,
     annotation.updatedAt ? `Logged: ${new Date(annotation.updatedAt).toLocaleString('en-GB')}` : null,
     '',

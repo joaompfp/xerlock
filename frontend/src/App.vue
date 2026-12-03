@@ -116,14 +116,14 @@
           <!-- The open view's legend, when it has one (the Gantt teleports its own here). -->
           <div id="sb-legend"></div>
           <div class="sb-actions">
-            <button v-if="annotationCount > 0" class="sb-load" :disabled="exporting" @click="doExport(() => exportReviewReport(data!, annotations))" title="Download the annotated Review Report (.xlsx)">
+            <button v-if="annotationCount > 0" class="sb-load" :disabled="exporting" @click="doExport(() => exportReviewReport(data!, annotations, unmatched))" title="Download the annotated Review Report (.xlsx)">
               {{ exportLabel('Review notes (' + annotationCount + ')') }}
             </button>
             <div class="tb-export">
               <button class="sb-load" :disabled="exporting" @click="exportMenuOpen = !exportMenuOpen" :aria-expanded="exportMenuOpen ? 'true' : 'false'">{{ exportLabel('Export') }} &#9662;</button>
               <div v-if="exportMenuOpen" class="popover popover-menu popover-above popover-stretch">
                 <button @click="exportMenuOpen = false; doExport(() => exportWorkbook(data!))">Schedule workbook (.xlsx)</button>
-                <button :disabled="annotationCount === 0" @click="exportMenuOpen = false; doExport(() => exportReviewReport(data!, annotations))">Review report (.xlsx)</button>
+                <button :disabled="annotationCount === 0" @click="exportMenuOpen = false; doExport(() => exportReviewReport(data!, annotations, unmatched))">Review report (.xlsx)</button>
               </div>
             </div>
           </div>
@@ -190,11 +190,15 @@
         <ReviewView
           :data="data"
           :annotations="annotations"
+          :unmatched="unmatched"
+          :relink-note="relinkUnmatchedNote"
           :filename="currentFilename"
           :compare-data="compareData"
           :compare-filename="compareFilename"
           :refresh-key="healthScore"
           @open="selectTab"
+          @unmatched-status="setUnmatchedNoteStatus"
+          @unmatched-delete="deleteUnmatchedNote"
         />
       </div>
 
@@ -422,7 +426,7 @@ import { formatDate, formatHours, statusLabel, isMilestone, formatFloat, timeAgo
 import { exportWorkbook, exportActivitiesCsv, exportReviewReport } from './utils/export'
 import { runChecks, weightedScore, loadHealthConfig } from './utils/healthChecks'
 import { loadLastFile, saveLastFile, clearLastFile, type LastFile, type StoredSchedule } from './utils/lastFile'
-import { openNotes, saveAnnotation, removeAnnotation, setCallout, setStatus, type Annotations, type CalloutOffset, type NoteSession, type NoteStatus, type NotesView, type Severity, type UnmatchedNote } from './utils/annotations'
+import { openNotes, saveAnnotation, removeAnnotation, setCallout, setStatus, setUnmatchedStatus, deleteUnmatched, relinkUnmatched, type Annotations, type CalloutOffset, type NoteSession, type NoteStatus, type NotesView, type Severity, type UnmatchedNote } from './utils/annotations'
 import { listSnapshots, saveSnapshot, getSnapshotData, deleteSnapshot, type SnapshotMeta } from './utils/snapshots'
 import { displayStart, displayEnd } from './utils/p6'
 import { buildWbsRollups, type WbsRollup } from './utils/wbs'
@@ -637,7 +641,7 @@ export default defineComponent({
       return this.data ? this.data.project.proj_short_name : null
     },
     annotationCount(): number {
-      return Object.keys(this.annotations).length
+      return Object.keys(this.annotations).length + this.unmatched.length
     },
   },
   methods: {
@@ -901,6 +905,20 @@ export default defineComponent({
     },
     removeAnnotationFor(taskId: number) {
       if (this.noteSession) this.applyNotes(removeAnnotation(this.noteSession, taskId))
+    },
+    setUnmatchedNoteStatus(code: string, status: NoteStatus) {
+      if (this.noteSession) this.applyNotes(setUnmatchedStatus(this.noteSession, code, status))
+    },
+    deleteUnmatchedNote(code: string) {
+      if (this.noteSession) this.applyNotes(deleteUnmatched(this.noteSession, code))
+    },
+    /** Returns an error message for the Review page to show, or null when the note moved. */
+    relinkUnmatchedNote(code: string, taskId: number): string | null {
+      if (!this.noteSession) return 'No file is open.'
+      const result = relinkUnmatched(this.noteSession, code, taskId)
+      if ('error' in result) return result.error
+      this.applyNotes(result)
+      return null
     },
     setCalloutFor(taskId: number, callout: CalloutOffset | null) {
       if (this.noteSession) this.applyNotes(setCallout(this.noteSession, taskId, callout))

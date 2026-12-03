@@ -17,6 +17,32 @@
       </div>
     </header>
 
+    <section v-if="unmatched.length" class="rv-section rv-unmatched">
+      <h3>Unmatched notes <em>{{ unmatched.length }}</em></h3>
+      <p class="rv-hint">These notes are on activity codes that are not in this file. Close one, re-link it to another activity, or delete it.</p>
+      <ul class="rv-notes">
+        <li v-for="u in unmatched" :key="u.code">
+          <span class="code">{{ u.code }}</span>
+          <span v-if="u.severity" class="rv-chip" :class="'sev-' + u.severity">{{ severityLabels[u.severity] }}</span>
+          <span v-if="u.status === 'closed'" class="rv-chip sev-closed">Closed</span>
+          <div class="rv-note">{{ u.note }}</div>
+          <div class="rv-prov">{{ provenanceText(u) }}</div>
+          <div class="rv-actions">
+            <button class="btn-tiny-light" @click="$emit('unmatched-status', u.code, u.status === 'closed' ? 'open' : 'closed')">{{ u.status === 'closed' ? 'Reopen' : 'Close' }}</button>
+            <button class="btn-tiny-light" :aria-expanded="relinking === u.code" @click="startRelink(u.code)">Re-link…</button>
+            <button class="btn-tiny-light btn-remove" @click="deleteNote(u.code)">Delete</button>
+          </div>
+          <div v-if="relinking === u.code" class="rv-relink">
+            <input v-model="relinkQuery" class="rv-relink-q" type="search" placeholder="Find the activity by code or name" aria-label="Find the activity to re-link this note to">
+            <ul v-if="relinkMatches.length" class="rv-relink-list">
+              <li v-for="a in relinkMatches" :key="a.task_id"><button class="btn-tiny-light" @click="relink(u.code, a.task_id)"><span class="code">{{ a.task_code }}</span> {{ a.task_name }}</button></li>
+            </ul>
+            <p v-if="relinkError" class="rv-relink-err" role="alert">{{ relinkError }}</p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
     <section class="rv-section">
       <h3>Verdict</h3>
       <div class="rv-verdict">
@@ -74,12 +100,14 @@
     </section>
 
     <section v-if="r.notes.length" class="rv-section">
-      <h3>Review notes <em>{{ r.notes.length }}</em></h3>
+      <h3>Review notes <em>{{ openCount }} open<template v-if="r.notes.length > openCount"> · {{ r.notes.length - openCount }} closed</template></em></h3>
       <ul class="rv-notes">
-        <li v-for="n in r.notes" :key="n.code">
+        <li v-for="n in r.notes" :key="n.code" :class="{ 'is-closed': n.status === 'closed' }">
           <span class="code">{{ n.code }}</span> <b>{{ n.name }}</b>
+          <span v-if="n.status === 'closed'" class="rv-chip sev-closed">Closed</span>
           <span v-if="n.severity" class="rv-chip" :class="'sev-' + n.severity">{{ severityLabels[n.severity] }}</span>
           <div class="rv-note">{{ n.note }}</div>
+          <div class="rv-prov">{{ n.provenance }}</div>
         </li>
       </ul>
     </section>
@@ -91,7 +119,8 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import type { Schedule } from '../types/schedule'
-import { SEVERITY_LABELS, type Annotations } from '../utils/annotations'
+import { SEVERITY_LABELS, provenanceText, type Annotations, type UnmatchedNote } from '../utils/annotations'
+import type { Activity } from '../types/schedule'
 import { loadHealthConfig } from '../utils/healthChecks'
 import { MILESTONE_STATUS_LABELS } from '../utils/milestones'
 import { buildReview, type Review } from '../utils/review'
@@ -103,6 +132,10 @@ export default defineComponent({
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
+    /** Notes on activity codes that are not in this file. */
+    unmatched: { type: Array as PropType<UnmatchedNote[]>, default: () => [] },
+    /** Moves an unmatched note onto an activity; returns an error message, or null when it moved. */
+    relinkNote: { type: Function as PropType<(code: string, taskId: number) => string | null>, default: () => null },
     filename: { type: String, default: '' },
     compareData: { type: Object as PropType<Schedule | null>, default: null },
     compareFilename: { type: String, default: '' },
@@ -110,14 +143,22 @@ export default defineComponent({
      *  verdict is rebuilt with them. */
     refreshKey: { type: [Number, null] as PropType<number | null>, default: null },
   },
-  emits: ['open'],
+  emits: ['open', 'unmatched-status', 'unmatched-delete'],
   data() {
-    return { statusLabels: MILESTONE_STATUS_LABELS, severityLabels: SEVERITY_LABELS as Record<string, string> }
+    return { relinking: null as string | null, relinkQuery: '', relinkError: '', statusLabels: MILESTONE_STATUS_LABELS, severityLabels: SEVERITY_LABELS as Record<string, string> }
   },
   computed: {
     r(): Review {
       void this.refreshKey
       return buildReview(this.data, loadHealthConfig(), this.annotations, this.compareData)
+    },
+    openCount(): number {
+      return this.r.notes.filter(n => n.status === 'open').length
+    },
+    relinkMatches(): Activity[] {
+      const q = this.relinkQuery.trim().toLowerCase()
+      if (!q) return []
+      return this.data.activities.filter(a => a.task_code.toLowerCase().includes(q) || a.task_name.toLowerCase().includes(q)).slice(0, 8)
     },
     scoreClass(): string {
       return this.r.score >= 80 ? 'good' : this.r.score >= 60 ? 'mid' : 'bad'
@@ -125,6 +166,20 @@ export default defineComponent({
   },
   methods: {
     formatDate,
+    provenanceText,
+    startRelink(code: string) {
+      this.relinking = this.relinking === code ? null : code
+      this.relinkQuery = ''
+      this.relinkError = ''
+    },
+    relink(code: string, taskId: number) {
+      const error = this.relinkNote(code, taskId)
+      if (error) this.relinkError = error
+      else this.relinking = null
+    },
+    deleteNote(code: string) {
+      if (confirm(`Delete the note on ${code}? It can't be recovered.`)) this.$emit('unmatched-delete', code)
+    },
     fmt(p: number): string {
       return p >= 10 || Number.isInteger(p) ? String(Math.round(p)) : p.toFixed(1)
     },
@@ -178,6 +233,15 @@ export default defineComponent({
 .st-watch, .sev-query { color: var(--near); border-color: var(--near); }
 .st-on-track, .sev-closed { color: var(--ok); border-color: var(--ok); }
 .rv-notes { list-style: none; margin: 0; padding: 0; }
+.rv-hint { margin: 0 0 6px; font: var(--text-small); color: var(--ink-3); }
+.rv-prov { font: var(--text-micro); color: var(--gray-500); margin-top: 2px; }
+.rv-notes li.is-closed { opacity: 0.7; }
+.rv-actions { display: flex; gap: 6px; margin-top: 4px; }
+.rv-relink { margin-top: 6px; }
+.rv-relink-q { width: 100%; max-width: 360px; box-sizing: border-box; font: var(--text-small); padding: 4px 8px; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); }
+.rv-relink-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.rv-relink-list li { border: 0; padding: 0; }
+.rv-relink-err { margin: 4px 0 0; color: var(--crit); font: var(--text-small); }
 .rv-notes li { padding: 6px 0; border-bottom: 1px solid var(--line-soft); font: var(--text-small); }
 .rv-note { margin-top: 2px; font: var(--text-small); color: var(--ink-2); white-space: pre-wrap; }
 .rv-foot { margin-top: var(--space-6); font: var(--text-micro); color: var(--ink-3); }

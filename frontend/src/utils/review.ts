@@ -4,7 +4,7 @@
 // with it; built from the same checks and figures as the detailed views.
 
 import type { Activity, Schedule } from '../types/schedule'
-import type { Annotations, Severity } from './annotations'
+import { provenanceText, type Annotations, type NoteStatus, type Severity } from './annotations'
 import { CHECK_DEFS, runChecks, scoreBreakdown, weightedScore, type HealthConfig, type CheckKey } from './healthChecks'
 import { milestoneTracker, type Milestone } from './milestones'
 import { finishVerdict, longestPathStability, type FinishVerdict } from './compareChecks'
@@ -18,7 +18,7 @@ export interface Finding {
   pointsLost: number
 }
 
-export interface ReviewNote { code: string; name: string; severity: Severity | null; note: string }
+export interface ReviewNote { code: string; name: string; severity: Severity | null; note: string; status: NoteStatus; provenance: string }
 
 export interface Review {
   kind: string
@@ -93,9 +93,13 @@ export function buildReview(data: Schedule, cfg: HealthConfig, annotations: Anno
     cpli: cpli ? { value: cpli.value, pathDays: Math.round(cpli.cpl_hrs / (finAct ? hpd(finAct) : 8)), finishFloatDays: Math.round(cpli.tf_hrs / (finAct ? hpd(finAct) : 8)) } : null,
     milestonesAhead: milestones.filter(m => !m.achieved),
     milestonesAchieved: milestones.filter(m => m.achieved).length,
-    notes: acts.filter(a => annotations[a.task_id]).map(a => ({
-      code: a.task_code, name: a.task_name, severity: annotations[a.task_id].severity, note: annotations[a.task_id].note,
-    })),
+    // Open notes first: they are what is still wrong. Each group keeps the file's order.
+    notes: acts.filter(a => annotations[a.task_id])
+      .map(a => ({
+        code: a.task_code, name: a.task_name, severity: annotations[a.task_id].severity, note: annotations[a.task_id].note,
+        status: annotations[a.task_id].status, provenance: provenanceText(annotations[a.task_id]),
+      }))
+      .sort((x, y) => Number(x.status === 'closed') - Number(y.status === 'closed')),
     compare,
   }
 }

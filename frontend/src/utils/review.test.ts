@@ -26,7 +26,20 @@ describe('buildReview', () => {
   it('lists the milestones ahead and the reviewer’s notes', () => {
     expect(r.milestonesAhead.every(m => !m.achieved)).toBe(true)
     const noted = buildReview(sample, cfg, { [sample.activities[0].task_id]: { note: 'Check this', severity: 'risk', status: 'open', updatedAt: 1, raisedIn: { file: 'a.xer', dataDate: null } } }, null)
-    expect(noted.notes).toEqual([{ code: sample.activities[0].task_code, name: sample.activities[0].task_name, severity: 'risk', note: 'Check this' }])
+    expect(noted.notes).toEqual([{
+      code: sample.activities[0].task_code, name: sample.activities[0].task_name, severity: 'risk', note: 'Check this',
+      status: 'open', provenance: 'Raised in a.xer',
+    }])
+  })
+  it('puts open notes before closed ones and carries status and provenance', () => {
+    const [a, b] = sample.activities
+    const base = { severity: null, updatedAt: 1, raisedIn: { file: 'a.xer', dataDate: null } } as const
+    const mixed = buildReview(sample, cfg, {
+      [a.task_id]: { ...base, note: 'fixed', status: 'closed', closedIn: { file: 'b.xer', dataDate: null } },
+      [b.task_id]: { ...base, note: 'still wrong', status: 'open' },
+    }, null)
+    expect(mixed.notes.map(n => n.status)).toEqual(['open', 'closed'])
+    expect(mixed.notes[1].provenance).toBe('Raised in a.xer · closed in b.xer')
   })
   it('reads a comparison like the Compare view', () => {
     const same = buildReview(sample, cfg, {}, sample)
