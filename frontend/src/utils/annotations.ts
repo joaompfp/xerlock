@@ -9,6 +9,7 @@
 // `unmatched`, for the Review page to list.
 
 import type { Schedule } from '../types/schedule'
+import { formatDate } from './format'
 
 const PREFIX = 'schedule-app:annotations:'
 const STORE_VERSION = 2
@@ -93,6 +94,21 @@ function readRaw(projectKey: string): unknown {
   } catch {
     return null
   }
+}
+
+/** The CSS class that colours a note: closed notes share one colour whatever their severity. */
+export function noteClass(severity: Severity | null, status: NoteStatus): string {
+  return status === 'closed' ? 'sev-closed' : 'sev-' + severity
+}
+
+function when(p: Provenance): string {
+  return p.dataDate ? `${p.file} (${formatDate(p.dataDate)})` : p.file
+}
+
+/** "Raised in A.xer (04-Nov-26) · closed in B.xer (02-Dec-26)". */
+export function provenanceText(a: Annotation): string {
+  const raised = a.raisedIn.migrated ? `Raised before 1.17 (${when(a.raisedIn)})` : `Raised in ${when(a.raisedIn)}`
+  return a.closedIn ? `${raised} · closed in ${when(a.closedIn)}` : raised
 }
 
 function isRecord(x: unknown): x is Record<string, unknown> {

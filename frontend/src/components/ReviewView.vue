@@ -176,7 +176,7 @@ export default defineComponent({
 .rv-chip { display: inline-block; font: var(--text-micro); font-weight: 600; border: 1px solid var(--gray-300); border-radius: 10px; padding: 0 7px; margin-left: 6px; }
 .st-at-risk, .sev-risk { color: var(--crit); border-color: var(--crit); }
 .st-watch, .sev-query { color: var(--near); border-color: var(--near); }
-.st-on-track, .sev-resolved { color: var(--ok); border-color: var(--ok); }
+.st-on-track, .sev-closed { color: var(--ok); border-color: var(--ok); }
 .rv-notes { list-style: none; margin: 0; padding: 0; }
 .rv-notes li { padding: 6px 0; border-bottom: 1px solid var(--line-soft); font: var(--text-small); }
 .rv-note { margin-top: 2px; font: var(--text-small); color: var(--ink-2); white-space: pre-wrap; }

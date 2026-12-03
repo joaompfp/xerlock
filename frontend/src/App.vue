@@ -422,7 +422,7 @@ import { formatDate, formatHours, statusLabel, isMilestone, formatFloat, timeAgo
 import { exportWorkbook, exportActivitiesCsv, exportReviewReport } from './utils/export'
 import { runChecks, weightedScore, loadHealthConfig } from './utils/healthChecks'
 import { loadLastFile, saveLastFile, clearLastFile, type LastFile, type StoredSchedule } from './utils/lastFile'
-import { loadAnnotations, saveAnnotation, removeAnnotation, setCallout, type Annotations, type CalloutOffset, type Severity } from './utils/annotations'
+import { openNotes, saveAnnotation, removeAnnotation, setCallout, setStatus, type Annotations, type CalloutOffset, type NoteSession, type NoteStatus, type NotesView, type Severity, type UnmatchedNote } from './utils/annotations'
 import { listSnapshots, saveSnapshot, getSnapshotData, deleteSnapshot, type SnapshotMeta } from './utils/snapshots'
 import { displayStart, displayEnd } from './utils/p6'
 import { buildWbsRollups, type WbsRollup } from './utils/wbs'
@@ -495,6 +495,9 @@ export default defineComponent({
       currentFile: null as File | null,
       pendingJump: null as number | null,
       annotations: {} as Annotations,
+      // Notes on activity codes that are not in the open file (listed on Review).
+      unmatched: [] as UnmatchedNote[],
+      noteSession: null as NoteSession | null,
       compareData: null as StoredSchedule | null,
       snapshots: [] as SnapshotMeta[],
       snapshotSaving: false,
@@ -720,8 +723,7 @@ export default defineComponent({
         const parsed = await parseSchedule(file, text => this.dispatchLoad({ type: 'note', run, text }), project)
         // Another file was dropped while this one parsed: last drop wins, this result is stale.
         if (this.load.run !== run) return
-        this.activateData(parsed)
-        this.currentFilename = file.name
+        this.activateData(parsed, file.name)
         this.currentFile = file
         const kept = await saveLastFile(file.name, parsed)
         this.lastFileKept = !!kept
@@ -766,8 +768,9 @@ export default defineComponent({
       this.compare = loadReducer(this.compare, event)
       return this.compare.run
     },
-    activateData(parsed: StoredSchedule) {
+    activateData(parsed: StoredSchedule, filename: string) {
       this.data = parsed
+      this.currentFilename = filename
       // A reload of this tab comes back to the file (created() reads this).
       try { sessionStorage.setItem(SHOWING_FILE, '1') } catch { /* reload shows the landing page */ }
       // A project opened for the first time in this browser starts on the review (the
@@ -775,7 +778,9 @@ export default defineComponent({
       this.tab = firstLook(parsed.project.proj_short_name) ? 'review' : 'gantt'
       this.opened = [this.tab]
       this.liveHealthScore = null
-      this.annotations = loadAnnotations(parsed.project.proj_short_name)
+      const notes = openNotes(parsed, filename)
+      this.noteSession = notes.session
+      this.applyNotes(notes)
       this.dismissedWarnings = []
       this.compareData = null
       this.compareFilename = ''
@@ -800,8 +805,7 @@ export default defineComponent({
     reopenLastFile() {
       this.currentFile = null
       if (!this.lastFile) return
-      this.activateData(this.lastFile.data)
-      this.currentFilename = this.lastFile.filename
+      this.activateData(this.lastFile.data, this.lastFile.filename)
     },
     async forgetLastFile() {
       await clearLastFile()
@@ -882,14 +886,24 @@ export default defineComponent({
     exportWorkbook,
     exportActivitiesCsv,
     exportReviewReport,
-    setAnnotation(taskId: number, patch: { severity: Severity | null; note: string }) {
-      this.annotations = saveAnnotation(this.projectKey, taskId, patch)
+    applyNotes(view: NotesView) {
+      this.annotations = view.annotations
+      this.unmatched = view.unmatched
+    },
+    // `status` rides on the same event as the text, so the four views between the editor and
+    // here pass one event, not two.
+    setAnnotation(taskId: number, patch: { severity: Severity | null; note: string; status?: NoteStatus }) {
+      const s = this.noteSession
+      if (!s) return
+      let view = saveAnnotation(s, taskId, patch)
+      if (patch.status && view.annotations[taskId]?.status !== patch.status) view = setStatus(s, taskId, patch.status)
+      this.applyNotes(view)
     },
     removeAnnotationFor(taskId: number) {
-      this.annotations = removeAnnotation(this.projectKey, taskId)
+      if (this.noteSession) this.applyNotes(removeAnnotation(this.noteSession, taskId))
     },
     setCalloutFor(taskId: number, callout: CalloutOffset | null) {
-      this.annotations = setCallout(this.projectKey, taskId, callout)
+      if (this.noteSession) this.applyNotes(setCallout(this.noteSession, taskId, callout))
     },
   },
 })
@@ -1223,7 +1237,7 @@ th.num { text-align: right !important; }
 .annotation-dot.sev-query { background: var(--active); }
 .annotation-dot.sev-risk { background: var(--near); }
 .annotation-dot.sev-logic { background: var(--crit); }
-.annotation-dot.sev-resolved { background: var(--ok); }
+.annotation-dot.sev-closed { background: var(--ok); }
 .badge-milestone { display: inline-block; padding: 0 5px; border-radius: var(--radius-sm); font: var(--text-micro); background: color-mix(in srgb, var(--milestone) 12%, white); color: var(--milestone); margin-left: var(--space-1); vertical-align: middle; }
 
 /* Status badges */

@@ -3,7 +3,7 @@
 // the rows and a date→x mapping, so the component only draws what these return.
 
 import type { Activity } from '../types/schedule'
-import type { Annotations, Severity } from './annotations'
+import type { Annotations, NoteStatus, Severity } from './annotations'
 import { periodSpan, type Markup, type MarkColor, type TextBox } from './markup'
 import { displayEnd } from './p6'
 import { finishSlipDays } from './compareChecks'
@@ -89,6 +89,7 @@ export interface Callout {
   code: string
   note: string
   severity: Severity | null
+  status: NoteStatus
   /** The bar's finish end, in timeline coordinates (row centre). */
   ax: number
   ay: number
@@ -108,7 +109,7 @@ export function callouts(rows: Row[], annotations: Annotations, drag: CalloutDra
     if (!a?.callout) continue
     const live = drag?.id === row.activity.task_id ? drag : a.callout
     out.push({
-      id: row.activity.task_id, code: row.activity.task_code, note: a.note, severity: a.severity,
+      id: row.activity.task_id, code: row.activity.task_code, note: a.note, severity: a.severity, status: a.status,
       ax: calloutAnchorX(row) + 7, ay: row.index * rowHeight + rowHeight / 2,
       dx: live.dx, dy: live.dy,
     })

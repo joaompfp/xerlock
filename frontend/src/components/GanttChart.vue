@@ -298,7 +298,7 @@
             </template>
             <template v-else>
               <span v-if="!pg.screen && noteNumbers.has(row.activity.task_id)" class="g-note-num">{{ noteNumbers.get(row.activity.task_id) }}</span>
-              <button :aria-label="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + annotations[row.activity.task_id].note" v-else-if="annotations[row.activity.task_id]" class="annotation-hit" :title="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + annotations[row.activity.task_id].note" @click.stop="toggleCallout(row.activity.task_id)"><i class="annotation-flag" :class="'sev-' + annotations[row.activity.task_id].severity"></i></button>
+              <button :aria-label="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + annotations[row.activity.task_id].note" v-else-if="annotations[row.activity.task_id]" class="annotation-hit" :title="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + annotations[row.activity.task_id].note" @click.stop="toggleCallout(row.activity.task_id)"><i class="annotation-flag" :class="noteClass(annotations[row.activity.task_id].severity, annotations[row.activity.task_id].status)"></i></button>
               <span class="g-act-code">{{ row.activity.task_code }}</span>
               <span class="g-act-name">{{ row.activity.task_name }}</span>
               <span class="g-col-dur">{{ formatHours(row.activity.duration_hrs, row.activity.calendar_hrs_per_day) }}</span>
@@ -369,7 +369,7 @@
               :title="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note: ' + annotations[row.activity.task_id].note"
               @mousedown.stop
               @click.stop="toggleCallout(row.activity.task_id)"
-            ><i class="annotation-flag" :class="'sev-' + annotations[row.activity.task_id].severity"></i></button>
+            ><i class="annotation-flag" :class="noteClass(annotations[row.activity.task_id].severity, annotations[row.activity.task_id].status)"></i></button>
           </div>
         </template>
 
@@ -379,7 +379,7 @@
           v-for="c in calloutsOf(pg)"
           :key="'co' + c.id"
           class="g-callout"
-          :class="'sev-' + c.severity"
+          :class="noteClass(c.severity, c.status)"
           :style="{ left: (labelColWidth + c.ax + c.dx) + 'px', top: (HEADER_HEIGHT + c.ay + c.dy - pg.start * ROW_HEIGHT) + 'px' }"
           title="Drag to move"
           @mousedown.stop="onCalloutDragStart($event, c)"
@@ -434,7 +434,7 @@
           <span class="g-note-num">{{ n.num }}</span>
           <span class="pn-code">{{ n.code }}</span>
           <span class="pn-name">{{ n.name }}</span>
-          <span v-if="n.severity" class="pn-sev" :class="'sev-' + n.severity">{{ severityLabel(n.severity) }}</span>
+          <span v-if="n.severity" class="pn-sev" :class="noteClass(n.severity, n.status)">{{ severityLabel(n.severity) }}</span>
           <div class="pn-text">{{ n.note }}</div>
         </div>
       </section>
@@ -478,7 +478,7 @@ import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
 import GanttFilterBar from './GanttFilterBar.vue'
 import { loadViews, saveViews, completeState, stepView, filterToView, filterFromView, loadProjectZoom, saveProjectZoom, type SavedView as NamedView, type ViewState } from '../utils/views'
-import { DEFAULT_CALLOUT, SEVERITY_LABELS, type Annotations, type CalloutOffset, type Severity } from '../utils/annotations'
+import { DEFAULT_CALLOUT, SEVERITY_LABELS, noteClass, type Annotations, type CalloutOffset, type NoteStatus, type Severity } from '../utils/annotations'
 import { emptyFilter, isFilterSet, matchesFilter, filterChips, emptyFilterHint, type GanttFilter } from '../utils/ganttFilter'
 import { formatDate, formatDateShort, formatHours, formatFloat, formatLag, statusLabel, isMilestone } from '../utils/format'
 
@@ -884,13 +884,13 @@ export default defineComponent({
       }
       return m
     },
-    printNotes(): { num: number; code: string; name: string; severity: Severity | null; note: string }[] {
+    printNotes(): { num: number; code: string; name: string; severity: Severity | null; status: NoteStatus; note: string }[] {
       const out = []
       for (const row of this.rows) {
         if (row.type !== 'activity') continue
         const num = this.noteNumbers.get(row.activity.task_id)
         const a = this.annotations[row.activity.task_id]
-        if (num && a) out.push({ num, code: row.activity.task_code, name: row.activity.task_name, severity: a.severity, note: a.note })
+        if (num && a) out.push({ num, code: row.activity.task_code, name: row.activity.task_name, severity: a.severity, status: a.status, note: a.note })
       }
       return out
     },
@@ -1005,6 +1005,7 @@ export default defineComponent({
     },
   },
   methods: {
+    noteClass,
     dateToX(dateStr: string | null | undefined): number | null {
       return dateToX(dateStr, this.rangeStart, this.dayWidth)
     },
@@ -1737,13 +1738,13 @@ export default defineComponent({
 .pn-sev.sev-query { color: var(--active); }
 .pn-sev.sev-risk { color: var(--near); }
 .pn-sev.sev-logic { color: var(--crit); }
-.pn-sev.sev-resolved { color: var(--ok); }
+.pn-sev.sev-closed { color: var(--ok); }
 .pn-text { flex-basis: 100%; padding-left: 22px; white-space: pre-wrap; color: var(--ink); }
 .g-callout { position: absolute; z-index: 4; max-width: 230px; min-width: 120px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gray-500); border-radius: var(--radius-sm); box-shadow: 0 6px 18px -8px rgba(0,0,0,0.35); padding: 4px 6px 5px 7px; cursor: move; user-select: none; font: var(--text-small); color: var(--ink); }
 .g-callout.sev-query { border-left-color: var(--active); }
 .g-callout.sev-risk { border-left-color: var(--near); }
 .g-callout.sev-logic { border-left-color: var(--crit); }
-.g-callout.sev-resolved { border-left-color: var(--ok); }
+.g-callout.sev-closed { border-left-color: var(--ok); }
 .g-callout-head { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
 .g-callout-sev { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .g-callout-x { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 14px; line-height: 1; padding: 0 2px; }
@@ -1758,7 +1759,7 @@ export default defineComponent({
 .annotation-flag.sev-query { background: var(--active); }
 .annotation-flag.sev-risk { background: var(--near); }
 .annotation-flag.sev-logic { background: var(--crit); }
-.annotation-flag.sev-resolved { background: var(--ok); }
+.annotation-flag.sev-closed { background: var(--ok); }
 .g-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); }
 .g-col-dur, .g-col-date, .g-col-float { flex-shrink: 0; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
 .g-col-float { width: 44px; margin-right: 8px; }

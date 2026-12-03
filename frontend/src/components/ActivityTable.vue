@@ -57,7 +57,7 @@
         >
           <td class="code">{{ act.task_code }}</td>
           <td class="name-cell">
-            <i v-if="annotations[act.task_id]" class="annotation-dot" :class="'sev-' + annotations[act.task_id].severity" :title="annotations[act.task_id].note"></i>
+            <i v-if="annotations[act.task_id]" class="annotation-dot" :class="noteClass(annotations[act.task_id].severity, annotations[act.task_id].status)" :title="annotations[act.task_id].note"></i>
             <span class="act-name">{{ act.task_name }}</span>
             <span v-if="isMilestone(act)" class="badge-milestone">M</span>
           </td>
@@ -107,7 +107,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import type { Activity, Schedule } from '../types/schedule'
-import type { Annotations } from '../utils/annotations'
+import { noteClass, type Annotations } from '../utils/annotations'
 import { compareBy, type SortDir } from '../utils/sort'
 import { formatDate, formatHours, formatFloat, statusLabel, isMilestone } from '../utils/format'
 import { displayStart, displayEnd } from '../utils/p6'
@@ -218,6 +218,7 @@ export default defineComponent({
     },
   },
   methods: {
+    noteClass,
     sortBy(field: SortField) {
       if (this.sortField === field) {
         this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc'

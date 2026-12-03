@@ -101,7 +101,7 @@
             <rect v-if="n.negativeFloat" :width="n.width" height="4" rx="2" class="node-neg-flag" />
             <!-- Zoomed far out the text is unreadable: each box is drawn alone, in its colour. -->
             <template v-if="detailed">
-            <circle v-if="annotations[n.id]" :cx="n.width - 9" cy="12" r="3.5" class="node-annotation-flag" :class="'sev-' + annotations[n.id].severity">
+            <circle v-if="annotations[n.id]" :cx="n.width - 9" cy="12" r="3.5" class="node-annotation-flag" :class="noteClass(annotations[n.id].severity, annotations[n.id].status)">
               <title>{{ annotations[n.id].note }}</title>
             </circle>
             <!-- Name-led: the thing a reviewer scans for, with float beside it. -->
@@ -160,7 +160,7 @@ import fullscreenMixin from '../mixins/fullscreen'
 import { relTypeLabel, cstrLabel, displayStart, displayEnd } from '../utils/p6'
 import { PAPER_SIZES, usableWidthPx, usableHeightPx } from '../utils/paper'
 import type { Activity } from '../types/schedule'
-import type { Annotations } from '../utils/annotations'
+import { noteClass, type Annotations } from '../utils/annotations'
 
 const NEAR_CRITICAL_THRESHOLD_HRS = 80 // 10 working days
 
@@ -590,6 +590,7 @@ export default defineComponent({
     },
   },
   methods: {
+    noteClass,
     formatDate,
     formatHours,
     formatLag,
@@ -911,7 +912,7 @@ export default defineComponent({
 .node-annotation-flag.sev-query { fill: var(--active); }
 .node-annotation-flag.sev-risk { fill: var(--near); }
 .node-annotation-flag.sev-logic { fill: var(--crit); }
-.node-annotation-flag.sev-resolved { fill: var(--ok); }
+.node-annotation-flag.sev-closed { fill: var(--ok); }
 .node.selected .node-rect { stroke: var(--accent); stroke-width: 3; filter: drop-shadow(0 3px 8px rgba(41,81,196,0.4)); }
 .node.dimmed { opacity: 0.22; }
 .node:hover .node-rect { filter: drop-shadow(0 2px 6px rgba(28,25,23,0.14)); }

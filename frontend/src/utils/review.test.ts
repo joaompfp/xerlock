@@ -25,7 +25,7 @@ describe('buildReview', () => {
   })
   it('lists the milestones ahead and the reviewer’s notes', () => {
     expect(r.milestonesAhead.every(m => !m.achieved)).toBe(true)
-    const noted = buildReview(sample, cfg, { [sample.activities[0].task_id]: { note: 'Check this', severity: 'risk', updatedAt: 1 } }, null)
+    const noted = buildReview(sample, cfg, { [sample.activities[0].task_id]: { note: 'Check this', severity: 'risk', status: 'open', updatedAt: 1, raisedIn: { file: 'a.xer', dataDate: null } } }, null)
     expect(noted.notes).toEqual([{ code: sample.activities[0].task_code, name: sample.activities[0].task_name, severity: 'risk', note: 'Check this' }])
   })
   it('reads a comparison like the Compare view', () => {

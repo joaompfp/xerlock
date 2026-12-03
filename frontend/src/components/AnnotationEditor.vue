@@ -3,7 +3,17 @@
     <div class="annotation-head">
       <h4>Review Note</h4>
       <span v-if="annotation" class="annotation-time">{{ timeAgo(annotation.updatedAt) }}</span>
+      <button
+        v-if="annotation"
+        type="button"
+        class="status-toggle"
+        :class="{ 'is-closed': annotation.status === 'closed' }"
+        :aria-pressed="annotation.status === 'closed'"
+        :title="annotation.status === 'closed' ? 'Closed: click to reopen' : 'Open: click to close this note'"
+        @click="toggleStatus"
+      >{{ annotation.status === 'closed' ? 'Closed ✓' : 'Open' }}</button>
     </div>
+    <p v-if="annotation" class="annotation-prov">{{ provenance }}</p>
     <div class="severity-picker">
       <button
         v-for="s in severities"
@@ -35,7 +45,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
-import { SEVERITIES, SEVERITY_LABELS, type Annotation, type Severity } from '../utils/annotations'
+import { SEVERITIES, SEVERITY_LABELS, provenanceText, type Annotation, type Severity } from '../utils/annotations'
 import { timeAgo } from '../utils/format'
 import { copyNoteToClipboard, exportNoteTxt } from '../utils/export'
 import type { Activity } from '../types/schedule'
@@ -60,6 +70,9 @@ export default defineComponent({
       severityLabels: SEVERITY_LABELS,
     }
   },
+  computed: {
+    provenance(): string { return this.annotation ? provenanceText(this.annotation) : '' },
+  },
   watch: {
     annotation(a: Annotation | null) {
       this.draftSeverity = a ? a.severity : null
@@ -68,6 +81,11 @@ export default defineComponent({
   },
   methods: {
     timeAgo,
+    // Flips the saved note's status; it does not save what is typed in the box.
+    toggleStatus() {
+      const a = this.annotation!
+      this.$emit('save', { severity: a.severity, note: a.note, status: a.status === 'closed' ? 'open' : 'closed' })
+    },
     save() {
       this.$emit('save', { severity: this.draftSeverity, note: this.draftNote.trim() })
       this.justSaved = true
@@ -96,12 +114,14 @@ export default defineComponent({
 .annotation-head { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2); }
 .annotation-head h4 { margin: 0; font: 700 13px/1.3 var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-700); }
 .annotation-time { font: var(--text-micro); color: var(--gray-500); }
+.status-toggle { margin-left: auto; font: var(--text-micro); font-weight: 600; padding: 2px 10px; border-radius: 12px; border: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); cursor: pointer; }
+.status-toggle.is-closed { background: var(--ok-tint); border-color: var(--ok); color: var(--ok); }
+.annotation-prov { margin: 0 0 var(--space-2); font: var(--text-micro); color: var(--gray-500); }
 .severity-picker { display: flex; gap: 6px; margin-bottom: var(--space-2); flex-wrap: wrap; }
 .severity-chip { font: var(--text-micro); padding: 3px 10px; border-radius: 12px; border: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); cursor: pointer; font-weight: 600; }
 .severity-chip.sev-query.active { background: var(--active-soft); border-color: var(--active); color: var(--active); }
 .severity-chip.sev-risk.active { background: var(--near-tint); border-color: var(--near); color: var(--near); }
 .severity-chip.sev-logic.active { background: var(--crit-tint); border-color: var(--crit); color: var(--crit); }
-.severity-chip.sev-resolved.active { background: var(--ok-tint); border-color: var(--ok); color: var(--ok); }
 .annotation-note { width: 100%; box-sizing: border-box; font: var(--text-small); font-family: var(--font-ui); padding: 6px 8px; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); resize: vertical; }
 .annotation-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); align-items: center; flex-wrap: wrap; }
 .annotation-share { display: flex; gap: var(--space-2); margin-left: auto; }
