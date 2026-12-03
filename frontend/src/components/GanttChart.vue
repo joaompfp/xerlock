@@ -576,6 +576,7 @@ interface DragState {
   /** Ends the drag in progress, if any (see utils/drag). */
   _stopDrag: (() => void) | null
   _resizeObserver: ResizeObserver | null
+  _fillViewport: () => void
 }
 function drag(vm: object): DragState {
   return vm as DragState
@@ -681,8 +682,23 @@ export default defineComponent({
     window.addEventListener('keydown', this.onKeydown)
     const scrollEl = this.$refs.scrollEl as HTMLElement
     this.viewportH = scrollEl.clientHeight || this.viewportH
-    const ro = new ResizeObserver(() => { this.viewportH = scrollEl.clientHeight || this.viewportH })
+    // The viewport fills the window below the controls: measured, not a guessed
+    // calc(), so it stays right however tall the toolbar/filter rows or shell are.
+    const fill = () => {
+      if (this.isFullscreen || scrollEl.offsetParent === null) { scrollEl.style.height = ''; return }
+      const top = scrollEl.getBoundingClientRect().top + window.scrollY
+      const h = Math.max(320, Math.round(window.innerHeight - top - 18))
+      if (scrollEl.style.height !== h + 'px') scrollEl.style.height = h + 'px'
+    }
+    drag(this)._fillViewport = fill
+    fill()
+    window.addEventListener('resize', fill)
+    const ro = new ResizeObserver(() => { fill(); this.viewportH = scrollEl.clientHeight || this.viewportH })
     ro.observe(scrollEl)
+    // Controls above the grid change height when they wrap: refit when they do.
+    for (const c of Array.from((this.$el as HTMLElement).children)) {
+      if (c !== scrollEl.parentElement) ro.observe(c)
+    }
     drag(this)._resizeObserver = ro
     if (this.fitOnMount) this.$nextTick(() => requestAnimationFrame(() => this.fitToWidth()))
     // The drawer is a fixed overlay; a click on app chrome outside this component
@@ -697,6 +713,7 @@ export default defineComponent({
     document.addEventListener('mousedown', drag(this)._onDocMousedown)
   },
   beforeUnmount() {
+    window.removeEventListener('resize', drag(this)._fillViewport)
     document.removeEventListener('mousedown', drag(this)._onDocMousedown)
     window.removeEventListener('keydown', this.onKeydown)
     drag(this)._stopDrag?.()
@@ -1607,12 +1624,12 @@ export default defineComponent({
 </script>
 
 <style scoped>
-.gantt-wrap { border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; background: var(--white); margin-bottom: var(--space-6); box-shadow: 0 1px 3px rgba(28,25,23,0.06); font-family: var(--font-ui); }
+.gantt-wrap { border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; background: var(--white); margin-bottom: 0; box-shadow: 0 1px 3px rgba(28,25,23,0.06); font-family: var(--font-ui); }
 .gantt-wrap.is-fullscreen { border-radius: 0; display: flex; flex-direction: column; height: 100vh; }
 .gantt-wrap.is-fullscreen .gantt-body { flex: 1; min-height: 0; display: flex; }
 
 
-.gantt-wrap.is-fullscreen .gantt-scroll { flex: 1; height: auto; max-height: none; }
+.gantt-wrap.is-fullscreen .gantt-scroll { flex: 1; height: auto !important; max-height: none; }
 
 /* Wraps just the scroll viewport so the detail drawer can anchor to its exact bounds
    (top/bottom) regardless of how tall the strip/controls/filter-bar above it are. */

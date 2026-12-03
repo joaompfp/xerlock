@@ -4,6 +4,14 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.15.7] - 2026-12-03
+
+### Fixed
+- The Gantt did not fill the browser window: its height was a fixed `100dvh - 288px`
+  that predated the sidebar shell and the two-row controls, leaving a blank band under
+  the grid. The viewport is now measured from where it starts and fitted to the window,
+  and refits when the window resizes or the controls above it wrap.
+
 ## [1.15.6] - 2026-11-26
 
 ### Fixed

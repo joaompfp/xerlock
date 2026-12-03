@@ -1396,6 +1396,7 @@ th.num { text-align: right !important; }
 
 .views { padding: var(--space-4); }
 .views .section-full { width: auto; position: static; left: auto; right: auto; margin-left: 0; margin-right: 0; padding: 0; }
+.views .section-full:has(> .gantt-wrap) { margin-bottom: 0; }
 
 /* Wide screens have no top bar: the page is named by the highlighted sidebar item, and
    the figures and exports live in the sidebar. Narrow screens keep it for the menu. */
