@@ -72,7 +72,12 @@ describe('counted options', () => {
     const c = constraintOptions(acts)
     expect(c.find(o => o.value === 'any')!.count).toBe(1)
     expect(c.find(o => o.value === 'CS_ALAP')!.count).toBe(1)
-    expect(noteOptions(acts, { 2: { note: 'x', severity: 'risk' } } as never).find(o => o.value === 'any')!.count).toBe(1)
+    expect(noteOptions(acts, { 2: { note: 'x', severity: 'risk', status: 'open' } } as never).find(o => o.value === 'any')!.count).toBe(1)
     expect(codeValuesByType(acts, ['Area']).get('Area')).toEqual(['East', 'North'])
+  })
+  it('counts open and closed notes separately', () => {
+    const acts = [act(), act({ task_id: 2 } as Partial<Activity>), act({ task_id: 3 } as Partial<Activity>)]
+    const o = noteOptions(acts, { 1: { status: 'open' }, 2: { status: 'open' }, 3: { status: 'closed' } } as never)
+    expect(Object.fromEntries(o.map(x => [x.value, x.count]))).toMatchObject({ any: 3, open: 2, closed: 1 })
   })
 })

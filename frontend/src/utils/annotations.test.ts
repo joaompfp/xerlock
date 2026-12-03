@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   matchesNoteFilter, NOTE_FILTER_LABELS, openNotes, saveAnnotation, removeAnnotation, setCallout, setStatus,
-  setUnmatchedStatus, deleteUnmatched, relinkUnmatched, DEFAULT_CALLOUT, type Annotation,
+  setUnmatchedStatus, deleteUnmatched, relinkUnmatched, visibleNotes, DEFAULT_CALLOUT, type Annotation,
 } from './annotations'
 import type { Schedule } from '../types/schedule'
 
@@ -167,5 +167,18 @@ describe('unmatched notes', () => {
     const after = openNotes(B, 'B.xer')
     expect(after.annotations[100].note).toBe('mine')
     expect(after.unmatched.map(u => u.code)).toEqual(['CODE-2'])
+  })
+})
+
+describe('what the Gantt draws', () => {
+  const base = { severity: null, note: 'n', updatedAt: 0, raisedIn: { file: 'a.xer', dataDate: null } } as const
+  const all = { 1: { ...base, status: 'open' }, 2: { ...base, status: 'closed' } } as Record<string, Annotation>
+
+  it('hides closed notes unless the notes filter is Any or Closed', () => {
+    expect(Object.keys(visibleNotes(all, ''))).toEqual(['1'])
+    expect(Object.keys(visibleNotes(all, 'open'))).toEqual(['1'])
+    expect(Object.keys(visibleNotes(all, 'risk'))).toEqual(['1'])
+    expect(Object.keys(visibleNotes(all, 'any')).sort()).toEqual(['1', '2'])
+    expect(Object.keys(visibleNotes(all, 'closed')).sort()).toEqual(['1', '2'])
   })
 })

@@ -298,7 +298,7 @@
             </template>
             <template v-else>
               <span v-if="!pg.screen && noteNumbers.has(row.activity.task_id)" class="g-note-num">{{ noteNumbers.get(row.activity.task_id) }}</span>
-              <button :aria-label="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + annotations[row.activity.task_id].note" v-else-if="annotations[row.activity.task_id]" class="annotation-hit" :title="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + annotations[row.activity.task_id].note" @click.stop="toggleCallout(row.activity.task_id)"><i class="annotation-flag" :class="noteClass(annotations[row.activity.task_id].severity, annotations[row.activity.task_id].status)"></i></button>
+              <button :aria-label="(shownNotes[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + shownNotes[row.activity.task_id].note" v-else-if="shownNotes[row.activity.task_id]" class="annotation-hit" :title="(shownNotes[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + shownNotes[row.activity.task_id].note" @click.stop="toggleCallout(row.activity.task_id)"><i class="annotation-flag" :class="noteClass(shownNotes[row.activity.task_id].severity, shownNotes[row.activity.task_id].status)"></i></button>
               <span class="g-act-code">{{ row.activity.task_code }}</span>
               <span class="g-act-name">{{ row.activity.task_name }}</span>
               <span class="g-col-dur">{{ formatHours(row.activity.duration_hrs, row.activity.calendar_hrs_per_day) }}</span>
@@ -363,13 +363,13 @@
               :style="{ left: (calloutAnchorX(row) + 4) + 'px' }"
             >{{ noteNumbers.get(row.activity.task_id) }}</span>
             <button
-              v-else-if="row.type === 'activity' && annotations[row.activity.task_id]"
+              v-else-if="row.type === 'activity' && shownNotes[row.activity.task_id]"
               class="g-note-dot annotation-hit"
               :style="{ left: (calloutAnchorX(row) + 3) + 'px' }"
-              :title="(annotations[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note: ' + annotations[row.activity.task_id].note"
+              :title="(shownNotes[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note: ' + shownNotes[row.activity.task_id].note"
               @mousedown.stop
               @click.stop="toggleCallout(row.activity.task_id)"
-            ><i class="annotation-flag" :class="noteClass(annotations[row.activity.task_id].severity, annotations[row.activity.task_id].status)"></i></button>
+            ><i class="annotation-flag" :class="noteClass(shownNotes[row.activity.task_id].severity, shownNotes[row.activity.task_id].status)"></i></button>
           </div>
         </template>
 
@@ -478,7 +478,7 @@ import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
 import GanttFilterBar from './GanttFilterBar.vue'
 import { loadViews, saveViews, completeState, stepView, filterToView, filterFromView, loadProjectZoom, saveProjectZoom, type SavedView as NamedView, type ViewState } from '../utils/views'
-import { DEFAULT_CALLOUT, SEVERITY_LABELS, noteClass, type Annotations, type CalloutOffset, type NoteStatus, type Severity } from '../utils/annotations'
+import { DEFAULT_CALLOUT, SEVERITY_LABELS, noteClass, visibleNotes, type Annotations, type CalloutOffset, type NoteStatus, type Severity } from '../utils/annotations'
 import { emptyFilter, isFilterSet, matchesFilter, filterChips, emptyFilterHint, type GanttFilter } from '../utils/ganttFilter'
 import { formatDate, formatDateShort, formatHours, formatFloat, formatLag, statusLabel, isMilestone } from '../utils/format'
 
@@ -877,10 +877,12 @@ export default defineComponent({
     },
     // The printout numbers each note in row order over what is printed (collapsed and
     // filtered-out activities are left out, as their bars are).
+    // Closed notes are not drawn unless the Notes filter asks for them.
+    shownNotes(): Annotations { return visibleNotes(this.annotations, this.filter.notes) },
     noteNumbers(): Map<number, number> {
       const m = new Map<number, number>()
       for (const row of this.rows) {
-        if (row.type === 'activity' && this.annotations[row.activity.task_id]) m.set(row.activity.task_id, m.size + 1)
+        if (row.type === 'activity' && this.shownNotes[row.activity.task_id]) m.set(row.activity.task_id, m.size + 1)
       }
       return m
     },
@@ -889,7 +891,7 @@ export default defineComponent({
       for (const row of this.rows) {
         if (row.type !== 'activity') continue
         const num = this.noteNumbers.get(row.activity.task_id)
-        const a = this.annotations[row.activity.task_id]
+        const a = this.shownNotes[row.activity.task_id]
         if (num && a) out.push({ num, code: row.activity.task_code, name: row.activity.task_name, severity: a.severity, status: a.status, note: a.note })
       }
       return out
@@ -1545,7 +1547,7 @@ export default defineComponent({
     },
     // Callouts are screen-only: on paper a note is a numbered marker (printNotes).
     calloutsOf(pg: GridPage): Callout[] {
-      return pg.screen ? callouts(pg.rows, this.annotations, this.calloutDrag, ROW_HEIGHT) : []
+      return pg.screen ? callouts(pg.rows, this.shownNotes, this.calloutDrag, ROW_HEIGHT) : []
     },
     toggleCallout(taskId: number) {
       const open = !!this.annotations[taskId]?.callout
@@ -1759,7 +1761,7 @@ export default defineComponent({
 .annotation-flag.sev-query { background: var(--active); }
 .annotation-flag.sev-risk { background: var(--near); }
 .annotation-flag.sev-logic { background: var(--crit); }
-.annotation-flag.sev-closed { background: var(--ok); }
+.annotation-flag.sev-closed { background: var(--ok); opacity: 0.45; }
 .g-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); }
 .g-col-dur, .g-col-date, .g-col-float { flex-shrink: 0; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
 .g-col-float { width: 44px; margin-right: 8px; }

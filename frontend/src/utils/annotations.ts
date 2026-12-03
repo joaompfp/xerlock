@@ -81,6 +81,12 @@ export function matchesNoteFilter(a: Annotation | undefined, f: NoteFilter): boo
   return a.severity === f
 }
 
+/** The notes the Gantt draws: closed ones only while the Notes filter is Any or Closed. */
+export function visibleNotes(annotations: Annotations, f: NoteFilter): Annotations {
+  if (f === 'any' || f === 'closed') return annotations
+  return Object.fromEntries(Object.entries(annotations).filter(([, a]) => a.status === 'open'))
+}
+
 type Notes = Record<string, Annotation>
 
 function storageKey(projectKey: string): string {
