@@ -899,7 +899,11 @@ export default defineComponent({
     setAnnotation(taskId: number, patch: { severity: Severity | null; note: string; status?: NoteStatus }) {
       const s = this.noteSession
       if (!s) return
-      let view = saveAnnotation(s, taskId, patch)
+      const stored = this.annotations[taskId]
+      // Only the status changed: leave the note's own "last updated" alone.
+      let view = stored && stored.note === patch.note && stored.severity === patch.severity && patch.status
+        ? { annotations: this.annotations, unmatched: this.unmatched }
+        : saveAnnotation(s, taskId, patch)
       if (patch.status && view.annotations[taskId]?.status !== patch.status) view = setStatus(s, taskId, patch.status)
       this.applyNotes(view)
     },

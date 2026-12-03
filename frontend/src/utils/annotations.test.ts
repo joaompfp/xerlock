@@ -39,7 +39,13 @@ describe('notes filter', () => {
     expect([undefined, risk, plain].map(a => matchesNoteFilter(a, 'open'))).toEqual([false, true, false])
     expect([undefined, risk, plain].map(a => matchesNoteFilter(a, 'closed'))).toEqual([false, false, true])
     expect([undefined, risk, plain].map(a => matchesNoteFilter(a, 'risk'))).toEqual([false, true, false])
-    expect([undefined, risk, plain].map(a => matchesNoteFilter(a, 'unflagged'))).toEqual([false, false, true])
+    expect([undefined, risk, plain].map(a => matchesNoteFilter(a, 'unflagged'))).toEqual([false, false, false])
+  })
+  it('severity and "No severity" mean what is still open: a closed note never matches them', () => {
+    const closedRisk: Annotation = { ...risk, status: 'closed' }
+    expect(matchesNoteFilter(closedRisk, 'risk')).toBe(false)
+    expect(matchesNoteFilter(closedRisk, 'closed')).toBe(true)
+    expect(matchesNoteFilter({ ...plain, status: 'open' }, 'unflagged')).toBe(true)
   })
   it('labels each choice', () => {
     expect(Object.keys(NOTE_FILTER_LABELS)).toEqual(['any', 'open', 'closed', 'query', 'risk', 'logic', 'unflagged'])
@@ -180,5 +186,17 @@ describe('what the Gantt draws', () => {
     expect(Object.keys(visibleNotes(all, 'risk'))).toEqual(['1'])
     expect(Object.keys(visibleNotes(all, 'any')).sort()).toEqual(['1', '2'])
     expect(Object.keys(visibleNotes(all, 'closed')).sort()).toEqual(['1', '2'])
+  })
+})
+
+describe('migrated notes on ids missing from the first file', () => {
+  it('come back by themselves when a later file has that id', () => {
+    mem.set(KEY, JSON.stringify({ 7: { severity: 'risk', note: 'was on id 7', updatedAt: 1 } }))
+    const first = openNotes(A, 'A.xer')               // A has no id 7
+    expect(first.unmatched).toMatchObject([{ note: 'was on id 7', legacyId: 7 }])
+    const later = openNotes(sched([[7, 'A1010'], [8, 'A1020']]), 'U5.xer')
+    expect(later.annotations[7].note).toBe('was on id 7')
+    expect(later.unmatched).toEqual([])
+    expect(Object.keys(JSON.parse(mem.get(KEY)!).notes)).toEqual(['A1010'])
   })
 })

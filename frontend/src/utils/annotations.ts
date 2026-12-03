@@ -33,6 +33,10 @@ export interface Annotation {
   updatedAt: number
   raisedIn: Provenance
   closedIn?: Provenance
+  /** Only on a note migrated from the pre-1.17 store whose id was not in the file that
+   *  was open: the id it was written against, so it can find its activity (by code) in a
+   *  later file that has that id. */
+  legacyId?: number
   /** Present while the note's callout is shown on the Gantt: its offset in pixels from
    *  the bar's finish end, so it follows the bar through zoom and scroll. */
   callout?: CalloutOffset
@@ -77,6 +81,8 @@ export function matchesNoteFilter(a: Annotation | undefined, f: NoteFilter): boo
   if (!a) return false
   if (f === 'any') return true
   if (f === 'open' || f === 'closed') return a.status === f
+  // A severity (or "no severity") means what is still wrong: a closed note is found under Closed.
+  if (a.status === 'closed') return false
   if (f === 'unflagged') return a.severity === null
   return a.severity === f
 }
@@ -134,6 +140,21 @@ function persist(projectKey: string, notes: Notes): void {
   }
 }
 
+/** A migrated note that had no activity in its first file moves onto the activity that has its id now. */
+function adoptLegacyNotes(notes: Notes, s: NoteSession): boolean {
+  let changed = false
+  for (const [key, n] of Object.entries(notes)) {
+    if (n.legacyId === undefined || s.codeById[n.legacyId] === undefined) continue
+    const target = s.codeById[n.legacyId]
+    if (target !== key && notes[target]) continue   // that activity already has a note: leave this one listed
+    delete notes[key]
+    delete n.legacyId
+    notes[target] = n
+    changed = true
+  }
+  return changed
+}
+
 /** The pre-1.17 store: `{ [task_id]: { severity, note, updatedAt, callout? } }`. */
 function migrate(old: Record<string, unknown>, s: NoteSession): Notes {
   const notes: Notes = {}
@@ -141,8 +162,10 @@ function migrate(old: Record<string, unknown>, s: NoteSession): Notes {
     if (!isRecord(v)) continue
     const closed = v.severity === 'resolved'
     const sev = v.severity === 'query' || v.severity === 'risk' || v.severity === 'logic' ? v.severity : null
-    const key = s.codeById[Number(id)] ?? `#${id}`
+    const known = s.codeById[Number(id)]
+    const key = known ?? `#${id}`
     notes[key] = {
+      ...(known === undefined ? { legacyId: Number(id) } : {}),
       severity: sev,
       note: typeof v.note === 'string' ? v.note : '',
       status: closed ? 'closed' : 'open',
@@ -197,6 +220,7 @@ export function openNotes(schedule: Schedule, file: string): { session: NoteSess
   } else {
     notes = {}
   }
+  if (adoptLegacyNotes(notes, session)) persist(session.projectKey, notes)
   return { session, ...view(session, notes) }
 }
 

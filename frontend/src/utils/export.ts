@@ -7,8 +7,19 @@ import type { Workbook, Worksheet, Column } from 'exceljs'
 
 type WbsLevelsMap = Map<number, string[]>
 
-const REPORT_SEVERITY_ORDER: readonly string[] = ['logic', 'risk', 'query', 'resolved']
-const SEVERITY_FILL: Record<string, string> = { logic: 'FFF8E3E1', risk: 'FFF6ECD2', query: 'FFDCE6F0', resolved: 'FFE1EBE4' }
+const REPORT_SEVERITY_ORDER: readonly string[] = ['logic', 'risk', 'query']
+const SEVERITY_FILL: Record<string, string> = { logic: 'FFF8E3E1', risk: 'FFF6ECD2', query: 'FFDCE6F0' }
+const CLOSED_FILL = 'FFE1EBE4'
+
+/** Report order: open notes first, worst severity first; closed notes last; then by activity code. */
+export function reportRowOrder(a: { ann: Annotation; code: string }, b: { ann: Annotation; code: string }): number {
+  const closed = Number(a.ann.status === 'closed') - Number(b.ann.status === 'closed')
+  if (closed) return closed
+  const oa = REPORT_SEVERITY_ORDER.indexOf(a.ann.severity ?? '')
+  const ob = REPORT_SEVERITY_ORDER.indexOf(b.ann.severity ?? '')
+  if (oa !== ob) return (oa === -1 ? 99 : oa) - (ob === -1 ? 99 : ob)
+  return a.code.localeCompare(b.code)
+}
 
 const HEADER_FILL = 'FF2F5496'
 const CRITICAL_FONT = 'FFC0392B'
@@ -228,7 +239,7 @@ export async function exportWorkbook(data: Schedule): Promise<void> {
 
 /**
  * A reviewer's working notes — every annotated activity, grouped by severity
- * (Logic Issue / Risk / Query first, Resolved last), with the underlying
+ * (open notes first, Logic Issue / Risk / Query, closed notes last), with the underlying
  * schedule data (dates, float, WBS) alongside the note so the report stands
  * on its own without needing the app open.
  */
@@ -240,7 +251,6 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
   const ws = wb.addWorksheet('Review Report')
   ws.columns = [
     { header: 'Severity', key: 'severity', width: 13 },
-    { header: 'Status', key: 'status', width: 9 },
     { header: 'Activity ID', key: 'task_code', width: 14 },
     { header: 'Activity Name', key: 'task_name', width: 42 },
     { header: 'WBS Path', key: 'wbs_path', width: 40 },
@@ -251,6 +261,8 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
     // adjacent "Last updated" column, which always has content next to it.
     { header: 'Note', key: 'note', width: 60, style: { alignment: { wrapText: true, vertical: 'top' } } },
     { header: 'Last updated', key: 'updated', width: 16, style: { numFmt: 'dd-mmm-yy hh:mm' } },
+    // Added in 1.17: appended, so every column a macro or lookup already relies on keeps its position.
+    { header: 'Status', key: 'status', width: 9 },
     { header: 'Raised / closed in', key: 'provenance', width: 44 },
   ]
 
@@ -276,12 +288,7 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
   const entries = Object.entries(annotations)
     .map(([taskId, ann]) => ({ activity: actLookup.get(Number(taskId)), ann }))
     .filter((e): e is { activity: Activity; ann: Annotation } => !!e.activity)
-    .sort((a, b) => {
-      const oa = REPORT_SEVERITY_ORDER.indexOf(a.ann.severity ?? '')
-      const ob = REPORT_SEVERITY_ORDER.indexOf(b.ann.severity ?? '')
-      if (oa !== ob) return (oa === -1 ? 99 : oa) - (ob === -1 ? 99 : ob)
-      return a.activity.task_code.localeCompare(b.activity.task_code)
-    })
+    .sort((a, b) => reportRowOrder({ ann: a.ann, code: a.activity.task_code }, { ann: b.ann, code: b.activity.task_code }))
 
   entries.forEach(({ activity: a, ann }) => {
     const row = ws.addRow({
@@ -297,7 +304,7 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
       note: ann.note || '',
       updated: ann.updatedAt ? new Date(ann.updatedAt) : null,
     })
-    const fill = SEVERITY_FILL[ann.severity ?? '']
+    const fill = ann.status === 'closed' ? CLOSED_FILL : SEVERITY_FILL[ann.severity ?? '']
     if (fill) {
       row.getCell('severity').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } }
     }

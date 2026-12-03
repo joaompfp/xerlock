@@ -9,7 +9,7 @@
         class="status-toggle"
         :class="{ 'is-closed': annotation.status === 'closed' }"
         :aria-pressed="annotation.status === 'closed'"
-        :title="annotation.status === 'closed' ? 'Closed: click to reopen' : 'Open: click to close this note'"
+        :title="annotation.status === 'closed' ? 'Closed: click to reopen (saves what is typed)' : 'Open: click to close this note (saves what is typed)'"
         @click="toggleStatus"
       >{{ annotation.status === 'closed' ? 'Closed ✓' : 'Open' }}</button>
     </div>
@@ -81,10 +81,16 @@ export default defineComponent({
   },
   methods: {
     timeAgo,
-    // Flips the saved note's status; it does not save what is typed in the box.
+    // Flips the status and saves what is typed with it, so closing a note never discards an
+    // edit in progress. An emptied box falls back to the saved note rather than saving nothing.
     toggleStatus() {
       const a = this.annotation!
-      this.$emit('save', { severity: a.severity, note: a.note, status: a.status === 'closed' ? 'open' : 'closed' })
+      const draft = this.draftSeverity || this.draftNote.trim()
+      this.$emit('save', {
+        severity: draft ? this.draftSeverity : a.severity,
+        note: draft ? this.draftNote.trim() : a.note,
+        status: a.status === 'closed' ? 'open' : 'closed',
+      })
     },
     save() {
       this.$emit('save', { severity: this.draftSeverity, note: this.draftNote.trim() })

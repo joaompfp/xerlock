@@ -20,12 +20,13 @@ snapshots rely on, is a major version.
 - The Gantt Notes filter gains Open and Closed. Closed notes are not drawn on the chart unless
   the filter is Any or Closed; the Review page lists open notes first; the Review Report
   (.xlsx) and the per-note text export carry status and provenance, and the report adds an
-  Unmatched notes sheet.
+  Unmatched notes sheet. The report's existing columns keep their positions; Status and
+  Raised / closed in are appended, and closed notes sort last.
 
 ### Changed
 - The `Resolved` severity is now the Closed status. Existing notes migrate automatically the
   first time a file of their project is opened: a `Resolved` note becomes a closed note, a
-  note on an id that is not in that file becomes an unmatched note, and nothing is lost. The
+  note on an id that is not in that file becomes an unmatched note (it moves onto its activity by itself when a later file has that id), and nothing is lost. The
   notes' storage in this browser changed format (version 2); older versions of XERlock cannot
   read it.
 

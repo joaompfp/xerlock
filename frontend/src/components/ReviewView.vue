@@ -22,7 +22,7 @@
       <p class="rv-hint">These notes are on activity codes that are not in this file. Close one, re-link it to another activity, or delete it.</p>
       <ul class="rv-notes">
         <li v-for="u in unmatched" :key="u.code">
-          <span class="code">{{ u.code }}</span>
+          <span class="code">{{ u.legacyId !== undefined ? `id ${u.legacyId} (before 1.17)` : u.code }}</span>
           <span v-if="u.severity" class="rv-chip" :class="'sev-' + u.severity">{{ severityLabels[u.severity] }}</span>
           <span v-if="u.status === 'closed'" class="rv-chip sev-closed">Closed</span>
           <div class="rv-note">{{ u.note }}</div>
