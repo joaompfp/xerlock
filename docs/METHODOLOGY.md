@@ -341,7 +341,7 @@ additive or subtractive). It is the evidence-gathering step those methods start 
 ## Microsoft Project files
 
 XERlock reads Microsoft Project files since 1.2.0: Project XML (File > Save As > XML, the
-MSPDI format) anywhere, and `.mpp` (Project 98 to current) on the server, where
+MSPDI format) anywhere (in the browser, never uploaded), and `.mpp` (Project 98 to current) on the server, the one format that is uploaded, where
 [MPXJ](https://www.mpxj.org) converts the `.mpp` to MSPDI in memory and the same reader
 reads the result. The file is mapped into the P6 vocabulary the rest of XERlock uses
 (`backend/mspdi.py`), so every view and check works the same way; this section says what

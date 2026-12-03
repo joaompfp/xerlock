@@ -8,11 +8,13 @@
 or P6 XML export, a Microsoft Project XML file or a `.mpp` and get
 an interactive Gantt chart, a critical-path network diagram, configurable DCMA-14-style schedule
 quality checks, calendar and raw-table inspection, progress tracking, and snapshot comparison -
-everything a planner needs to review a schedule in detail, self-hosted so the file never leaves
-your own infrastructure.
+everything a planner needs to review a schedule in detail, without the file leaving your computer.
 
 The name is the promise: XERlock is **locked read-only**. It never modifies, never re-saves, and
-never stores your file - files are parsed in memory and discarded.
+never stores your file. **Files are parsed in your browser and never uploaded** - in the hosted
+build and the standalone build alike. The one exception is a Microsoft Project `.mpp`, which
+needs Java to read: the hosted build sends that format alone to its server, which converts it in
+memory and discards it (see [Where your file is parsed](#where-your-file-is-parsed)).
 
 It is also, you will have noticed, a detective. Every programme arrives with a story - "the
 critical path runs through commissioning", "we are on track for practical completion" - and
@@ -181,8 +183,8 @@ float gets it worked out from each activity's early and late finish, and says so
 
 Since 1.2.0 XERlock reads Microsoft Project files too: **Project XML** (File > Save As >
 XML) in both builds, and **`.mpp`** (Project 98 to current) on the server, where
-[MPXJ](https://www.mpxj.org) converts it to Project XML in memory. The standalone build has no
-Java, so it asks for the XML. Every view and check works on them; the file's own stored
+[MPXJ](https://www.mpxj.org) converts it to Project XML in memory: this is the only file that is
+ever uploaded. The standalone build has no Java, so it asks for the XML. Every view and check works on them; the file's own stored
 dates, slack, critical flags, actuals, Baseline 0, constraints and calendars are read, never
 recomputed, and the checks that need a P6-only concept say "not checkable" and why. Project
 adds its own checks: manually scheduled tasks, logic on summary tasks, elapsed and percentage
@@ -196,13 +198,18 @@ evidence for each decision.
 ## Architecture
 
 ```
-┌────────────┐  file upload   ┌─────────────────────────────┐
-│  Vue 3 SPA │ ─────────────▶ │ FastAPI backend              │
-│  (Vite)    │ ◀───────────── │ readers: .xer, P6 XML,       │
-└────────────┘  parsed JSON   │ Project XML, .mpp (MPXJ)     │
-                              └─────────────────────────────┘
+┌──────────────────────────┐   .mpp only    ┌─────────────────────────────┐
+│ Vue 3 SPA (Vite)         │ ─────────────▶ │ FastAPI backend              │
+│ parses .xer / P6 XML /   │ ◀───────────── │ .mpp -> Project XML (MPXJ),  │
+│ Project XML in a Pyodide │  parsed JSON   │ in memory, then discarded    │
+│ Web Worker: no upload    │                └─────────────────────────────┘
+└──────────────────────────┘
 ```
 
+- **Parsing** (`backend/*.py`): one Python core, two homes. In the browser (every format except
+  `.mpp`) it runs under Pyodide in a Web Worker (`frontend/src/workers/`); on the server it
+  serves the `.mpp` that needs Java. `frontend/src/utils/parseSchedule.ts` is the one place that
+  chooses, by the file's content.
 - **Backend** (`backend/main.py`): FastAPI. One endpoint (`POST /api/upload`) picks the reader
   from the file's content (`backend/schedule.py`): `backend/xer.py` for `.xer`
   `backend/pmxml.py` for P6 XML and `backend/mspdi.py` for Project XML (all standard library only), `backend/mpp.py` with [MPXJ](https://www.mpxj.org) over JPype
@@ -237,13 +244,27 @@ cd frontend && npm install && npm run dev
 
 Open http://localhost:5173 - the dev server proxies `/api` to the backend on port 8000.
 
+## Where your file is parsed
+
+| File | Hosted build (served by the backend) | Standalone build (no backend) |
+|---|---|---|
+| P6 `.xer`, P6 XML, Project XML | **In your browser. Nothing is uploaded.** | In your browser. Nothing is uploaded. |
+| Microsoft Project `.mpp` | Sent to the server, converted in memory by MPXJ, discarded. Never stored. | Refused: save it as Project XML. |
+
+The app says this on the upload screen and in Compare, and while a `.mpp` is being sent. The
+choice is made from the file's content (an OLE2 container is an `.mpp`), not its name. To keep
+even a `.mpp` on your computer, save it from Project as XML (File > Save As > XML) first.
+Parsed results are kept in the browser only (`localStorage` and IndexedDB); see
+[SECURITY.md](SECURITY.md).
+
 ## Standalone build: parse in the browser, no server
 
 ```bash
 cd frontend && npm install && npm run build:standalone    # -> frontend/dist-standalone/
 ```
 
-The same Python parsing core the server runs (`backend/xer.py`, `backend/mspdi.py`,
+Since 1.16.0 the hosted build parses in the browser too; the standalone build is the same app
+without the backend. The same Python parsing core the server runs (`backend/xer.py`, `backend/mspdi.py`,
 `backend/analysis.py`) runs in the browser under [Pyodide](https://pyodide.org), in a Web
 Worker; `.mpp` files need Java and so the server, the page says to save them as XML. The output is plain static files: host them
 anywhere that serves files over HTTP (GitHub Pages, an intranet web server, any static host);

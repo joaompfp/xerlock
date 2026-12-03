@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.16.0] - 2026-12-03
+
+### Changed
+- **The hosted build no longer uploads your file.** `.xer`, P6 XML and Project XML are now
+  parsed in the browser (the same Python core, under Pyodide in a Web Worker), exactly as the
+  standalone build does; the loading text "Reading the schedule on the server…" is gone with
+  the upload it described. Results are identical (the parser is the same code, and its tests
+  run in both builds). The first visit downloads about 14 MB for the Python runtime (once; the
+  browser revalidates it afterwards) and the parser starts loading as soon as the page opens.
+- The one format that still goes to the server is a Microsoft Project `.mpp`, because reading
+  it needs Java (MPXJ). It is chosen by content, converted in memory, never stored, and the app
+  says so on the upload screen, in Compare, and while it is sent ("Sending the .mpp to the
+  server to convert it (not stored)…"). Save it as Project XML to keep it on your computer.
+- `npm run build` and `npm run dev` now prepare the Python assets first, as the standalone
+  build does. Docs (README "Where your file is parsed", SECURITY.md, CONTRIBUTING.md,
+  METHODOLOGY.md) and in-app wording updated to match.
+
 ## [1.15.7] - 2026-12-03
 
 ### Fixed

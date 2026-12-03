@@ -31,7 +31,10 @@ checks — those numbers end up in someone's review report.
   colors allowed to represent criticality/float/status, and they must mean the same thing in
   every view. All colors come from the design tokens in `App.vue`'s `:root` block — no hardcoded
   hex values in components.
-- **Nothing is persisted server-side.** The backend parses uploads in memory and discards them.
+- **Nothing is persisted server-side, and only a `.mpp` is sent there.** Every other format is
+  parsed in the browser (`frontend/src/utils/parseSchedule.ts` chooses by content); the backend
+  converts a `.mpp` in memory and discards it. Don't route another format to the server, and keep
+  the upload-screen, Compare and docs wording in step with this.
   Features that require server-side storage change the trust model and need discussion first —
   open an issue before building.
 - **Scheduling semantics must be defensible.** Float bands, critical-basis definitions, DCMA-style
