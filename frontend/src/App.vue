@@ -124,6 +124,8 @@
               <div v-if="exportMenuOpen" class="popover popover-menu popover-above popover-stretch">
                 <button @click="exportMenuOpen = false; doExport(() => exportWorkbook(data!))">Schedule workbook (.xlsx)</button>
                 <button :disabled="annotationCount === 0" @click="exportMenuOpen = false; doExport(() => exportReviewReport(data!, annotations, unmatched))">Review report (.xlsx)</button>
+                <button @click="exportMenuOpen = false; doExport(exportAssessmentReport)" title="Deterministic Word report: assessment, checks, programme, notes, method">Assessment report (.docx)</button>
+                <button @click="exportMenuOpen = false; doExport(exportReviewJson)" title="The same assessment as a versioned JSON document, for integrations">Review document (.json)</button>
               </div>
             </div>
           </div>
@@ -309,6 +311,16 @@
         />
       </div>
 
+      <!-- Risk simulation (QSRA) -->
+      <div v-if="opened.includes('risk')" v-show="tab === 'risk'" class="section section-full">
+        <RiskView :data="data" @jump="jumpToActivity" />
+      </div>
+
+      <!-- What-if sandbox -->
+      <div v-if="opened.includes('whatif')" v-show="tab === 'whatif'" class="section section-full">
+        <WhatIfView :data="data" @jump="jumpToActivity" />
+      </div>
+
       <!-- Calendars -->
       <div v-if="opened.includes('calendars')" v-show="tab === 'calendars'" class="section section-full">
         <CalendarView :data="data" @jump="jumpToActivity" />
@@ -422,9 +434,13 @@ import ReviewView from './components/ReviewView.vue'
 import TableInspector from './components/TableInspector.vue'
 import ProgressView from './components/ProgressView.vue'
 import CompareView from './components/CompareView.vue'
+import RiskView from './components/RiskView.vue'
+import WhatIfView from './components/WhatIfView.vue'
 import { formatDate, formatHours, statusLabel, isMilestone, formatFloat, timeAgo } from './utils/format'
-import { exportWorkbook, exportActivitiesCsv, exportReviewReport } from './utils/export'
-import { runChecks, weightedScore, loadHealthConfig } from './utils/healthChecks'
+import { exportWorkbook, exportActivitiesCsv, exportReviewReport, downloadJson } from './utils/export'
+import { runChecks, weightedScore, loadHealthConfig, loadHealthState } from './utils/healthChecks'
+import { buildReviewDocument } from './utils/reviewDocument'
+import { exportAssessmentDocx } from './utils/narrative'
 import { loadLastFile, saveLastFile, clearLastFile, type LastFile, type StoredSchedule } from './utils/lastFile'
 import { openNotes, saveAnnotation, removeAnnotation, setCallout, setStatus, setUnmatchedStatus, deleteUnmatched, relinkUnmatched, type Annotations, type CalloutOffset, type NoteSession, type NoteStatus, type NotesView, type Severity, type UnmatchedNote } from './utils/annotations'
 import { listSnapshots, saveSnapshot, getSnapshotData, deleteSnapshot, type SnapshotMeta } from './utils/snapshots'
@@ -475,7 +491,7 @@ function applyTheme(theme: Theme): void {
 
 export default defineComponent({
   name: 'App',
-  components: { WBSNode, XerlockMark, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView },
+  components: { WBSNode, XerlockMark, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView },
   data() {
     return {
       data: null as StoredSchedule | null,
@@ -511,7 +527,7 @@ export default defineComponent({
       dismissedWarnings: [] as string[],
       theme: normaliseTheme(localStorage.getItem('schedule-app:theme')),
       jumpOrigin: null as string | null,
-      tabLabels: { review: 'Review', gantt: 'Gantt chart', story: 'Critical path', table: 'Activity table', wbs: 'WBS tree', progress: 'Progress', health: 'Health check', calendars: 'Calendars', tables: 'Raw tables', compare: 'Compare' } as Record<string, string>,
+      tabLabels: { review: 'Review', gantt: 'Gantt chart', story: 'Critical path', table: 'Activity table', wbs: 'WBS tree', progress: 'Progress', health: 'Health check', risk: 'Risk simulation', whatif: 'What-if', calendars: 'Calendars', tables: 'Raw tables', compare: 'Compare' } as Record<string, string>,
       // Three jobs, not one row of nine: the programme, the analysis of it, and the
       // audit of the file it came from.
       navGroups: [
@@ -523,6 +539,8 @@ export default defineComponent({
         ] },
         { label: 'Analysis', items: [
           { id: 'health', label: 'Health check' },
+          { id: 'risk', label: 'Risk simulation' },
+          { id: 'whatif', label: 'What-if' },
           { id: 'compare', label: 'Compare' },
         ] },
         { label: 'Audit', items: [
@@ -890,6 +908,16 @@ export default defineComponent({
     exportWorkbook,
     exportActivitiesCsv,
     exportReviewReport,
+    /** The review document both exports read: one assessment, two renderings. */
+    buildAssessment() {
+      return buildReviewDocument(this.data!, loadHealthState(), this.annotations, this.unmatched)
+    },
+    async exportAssessmentReport() {
+      await exportAssessmentDocx(this.buildAssessment())
+    },
+    exportReviewJson() {
+      downloadJson(this.buildAssessment(), `${this.slugName()}-review.json`)
+    },
     applyNotes(view: NotesView) {
       this.annotations = view.annotations
       this.unmatched = view.unmatched

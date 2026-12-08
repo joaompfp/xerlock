@@ -163,6 +163,26 @@ deserve a second look:
 - *Use Expected Finish dates*, which lets a typed-in date set the remaining duration in
   place of the estimate.
 
+## Contract criteria profiles
+
+A review is usually run against a contract, not against DCMA's defaults. The Health Check's
+targets and weights were already editable and saved in this browser; a **profile** adds
+what turns a failing check into an argument: the **clause** it comes from, the **severity**
+of a breach, and the **evidence** a submission should contain. The profile also names the
+client, the contract and its revision. It is exported as one versioned JSON file
+(`xerlock.criteria/1`, `frontend/src/utils/criteria.ts`) and imported whole: importing
+replaces every target, weight, threshold and note at once, because a half-applied profile
+would score nothing real.
+
+Picking a severity sets the weight it implies (critical 3, major 2, minor 1); the weight
+stays editable afterwards. Severity is metadata elsewhere: it appears beside the check in
+the assessment report and the JSON document, and it does not change any measurement.
+
+Import validates before it applies. A file from another schema is refused with the reason;
+check keys this build does not have are listed and skipped; a non-numeric target is
+refused. Nothing is written when the import fails. The JSON export is indented, so a
+profile kept in a repository diffs readably between revisions.
+
 ## Recalculation
 
 `backend/cpm.py` is a CPM engine that reschedules the project from the file's own logic,
@@ -294,6 +314,66 @@ tied only by an SS link, is usually found there. When the activities from the de
 to the finish use unlike calendars, the same span of clock time reads differently on each
 (holidays, work periods), so the test allows one working week and says so; with one
 calendar along the path the match must be exact. All twelve development files pass the test.
+
+## Risk simulation (QSRA)
+
+XERlock's own simulation, not P6's QSRA and not a risk register. Each iteration samples the
+remaining duration of every incomplete, non-LOE/WBS activity from a triangular distribution
+(optimistic, most likely, pessimistic multipliers; defaults 0.9 / 1.0 / 1.3), reschedules
+the network with the same CPM engine that reproduces the file, and records the project
+finish. The sample is drawn with Python's `random.Random(seed)`, so the same file, seed and
+factors reproduce the same figures.
+
+**Independent durations.** No correlation is modelled between activities. Real programmes
+share causes — weather, access, a late design freeze — that move many activities together,
+so the simulated spread is narrower than reality where that happens. The report says so;
+a correlation model is a later addition, not a hidden assumption.
+
+**The reschedule is forward-only.** The project finish depends on the forward pass alone, so
+the simulation uses `cpm.ForwardPass`: the indexes and topological order are built once, and
+each iteration clears the dates and runs the forward pass. It returns exactly the finish
+`cpm.schedule` computes (asserted in `tests/test_scenario.py`), at roughly half the cost;
+the backward pass and float, which no iteration reads, are skipped.
+
+**Percentiles** are linear interpolations between order statistics (the R-7 / numpy
+default). With the default 200 iterations, the convention is finer than the precision a
+reviewer should read into the figures. The report also gives the deterministic finish's own
+percentile, which says whether the plan is optimistic against the sampled risk.
+
+**The tornado** is one-at-a-time sensitivity: each candidate activity is set to the
+optimistic and then the pessimistic factor with every other activity at most likely, and
+the finish movement is reported. Candidates are the largest activities (by remaining
+duration) on the baseline Longest Path — a delay only reaches the finish through the
+driving chain, so an activity off it mostly draws a flat line — topped up with the largest
+remaining activities when the path has fewer than twelve. It is a screen, not a full
+sensitivity analysis, and it ignores the correlation the simulation does not model either.
+
+**The target** is the project's must-finish date when the file has one, else the latest
+planned finish (`target_end`) in the file. The probability is the share of iterations
+finishing on or before it. Nothing is extrapolated beyond the sampled distribution.
+
+**Preconditions** are those of every scenario (`docs/SCENARIOS.md`): a P6 file the
+recalculation engine reproduces exactly, and a rebuild self-checked against the stored dates
+of every unstarted activity before the first iteration.
+
+## What-if sandbox
+
+One or more proposed edits — drop an imposed date, change a remaining duration, add or
+remove a relationship — applied to an in-memory copy, then rescheduled. The report is a
+comparison against the schedule as submitted: the finish before and after (working time on
+the default calendar), every activity whose start, finish or total float moved, and which
+activities entered or left the critical set.
+
+Each operation is validated against the file: the activity must exist, a milestone has no
+duration, a completed activity has no remaining duration, a duplicate link is refused, and
+a change that creates a logic loop is refused with the loop's activities. The critical set
+is recomputed for both runs under the project's own definition (Longest Path when the file
+asks for it, otherwise total float at or below the project's threshold), so the two sides
+of the comparison mean the same thing.
+
+An edit exists only for the length of the request. No schedule file is written, and the
+only export is the comparison workbook. That is the read-only promise, and it is what makes
+the report usable in a letter: nobody can mistake the delta for the programme.
 
 ## Compare
 
@@ -535,6 +615,25 @@ at a period's end), and refuses 185 with a reason (five files once refused for a
 levelling delay now match). What the corpus **cannot** prove is the
 uncovered list above, progress beyond three tasks per file, and any file with both
 progress and a status date. `scripts/msp_corpus.py` prints the per-file result.
+
+## Assessment report and review document
+
+Two exports read one object. `frontend/src/utils/reviewDocument.ts` builds an
+`xerlock.review/1` document from the same `runChecks` result the Health Check view shows:
+the project's figures, the contract profile and every check with its clause, severity,
+target, measured value and points lost; the checks that cannot run and why; the
+recalculation, Critical Path Test and CPLI; the reviewer's notes with status and
+provenance. Every list has a stated order and the only timestamp is `generated_at`, so two
+documents built from the same file and profile differ nowhere else — asserted by a test.
+
+The `.docx` narrative (`frontend/src/utils/narrative.ts`) renders that document with fixed
+templates: no model writes a forensic deliverable's sentences. The JSON export writes the
+same object for integrations. Because both read the one builder, the memo, the workbook and
+any consumer cannot disagree about a number.
+
+The document is built in the browser, in both builds: the schedule has not been uploaded,
+so the assessment is not either. `__APP_VERSION__` (injected from `package.json` at build
+time) stamps the report with the version that produced it.
 
 ## Not done
 

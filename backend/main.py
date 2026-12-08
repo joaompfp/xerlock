@@ -23,7 +23,7 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 app = FastAPI(
     title="XERlock",
-    version="1.17.0",
+    version="1.18.0",
     description="Parses Primavera P6 .xer exports and Microsoft Project files (XML, .mpp) in "
     "memory and returns the full schedule (activities, WBS tree, project stats, longest-path "
     "trace) as JSON. Nothing is persisted.",
@@ -151,8 +151,20 @@ class ScheduleData(BaseModel):
     ermhdr: dict = {}
 
 
+class ScenarioRequest(BaseModel):
+    """A scenario run against a schedule the caller already has: the parsed structure
+    POST /api/upload returns, which carries everything the engine needs to rebuild it.
+    The app itself never posts this — it runs the same Python in the browser — so this
+    route exists for API consumers (the p6 MCP, CI)."""
+
+    kind: str
+    schedule: dict
+    options: dict = {}
+
+
 from backend.schedule import EXTENSIONS, parse_schedule as parse_schedule_dict
 from backend.isolate import ParseFailed, parse_isolated
+from backend.scenario import NotSupported as ScenarioNotSupported, analyse as run_analysis
 
 
 def parse_schedule(filepath: str) -> ScheduleData:
@@ -209,6 +221,25 @@ async def upload_schedule(file: UploadFile = File(...), project: Optional[int] =
         os.unlink(tmp_path)
 
     return data
+
+
+@app.post("/api/scenario")
+async def run_scenario(req: ScenarioRequest):
+    """Reschedule a schedule in memory and report a what-if delta or a risk simulation.
+
+    `schedule` is the JSON POST /api/upload returned; nothing is stored and no file is
+    written. `kind` is 'qsra' (Monte Carlo duration risk) or 'whatif' (proposed edits and
+    the finish delta). Shapes: docs/SCENARIOS.md. Runs only on P6 .xer / P6 XML files the
+    calibration engine reproduces exactly; anything else is refused with a 422 and the
+    reason."""
+    if req.kind not in ("qsra", "whatif"):
+        raise HTTPException(400, "kind must be 'qsra' or 'whatif'")
+    try:
+        return await run_in_threadpool(run_analysis, req.kind, req.schedule, req.options)
+    except ScenarioNotSupported as e:
+        raise HTTPException(422, str(e))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 # ── Serve frontend ───────────────────────────────────────────────────────────

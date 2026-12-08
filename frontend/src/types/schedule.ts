@@ -81,6 +81,8 @@ export interface Activity {
   manual?: boolean
   /** Microsoft Project only: a deadline, which bounds the late finish without being a constraint. */
   deadline?: P6Date | null
+  /** P6 only: the expected finish a "use expected finish dates" schedule honours. */
+  expect_end?: P6Date | null
 }
 
 export interface ScheduleOptions {
@@ -95,6 +97,10 @@ export interface ScheduleOptions {
   external_relationships: string
   critical_type: string
   critical_float_hrs: number
+  /** P6's "must finish by" date, when the project has one. */
+  plan_end_date?: P6Date | null
+  /** An SS lag counts from the actual start rather than the early start. */
+  ss_lag_from_actual_start?: boolean
 }
 
 export interface Cpli {

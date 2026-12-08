@@ -3,6 +3,7 @@ import { SEVERITY_LABELS } from './annotations'
 import { relTypeLabel, displayStart, displayEnd } from './p6'
 import { provenanceText, type Annotation, type Annotations, type UnmatchedNote } from './annotations'
 import type { Activity, Schedule, WbsNode } from '../types/schedule'
+import type { WhatIfResult } from './scenario'
 import type { Workbook, Worksheet, Column } from 'exceljs'
 
 type WbsLevelsMap = Map<number, string[]>
@@ -189,7 +190,7 @@ function addRelationshipsSheet(wb: Workbook, activities: Activity[], actLookup: 
   return ws
 }
 
-function triggerDownload(blob: Blob, filename: string): void {
+export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -198,6 +199,11 @@ function triggerDownload(blob: Blob, filename: string): void {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** A JSON file (the criteria profile, the review document), indented so it diffs. */
+export function downloadJson(value: unknown, filename: string): void {
+  triggerDownload(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }), filename)
 }
 
 async function downloadWorkbook(wb: Workbook, filename: string): Promise<void> {
@@ -415,4 +421,73 @@ export function exportActivitiesCsv(data: Schedule, activities: Activity[], file
     ]
   })
   downloadCsv([headers, ...rows], filename || `${slug(data.project.proj_short_name)}-activities.csv`)
+}
+
+/**
+ * The what-if comparison: the two finishes and every activity the proposed changes
+ * moved, as a workbook. This is the export the read-only promise allows — a delta
+ * against the file, never a schedule anyone could mistake for the programme.
+ */
+export async function exportWhatIfComparison(data: Schedule, result: WhatIfResult): Promise<void> {
+  const wb = await newWorkbook()
+  const byId = new Map(data.activities.map(a => [a.task_id, a]))
+  const perDay = (taskId: number) => byId.get(taskId)?.calendar_hrs_per_day || 8
+  const days = (hrs: number | null, taskId: number | null): number | '' =>
+    hrs == null || taskId == null ? '' : round1(hrs / perDay(taskId))
+
+  const ws = wb.addWorksheet('What-if')
+  ws.columns = [
+    { header: 'Item', key: 'item', width: 34 },
+    { header: 'Value', key: 'value', width: 78, style: { alignment: { wrapText: true, vertical: 'top' } } },
+  ]
+  ws.addRow({ item: 'Project', value: data.project.proj_short_name })
+  ws.addRow({ item: 'Data date', value: toDate(data.project.data_date) })
+  ws.addRow({ item: 'Baseline finish', value: toDate(result.baseline.finish) })
+  ws.addRow({ item: 'Scenario finish', value: toDate(result.scenario.finish) })
+  ws.addRow({ item: 'Finish delta (working days)', value: result.finish_delta_days ?? '' })
+  ws.addRow({ item: 'Critical activities', value: `${result.baseline.critical_count} -> ${result.scenario.critical_count} (${result.scenario.critical_basis})` })
+  ws.addRow({ item: 'Newly critical', value: result.newly_critical.join(', ') || '—' })
+  ws.addRow({ item: 'No longer critical', value: result.left_critical.join(', ') || '—' })
+  ws.addRow({ item: 'Changes applied on the copy', value: result.applied.map(a => `${a.task_code}: ${a.detail}`).join('\n') })
+  ws.addRow({ item: 'Activities changed', value: result.changed_count })
+  ws.addRow({ item: 'Rebuild check', value: `${result.self_check.compared} unstarted activities' stored dates reproduced` })
+  ws.addRow({ item: 'Generated', value: new Date() })
+  ws.getRow(1).eachCell(cell => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL } }
+  })
+  ws.getRow(3).getCell(2).numFmt = 'dd-mmm-yy'
+  ws.getRow(4).getCell(2).numFmt = 'dd-mmm-yy'
+  ws.getRow(12).getCell(2).numFmt = 'dd-mmm-yy hh:mm'
+
+  const cs = wb.addWorksheet('Changed activities')
+  cs.columns = [
+    { header: 'Activity ID', key: 'task_code', width: 14 },
+    { header: 'Activity Name', key: 'task_name', width: 42 },
+    { header: 'Start before', key: 'es_before', width: 12, style: { numFmt: 'dd-mmm-yy' } },
+    { header: 'Start after', key: 'es_after', width: 12, style: { numFmt: 'dd-mmm-yy' } },
+    { header: 'Finish before', key: 'ef_before', width: 12, style: { numFmt: 'dd-mmm-yy' } },
+    { header: 'Finish after', key: 'ef_after', width: 12, style: { numFmt: 'dd-mmm-yy' } },
+    { header: 'Float before (d)', key: 'tf_before', width: 11 },
+    { header: 'Float after (d)', key: 'tf_after', width: 11 },
+    { header: 'Delta start (d)', key: 'es_delta', width: 11 },
+    { header: 'Critical change', key: 'critical', width: 16 },
+  ]
+  for (const c of result.changed) {
+    cs.addRow({
+      task_code: c.task_code,
+      task_name: c.task_name,
+      es_before: toDate(c.es_before),
+      es_after: toDate(c.es_after),
+      ef_before: toDate(c.ef_before),
+      ef_after: toDate(c.ef_after),
+      tf_before: floatDays(c.tf_before, perDay(c.task_id)),
+      tf_after: floatDays(c.tf_after, perDay(c.task_id)),
+      es_delta: days(c.es_delta_hrs, c.task_id),
+      critical: c.newly_critical ? 'Newly critical' : c.left_critical ? 'No longer critical' : '',
+    })
+  }
+  styleHeaderRow(cs)
+
+  await downloadWorkbook(wb, `${slug(data.project.proj_short_name)}-what-if.xlsx`)
 }

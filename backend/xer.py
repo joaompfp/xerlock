@@ -192,6 +192,12 @@ def schedule_options_for(raw_tables: dict, proj_id) -> dict:
         "external_relationships": opts.get("sched_outer_depend_type", ""),
         "critical_type": proj.get("critical_path_type", "") or "CT_TotFloat",
         "critical_float_hrs": crit_hrs,
+        # The "must finish by" date the backward pass works back from, when the project
+        # has one; the scenario tools reschedule from the same options, so they need it.
+        "plan_end_date": (proj.get("plan_end_date") or "").strip() or None,
+        # The scenario tools rebuild the engine's options from this dict; this flag
+        # decides whether an SS lag counts from the actual start (backend/recalc.py).
+        "ss_lag_from_actual_start": opts.get("sched_lag_early_start_flag") == "N",
     }
 
 
@@ -444,6 +450,9 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
             "cstr_date": _date(row.get("cstr_date")),
             "cstr_type2": _str(row.get("cstr_type2")),
             "cstr_date2": _date(row.get("cstr_date2")),
+            # The expected finish a P6 "use expected finish dates" schedule honours
+            # (backend/cpm.py, Options.use_expected_finish).
+            "expect_end": _date(row.get("expect_end_date")),
             "act_start": _date(row.get("act_start_date")),
             "act_end": _date(row.get("act_end_date")),
             "target_start": _date(row.get("target_start_date")),

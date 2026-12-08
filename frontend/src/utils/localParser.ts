@@ -1,11 +1,12 @@
-// Client for the in-browser parser worker (workers/localParser.worker.ts). One worker for
-// the page's lifetime: Python loads once, then every later file parses immediately.
+// Client for the in-browser Python worker (workers/localParser.worker.ts). One worker for
+// the page's lifetime: Python loads once, then every later file or scenario runs
+// immediately.
 
 import type { Schedule } from '../types/schedule'
 import type { OnStage } from './parseSchedule'
-import type { ParseRequest, ParseResponse } from '../workers/localParser.worker'
+import type { ParseResponse, ScenarioRequest, WorkerRequest } from '../workers/localParser.worker'
 
-interface Pending { resolve: (s: Schedule) => void; reject: (e: Error) => void; onStage?: OnStage }
+interface Pending { resolve: (v: unknown) => void; reject: (e: Error) => void; onStage?: OnStage }
 
 let worker: Worker | null = null
 let nextId = 1
@@ -20,7 +21,7 @@ function getWorker(): Worker {
     if (!p) return
     if ('stage' in msg) { p.onStage?.(msg.stage); return }
     pending.delete(msg.id)
-    if (msg.ok) p.resolve(JSON.parse(msg.json) as Schedule)
+    if (msg.ok) p.resolve(JSON.parse(msg.json) as unknown)
     else p.reject(new Error(msg.error))
   }
   // A worker that fails to start (e.g. a blocked asset) fails every request in flight,
@@ -37,15 +38,30 @@ function getWorker(): Worker {
 export function warmUp(): void {
   const id = nextId++
   pending.set(id, { resolve: () => {}, reject: () => {} })
-  getWorker().postMessage({ id } satisfies ParseRequest)
+  getWorker().postMessage({ id } satisfies WorkerRequest)
 }
 
 export async function parseLocally(file: File, onStage?: OnStage, project?: number): Promise<Schedule> {
   const bytes = await file.arrayBuffer()
   const id = nextId++
   return new Promise<Schedule>((resolve, reject) => {
-    pending.set(id, { resolve, reject, onStage })
-    const req: ParseRequest = { id, bytes, project }
+    pending.set(id, { resolve: resolve as (v: unknown) => void, reject, onStage })
+    const req: WorkerRequest = { id, bytes, project }
     getWorker().postMessage(req, [bytes])
+  })
+}
+
+/** Run a scenario (QSRA or what-if) on a schedule already in this page. The schedule,
+// options and result never leave the worker. */
+export async function runScenarioLocally(
+  kind: ScenarioRequest['kind'],
+  schedule: unknown,
+  options: Record<string, unknown>,
+  onStage?: OnStage,
+): Promise<unknown> {
+  const id = nextId++
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, onStage })
+    getWorker().postMessage({ id, action: 'scenario', kind, schedule, options } satisfies ScenarioRequest)
   })
 }

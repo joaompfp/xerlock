@@ -1,0 +1,193 @@
+// The scenario tools — the risk simulation (QSRA) and the what-if sandbox — as the page
+// talks to them. Both run in the in-browser Python worker on every surface: a schedule
+// the user never uploaded must not start travelling because a simulation needs a CPU.
+// The shapes below are backend/qsra.py and backend/whatif.py's responses, documented in
+// docs/SCENARIOS.md; the server route /api/scenario serves the same two shapes to
+// integrations.
+
+import type { Activity, Schedule } from '../types/schedule'
+
+export interface ScenarioSummary {
+  finish: string | null
+  finish_activity: string | null
+  critical_count: number
+  critical_basis: string
+}
+
+export interface ScenarioSelfCheck {
+  compared: number
+  differing: number
+  self_checked: boolean
+}
+
+export interface QsraResult {
+  schema: 'xerlock.qsra/1'
+  supported: boolean
+  reason: string | null
+  self_check: ScenarioSelfCheck
+  iterations: number
+  seed: number
+  factors: { low: number; mode: number; high: number }
+  sampled_activities: number
+  baseline: ScenarioSummary
+  finish: {
+    p10: string; p50: string; p80: string; p90: string
+    mean: string; min: string; max: string
+    std_dev_hrs: number
+    std_dev_days: number
+    p50_delta_hrs: number
+    p50_delta_days: number | null
+    p80_delta_days: number | null
+    p90_delta_days: number | null
+    baseline_percentile: number | null
+  }
+  target: { date: string | null; source: string; probability: number | null }
+  histogram: { from: string; to: string; count: number }[]
+  tornado: TornadoRow[]
+  tornado_screen: string
+  independent_durations: boolean
+  elapsed_ms: number
+}
+
+export interface TornadoRow {
+  task_id: number
+  task_code: string | null
+  task_name: string | null
+  remaining_hrs: number
+  finish_low: string
+  finish_high: string
+  span_hrs: number
+  span_days: number
+}
+
+export interface AppliedChange {
+  op: string
+  task_id: number
+  task_code: string | null
+  detail: string
+}
+
+export interface ChangedActivity {
+  task_id: number
+  task_code: string | null
+  task_name: string | null
+  es_before: string | null
+  es_after: string | null
+  ef_before: string | null
+  ef_after: string | null
+  tf_before: number | null
+  tf_after: number | null
+  es_delta_hrs: number | null
+  ef_delta_hrs: number | null
+  tf_delta_hrs: number | null
+  newly_critical: boolean
+  left_critical: boolean
+}
+
+export interface WhatIfResult {
+  schema: 'xerlock.whatif/1'
+  supported: boolean
+  reason: string | null
+  self_check: ScenarioSelfCheck
+  applied: AppliedChange[]
+  baseline: ScenarioSummary
+  scenario: ScenarioSummary
+  finish_delta_hrs: number | null
+  finish_delta_days: number | null
+  changed_count: number
+  changed: ChangedActivity[]
+  truncated: boolean
+  newly_critical: string[]
+  left_critical: string[]
+}
+
+/** One proposed edit, as the sandbox's rows build it (backend/whatif.py validates each). */
+export interface WhatIfOp {
+  op: 'remove_constraint' | 'set_duration' | 'add_link' | 'remove_link'
+  task_id?: number
+  days?: number
+  pred?: number
+  succ?: number
+  type?: string
+  lag_days?: number
+}
+
+export interface QsraOptions {
+  iterations: number
+  seed: number
+  low: number
+  mode: number
+  high: number
+}
+
+/**
+ * Whether the scenario tools can run on this schedule, and when not, the reason the
+ * backend would give. The page asks before offering the tools, so a Microsoft Project
+ * file says why instead of failing after a wait.
+ */
+export function scenarioSupport(data: Schedule): { ok: boolean; reason: string | null } {
+  const fmt = data.project.source_format
+  if (fmt === 'mspdi' || fmt === 'mpp') {
+    return {
+      ok: false,
+      reason: 'The what-if sandbox and the risk simulation run on Primavera P6 files (.xer or P6 XML). ' +
+        "Microsoft Project's rules are reproduced from the XML itself, not from the structure the app keeps, " +
+        'so rebuilding the file here would describe a different programme.',
+    }
+  }
+  const recalc = data.project.recalculation
+  if (!recalc) return { ok: false, reason: 'This schedule was loaded before the recalculation engine; reload the file to use the scenario tools.' }
+  if (!recalc.supported) return { ok: false, reason: `The schedule cannot be rescheduled: ${recalc.reason || 'the engine refused it'}` }
+  if (recalc.differing) {
+    return {
+      ok: false,
+      reason: `The recalculation differs from the file on ${recalc.differing} ` +
+        `${recalc.differing === 1 ? 'activity' : 'activities'}, so a scenario would describe a different programme.`,
+    }
+  }
+  return { ok: true, reason: null }
+}
+
+/**
+ * The sample size the view starts on. The engine reschedules the whole network once per
+ * iteration, so the cost is activities x iterations; these defaults keep a browser run
+ * under about half a minute. The user can raise them.
+ */
+export function defaultIterations(activities: number): number {
+  if (activities <= 400) return 200
+  if (activities <= 1000) return 100
+  return 50
+}
+
+/** A rough browser estimate, for the warning next to the Run button. */
+export function estimateSeconds(activities: number, iterations: number): number {
+  return Math.round(activities * iterations * 0.00015)
+}
+
+/** The schedule as the worker's Python needs it: no WBS tree, raw tables or header. The
+ *  round trip also strips Vue's reactive proxies, which a Worker cannot structured-clone. */
+function slim(data: Schedule) {
+  return JSON.parse(JSON.stringify({ project: data.project, activities: data.activities, calendars: data.calendars })) as {
+    project: unknown; activities: unknown[]; calendars: unknown[]
+  }
+}
+
+export function activityByCode(data: Schedule, code: string): Activity | null {
+  const c = code.trim().toLowerCase()
+  if (!c) return null
+  return data.activities.find(a => a.task_code.toLowerCase() === c) || null
+}
+
+export async function runQsra(data: Schedule, options: QsraOptions, onStage?: (s: string) => void): Promise<QsraResult> {
+  const { runScenarioLocally } = await import('./localParser')
+  const payload = JSON.parse(JSON.stringify(options)) as Record<string, unknown>
+  const r = await runScenarioLocally('qsra', slim(data), payload, onStage)
+  return r as QsraResult
+}
+
+export async function runWhatIf(data: Schedule, operations: WhatIfOp[], onStage?: (s: string) => void): Promise<WhatIfResult> {
+  const { runScenarioLocally } = await import('./localParser')
+  const payload = { operations: JSON.parse(JSON.stringify(operations)) } as Record<string, unknown>
+  const r = await runScenarioLocally('whatif', slim(data), payload, onStage)
+  return r as WhatIfResult
+}

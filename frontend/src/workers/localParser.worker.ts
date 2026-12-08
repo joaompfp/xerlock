@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
-// Runs XERlock's Python parsing core (backend/schedule.py and the readers it dispatches
-// to) in the browser under Pyodide.
+// Runs XERlock's Python core in the browser under Pyodide: the parser (backend/schedule.py
+// and the readers it dispatches to) and the scenario tools (backend/scenario.py, qsra.py,
+// whatif.py), which reschedule a parsed schedule in memory.
 // Lives in a worker so a large file never freezes the page. Every asset (the Python
 // runtime and the parser source) is served from this app's own origin under py/,
 // prepared by scripts/prepare-standalone.mjs: no CDN, nothing for a
@@ -9,7 +10,16 @@
 import type { PyodideInterface } from 'pyodide'
 
 /** Without bytes, the request only boots the runtime (warm-up). */
-export interface ParseRequest { id: number; bytes?: ArrayBuffer; project?: number }
+export interface ParseRequest { id: number; action?: 'parse'; bytes?: ArrayBuffer; project?: number }
+/** A scenario run against a schedule already in the page: nothing leaves this worker. */
+export interface ScenarioRequest {
+  id: number
+  action: 'scenario'
+  kind: 'qsra' | 'whatif'
+  schedule: unknown
+  options: Record<string, unknown>
+}
+export type WorkerRequest = ParseRequest | ScenarioRequest
 export type ParseResponse =
   | { id: number; stage: string }
   | { id: number; ok: true; json: string }
@@ -35,37 +45,63 @@ async function boot(stage: (s: string) => void): Promise<PyodideInterface> {
   return py
 }
 
-// The parser's own messages for files it rejects (ValueError and its subclasses) are
-// written for users and shown verbatim, as the server does; anything else is a crash,
-// reported generically. A .mpp always lands here: this build has no Java, so
-// backend/schedule.py says to save it as XML.
+// The parser's own messages for files it rejects (ValueError and its subclasses, which
+// include the scenario refusals) are written for users and shown verbatim, as the server
+// does; anything else is a crash, reported generically. A .mpp always lands here: this
+// build has no Java, so backend/schedule.py says to save it as XML.
 function userMessage(err: unknown): string {
   const text = String((err as Error)?.message ?? err)
-  const valueError = text.match(/(?:ValueError|UnsupportedFile): (.+)\s*$/)
-  if (valueError) return valueError[1].trim()
+  // A Python traceback ends with the exception itself; earlier lines can quote the same
+  // class name inside a message. Read from the last line backwards.
+  const lines = text.trim().split('\n')
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = lines[i].match(/(?:ValueError|UnsupportedFile|NotSupported): (.+)$/)
+    if (m) return m[1].trim()
+  }
   console.error('XERlock local parser:', text)
   return 'Could not parse this file as a P6 .xer export or a Microsoft Project file'
 }
 
-self.onmessage = async (e: MessageEvent<ParseRequest>) => {
-  const { id, bytes, project } = e.data
-  const stage = (s: string) => post({ id, stage: s })
+async function parse(py: PyodideInterface, bytes: ArrayBuffer, project: number | undefined, stage: (s: string) => void): Promise<string> {
+  stage('Parsing on this computer — nothing is uploaded…')
+  py.FS.writeFile('/tmp/upload.bin', new Uint8Array(bytes))
+  try {
+    return py.runPython(
+      "import json\nfrom backend.schedule import parse_schedule\n"
+        + `json.dumps(parse_schedule('/tmp/upload.bin'${Number.isInteger(project) ? `, ${project}` : ''}))`,
+    ) as string
+  } finally {
+    py.FS.unlink('/tmp/upload.bin')
+  }
+}
+
+async function scenario(py: PyodideInterface, req: ScenarioRequest, stage: (s: string) => void): Promise<string> {
+  stage(req.kind === 'qsra' ? 'Sampling durations and rescheduling on this computer…' : 'Rescheduling on this computer…')
+  py.FS.writeFile('/tmp/scenario.json', new TextEncoder().encode(JSON.stringify({ kind: req.kind, schedule: req.schedule, options: req.options })))
+  try {
+    return py.runPython(
+      "import json\nfrom backend.scenario import analyse\n"
+        + "req = json.load(open('/tmp/scenario.json'))\n"
+        + "json.dumps(analyse(req['kind'], req['schedule'], req.get('options') or {}))",
+    ) as string
+  } finally {
+    py.FS.unlink('/tmp/scenario.json')
+  }
+}
+
+self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
+  const req = e.data
+  const stage = (s: string) => post({ id: req.id, stage: s })
   try {
     ready ??= boot(stage)
     const py = await ready.catch(err => { ready = null; throw err })
-    if (!bytes) { post({ id, ok: true, json: 'null' }); return }
-    stage('Parsing on this computer — nothing is uploaded…')
-    py.FS.writeFile('/tmp/upload.bin', new Uint8Array(bytes))
-    try {
-      const json = py.runPython(
-        "import json\nfrom backend.schedule import parse_schedule\n"
-          + `json.dumps(parse_schedule('/tmp/upload.bin'${Number.isInteger(project) ? `, ${project}` : ''}))`,
-      ) as string
-      post({ id, ok: true, json })
-    } finally {
-      py.FS.unlink('/tmp/upload.bin')
+    if (req.action === 'scenario') {
+      post({ id: req.id, ok: true, json: await scenario(py, req, stage) })
+      return
     }
+    if (!req.bytes) { post({ id: req.id, ok: true, json: 'null' }); return }
+    post({ id: req.id, ok: true, json: await parse(py, req.bytes, req.project, stage) })
   } catch (err) {
-    post({ id, ok: false, error: userMessage(err) })
+    post({ id: req.id, ok: false, error: userMessage(err) })
   }
 }
