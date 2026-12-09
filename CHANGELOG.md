@@ -4,6 +4,39 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.0] - 2026-12-09
+
+### Added
+- **Working copies.** A derived `.xer` with a listed set of edits: rename an activity, change a
+  remaining duration, remove a constraint, add or remove a relationship, or leave a P6 notebook
+  note. The writer edits the file's own lines: every row is kept as the bytes it arrived as, so
+  every line an edit does not name is byte-identical in the export, `cp1252` and CRLF included,
+  and one refused edit writes no file at all. The review path is unchanged: the file you load is
+  never modified.
+- **The manifest** (`xerlock.workingcopy/1`): source and result SHA-256, size, encoding, project,
+  the journal of cells changed with their before and after values, and a line diff computed
+  while writing. Download it beside the `.xer`; it is what answers "was this schedule changed?".
+  The view checks a dropped file against both hashes and says which of the two it is, or neither.
+- **Carry review notes.** One action turns the open notes on activities into P6 notebook topics
+  in the working copy, each prefixed with the app version and date, filed under the export's task
+  notebook type.
+- `POST /api/working-copy` for integrations: the `.xer`, the edits as JSON, and the manifest with
+  the file as base64 in the response. The app itself writes working copies in the browser worker
+  and never posts a file to it.
+- `docs/WORKING-COPY.md`: the edit vocabulary, every refusal, the manifest shape, and the limits.
+
+### Changed
+- The product copy no longer claims the app is read-only end to end. It says what is true: the
+  review never changes the file you loaded, nothing is stored, and a working copy is a separate
+  derived file that you ask for. The sidebar badge reads "source untouched".
+
+### Notes
+- A working copy is not rescheduled: dates stay the source's until P6 runs F9, and the manifest
+  and the view both say so. XERlock's recalculation will report the derived file as not
+  reproducing its stored dates until then, which is the edit showing.
+- P6 `.xer` only, and no new or deleted activities: those need a WBS id, calendar, numbering and
+  dates invented on the file's behalf.
+
 ## [1.18.0] - 2026-12-08
 
 ### Added

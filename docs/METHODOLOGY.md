@@ -372,8 +372,10 @@ asks for it, otherwise total float at or below the project's threshold), so the 
 of the comparison mean the same thing.
 
 An edit exists only for the length of the request. No schedule file is written, and the
-only export is the comparison workbook. That is the read-only promise, and it is what makes
-the report usable in a letter: nobody can mistake the delta for the programme.
+only export is the comparison workbook. That is what makes the report usable in a letter:
+nobody can mistake the delta for the programme. Writing a file is a separate, explicit act:
+see [WORKING-COPY.md](WORKING-COPY.md), where the same kinds of edit are written into a
+derived `.xer` carrying the source's hash and a diff of every line that changed.
 
 ## Compare
 

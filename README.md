@@ -10,8 +10,11 @@ an interactive Gantt chart, a critical-path network diagram, configurable DCMA-1
 quality checks, calendar and raw-table inspection, progress tracking, and snapshot comparison -
 everything a planner needs to review a schedule in detail, without the file leaving your computer.
 
-The name is the promise: XERlock is **locked read-only**. It never modifies, never re-saves, and
-never stores your file. **Files are parsed in your browser and never uploaded** - in the hosted
+The review never changes the file. When a reply needs a file instead of a letter, XERlock writes
+a **working copy**: the same `.xer` with a listed set of edits (rename, duration, constraint,
+logic, a P6 notebook note), and a manifest carrying the two SHA-256 hashes and a line diff that
+proves every other line is the source's own. It never modifies, never re-saves and never stores
+the file you loaded. **Files are parsed in your browser and never uploaded** - in the hosted
 build and the standalone build alike. The one exception is a Microsoft Project `.mpp`, which
 needs Java to read: the hosted build sends that format alone to its server, which converts it in
 memory and discards it (see [Where your file is parsed](#where-your-file-is-parsed)).
@@ -259,6 +262,10 @@ evidence for each decision.
   dates, then reschedule for the risk simulation or the what-if sandbox. The app runs them in
   the browser; `POST /api/scenario` exposes the same two analyses to integrations
   ([docs/SCENARIOS.md](docs/SCENARIOS.md)). Nothing is written back.
+- **Working copies** (`backend/xerwrite.py`): the one writer. It edits the `.xer`'s own lines,
+  cell by cell, keeping every row as the bytes it arrived as, and emits a manifest with the two
+  SHA-256 hashes and a line diff. Runs in the browser like the parsers; `POST /api/working-copy`
+  exposes it to integrations ([docs/WORKING-COPY.md](docs/WORKING-COPY.md)).
 - **Frontend** (`frontend/`): Vue 3 (Options API) + Vite, in strict TypeScript; `src/types/schedule.ts` declares the API contract, and the build fails if it drifts from what the backend returns. No UI framework - hand-rolled CSS on a
   design-token system. The network diagram's layered layout is XERlock's own
   (`src/utils/networkLayout.ts`, linear time);

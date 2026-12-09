@@ -19,16 +19,26 @@ export interface ScenarioRequest {
   schedule: unknown
   options: Record<string, unknown>
 }
-export type WorkerRequest = ParseRequest | ScenarioRequest
+/** A working copy: the file's own bytes (already in this worker's hands from the parse)
+ *  and the listed edits. The derived .xer comes back as bytes, never through the server. */
+export interface WorkingCopyRequest {
+  id: number
+  action: 'workingcopy'
+  bytes: ArrayBuffer
+  edits: unknown[]
+  filename: string
+  version: string
+}
+export type WorkerRequest = ParseRequest | ScenarioRequest | WorkingCopyRequest
 export type ParseResponse =
   | { id: number; stage: string }
-  | { id: number; ok: true; json: string }
+  | { id: number; ok: true; json: string; bytes?: Uint8Array }
   | { id: number; ok: false; error: string }
 
 interface Manifest { python: string[] }
 
 const ASSETS = new URL(import.meta.env.BASE_URL + 'py/', self.location.origin).href
-const post = (msg: ParseResponse) => self.postMessage(msg)
+const post = (msg: ParseResponse, transfer: Transferable[] = []) => self.postMessage(msg, transfer)
 
 let ready: Promise<PyodideInterface> | null = null
 
@@ -89,6 +99,29 @@ async function scenario(py: PyodideInterface, req: ScenarioRequest, stage: (s: s
   }
 }
 
+function workingCopy(py: PyodideInterface, req: WorkingCopyRequest, stage: (s: string) => void): { json: string; bytes: Uint8Array } {
+  stage('Writing the working copy on this computer…')
+  py.FS.writeFile('/tmp/wc-source.xer', new Uint8Array(req.bytes))
+  py.FS.writeFile('/tmp/wc-request.json', new TextEncoder().encode(
+    JSON.stringify({ edits: req.edits, filename: req.filename, version: req.version })))
+  try {
+    const json = py.runPython(
+      "import json\nfrom backend.xerwrite import build\n"
+        + "req = json.load(open('/tmp/wc-request.json'))\n"
+        + "payload, derived = build(open('/tmp/wc-source.xer','rb').read(), req['edits'], "
+        + "source_name=req['filename'], version=req['version'])\n"
+        + "payload.pop('xer_base64', None)\n"
+        + "open('/tmp/wc-result.xer','wb').write(derived)\n"
+        + "json.dumps(payload)",
+    ) as string
+    return { json, bytes: py.FS.readFile('/tmp/wc-result.xer') as Uint8Array }
+  } finally {
+    for (const path of ['/tmp/wc-source.xer', '/tmp/wc-request.json', '/tmp/wc-result.xer']) {
+      try { py.FS.unlink(path) } catch { /* already gone */ }
+    }
+  }
+}
+
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const req = e.data
   const stage = (s: string) => post({ id: req.id, stage: s })
@@ -97,6 +130,11 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     const py = await ready.catch(err => { ready = null; throw err })
     if (req.action === 'scenario') {
       post({ id: req.id, ok: true, json: await scenario(py, req, stage) })
+      return
+    }
+    if (req.action === 'workingcopy') {
+      const out = workingCopy(py, req, stage)
+      post({ id: req.id, ok: true, json: out.json, bytes: out.bytes }, [out.bytes.buffer])
       return
     }
     if (!req.bytes) { post({ id: req.id, ok: true, json: 'null' }); return }

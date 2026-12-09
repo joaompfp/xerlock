@@ -2,6 +2,7 @@
 XERlock web API: serves the parsing core (backend/xer.py) over HTTP, and the built frontend.
 """
 
+import json
 import logging
 import os
 import tempfile
@@ -23,7 +24,7 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 app = FastAPI(
     title="XERlock",
-    version="1.18.0",
+    version="1.19.0",
     description="Parses Primavera P6 .xer exports and Microsoft Project files (XML, .mpp) in "
     "memory and returns the full schedule (activities, WBS tree, project stats, longest-path "
     "trace) as JSON. Nothing is persisted.",
@@ -165,6 +166,7 @@ class ScenarioRequest(BaseModel):
 from backend.schedule import EXTENSIONS, parse_schedule as parse_schedule_dict
 from backend.isolate import ParseFailed, parse_isolated
 from backend.scenario import NotSupported as ScenarioNotSupported, analyse as run_analysis
+from backend.xerwrite import EditRefused, build as build_working_copy
 
 
 def parse_schedule(filepath: str) -> ScheduleData:
@@ -240,6 +242,39 @@ async def run_scenario(req: ScenarioRequest):
         raise HTTPException(422, str(e))
     except ValueError as e:
         raise HTTPException(422, str(e))
+
+
+@app.post("/api/working-copy")
+async def working_copy(file: UploadFile = File(...), edits: str = Form(...),
+                       project: Optional[int] = Form(None)):
+    """Apply a listed set of edits to a .xer and return the derived file with its manifest.
+
+    `edits` is a JSON array (docs/WORKING-COPY.md). The response carries the whole
+    manifest, the journal, the line diff and the derived file as base64. The source is
+    not modified and nothing is stored: the two SHA-256 hashes identify both files.
+
+    The app runs the same writer in the browser and never calls this route, so a file the
+    user did not upload does not start travelling for an edit; this exists for
+    integrations."""
+    if not file.filename or not file.filename.lower().endswith(".xer"):
+        raise HTTPException(400, "A working copy needs a Primavera P6 .xer file.")
+    try:
+        edit_list = json.loads(edits)
+    except json.JSONDecodeError:
+        raise HTTPException(400, "edits must be a JSON array of edit objects.")
+    if not isinstance(edit_list, list):
+        raise HTTPException(400, "edits must be a JSON array of edit objects.")
+
+    raw = await file.read()
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"File exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit")
+    try:
+        payload, _derived = await run_in_threadpool(
+            build_working_copy, raw, edit_list,
+            project_id=project, source_name=file.filename, version=app.version)
+    except EditRefused as e:
+        raise HTTPException(422, str(e))
+    return payload
 
 
 # ── Serve frontend ───────────────────────────────────────────────────────────

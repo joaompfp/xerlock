@@ -4,7 +4,7 @@
 
 import type { Schedule } from '../types/schedule'
 import type { OnStage } from './parseSchedule'
-import type { ParseResponse, ScenarioRequest, WorkerRequest } from '../workers/localParser.worker'
+import type { ParseResponse, ScenarioRequest, WorkerRequest, WorkingCopyRequest } from '../workers/localParser.worker'
 
 interface Pending { resolve: (v: unknown) => void; reject: (e: Error) => void; onStage?: OnStage }
 
@@ -21,8 +21,10 @@ function getWorker(): Worker {
     if (!p) return
     if ('stage' in msg) { p.onStage?.(msg.stage); return }
     pending.delete(msg.id)
-    if (msg.ok) p.resolve(JSON.parse(msg.json) as unknown)
-    else p.reject(new Error(msg.error))
+    if (msg.ok) {
+      const json = JSON.parse(msg.json) as unknown
+      p.resolve(msg.bytes ? { json, bytes: msg.bytes } : json)
+    } else p.reject(new Error(msg.error))
   }
   // A worker that fails to start (e.g. a blocked asset) fails every request in flight,
   // and is recreated on the next attempt.
@@ -63,5 +65,32 @@ export async function runScenarioLocally(
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, onStage })
     getWorker().postMessage({ id, action: 'scenario', kind, schedule, options } satisfies ScenarioRequest)
+  })
+}
+
+/** Write a working copy from the file that is open. Both directions stay in this worker:
+ *  the source's bytes go in, the derived file's bytes come back, and the manifest with
+ *  them. Nothing is uploaded. */
+export async function runWorkingCopyLocally(
+  file: File,
+  edits: unknown[],
+  version: string,
+  onStage?: OnStage,
+): Promise<{ payload: unknown; bytes: Uint8Array }> {
+  const bytes = await file.arrayBuffer()
+  const id = nextId++
+  return new Promise((resolve, reject) => {
+    pending.set(id, {
+      // The worker answers { json, bytes }; the caller asked for { payload, bytes }.
+      resolve: v => {
+        const r = v as { json: unknown; bytes: Uint8Array }
+        resolve({ payload: r.json, bytes: r.bytes })
+      },
+      reject,
+      onStage,
+    })
+    getWorker().postMessage({
+      id, action: 'workingcopy', bytes, edits, filename: file.name, version,
+    } satisfies WorkingCopyRequest, [bytes])
   })
 }
