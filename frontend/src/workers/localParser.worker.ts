@@ -8,6 +8,7 @@
 // corporate proxy to block, and no request leaves the site once it is loaded.
 
 import type { PyodideInterface } from 'pyodide'
+import { pythonErrorMessage } from '../utils/pythonError'
 
 /** Without bytes, the request only boots the runtime (warm-up). */
 export interface ParseRequest { id: number; action?: 'parse'; bytes?: ArrayBuffer; project?: number }
@@ -55,21 +56,14 @@ async function boot(stage: (s: string) => void): Promise<PyodideInterface> {
   return py
 }
 
-// The parser's own messages for files it rejects (ValueError and its subclasses, which
-// include the scenario refusals) are written for users and shown verbatim, as the server
-// does; anything else is a crash, reported generically. A .mpp always lands here: this
-// build has no Java, so backend/schedule.py says to save it as XML.
+// The parser's own messages for files it rejects are written for users and shown verbatim,
+// as the server does (utils/pythonError.ts owns the mapping); anything else is a crash,
+// reported generically. A .mpp always lands here: this build has no Java, so
+// backend/schedule.py says to save it as XML.
+const PARSE_FALLBACK = 'Could not parse this file as a P6 .xer export or a Microsoft Project file'
+
 function userMessage(err: unknown): string {
-  const text = String((err as Error)?.message ?? err)
-  // A Python traceback ends with the exception itself; earlier lines can quote the same
-  // class name inside a message. Read from the last line backwards.
-  const lines = text.trim().split('\n')
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = lines[i].match(/(?:ValueError|UnsupportedFile|NotSupported): (.+)$/)
-    if (m) return m[1].trim()
-  }
-  console.error('XERlock local parser:', text)
-  return 'Could not parse this file as a P6 .xer export or a Microsoft Project file'
+  return pythonErrorMessage(err, PARSE_FALLBACK)
 }
 
 async function parse(py: PyodideInterface, bytes: ArrayBuffer, project: number | undefined, stage: (s: string) => void): Promise<string> {

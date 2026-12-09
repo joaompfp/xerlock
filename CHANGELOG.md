@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.1] - 2026-12-09
+
+### Fixed
+- **A refused working copy says why.** The in-browser worker only recognised the bare exception
+  names `ValueError`, `UnsupportedFile` and `NotSupported`, but a Python traceback prints the
+  qualified class (`backend.xerwrite.EditRefused`). Every refusal from the writer therefore
+  reached the page as "Could not parse this file as a P6 .xer export or a Microsoft Project
+  file", blaming the reader for a file it had read correctly. The mapping now lives in
+  `frontend/src/utils/pythonError.ts` and takes the module prefix into account, so the writer's
+  own sentence is shown, as the API route already did.
+- **A note is blocked before the write when the export has no notebook table.** `notebookSupport`
+  reads `TASKMEMO` from the file's raw tables, and the view disables "Add a notebook note" and
+  "Carry review notes" with the reason inline. The sample export is cut down, so this is the
+  first thing a note on it hits.
+
 ## [1.19.0] - 2026-12-09
 
 ### Added

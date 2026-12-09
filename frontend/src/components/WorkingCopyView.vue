@@ -9,7 +9,13 @@
       </div>
       <div class="wc-actions" v-if="support.ok && file">
         <button class="wc-btn" @click="addRow">Add a change</button>
-        <button v-if="notes.length" class="wc-btn" title="One P6 notebook topic per open review note" @click="addNotes">
+        <button
+          v-if="notes.length"
+          class="wc-btn"
+          :disabled="!noteSupport.ok"
+          :title="noteSupport.ok ? 'One P6 notebook topic per open review note' : noteSupport.reason || ''"
+          @click="addNotes"
+        >
           Carry {{ notes.length }} review {{ notes.length === 1 ? 'note' : 'notes' }}
         </button>
         <button class="wc-run" :disabled="running || !ready" @click="run">
@@ -45,7 +51,7 @@
                 <option value="remove_constraint">Remove a constraint</option>
                 <option value="add_link">Add a relationship</option>
                 <option value="remove_link">Remove a relationship</option>
-                <option value="set_note">Add a notebook note</option>
+                <option value="set_note" :disabled="!noteSupport.ok">Add a notebook note</option>
               </select>
             </td>
             <td class="wc-fields">
@@ -165,7 +171,7 @@ import { defineComponent, type PropType } from 'vue'
 import { activityByCode } from '../utils/scenario'
 import { downloadJson } from '../utils/export'
 import {
-  APP_VERSION, downloadBytes, sha256Hex, workingCopySupport,
+  APP_VERSION, downloadBytes, notebookSupport, sha256Hex, workingCopySupport,
   type WorkingCopyEdit, type WorkingCopyOp, type WorkingCopyPayload,
 } from '../utils/workingCopy'
 import type { Activity, Schedule } from '../types/schedule'
@@ -212,6 +218,7 @@ export default defineComponent({
   },
   computed: {
     support(): { ok: boolean; reason: string | null } { return workingCopySupport(this.data) },
+    noteSupport(): { ok: boolean; reason: string | null } { return notebookSupport(this.data) },
     /** Every row that carries enough to write, with the codes resolved to ids. */
     edits(): WorkingCopyEdit[] {
       const out: WorkingCopyEdit[] = []
@@ -265,6 +272,7 @@ export default defineComponent({
     /** The row's own problem, shown inline and used to keep it out of the batch. */
     rowProblem(row: Row): string | null {
       if (this.isEmptyRow(row)) return 'Pick an activity.'
+      if (row.op === 'set_note' && !this.noteSupport.ok) return this.noteSupport.reason
       const act = (code: string): Activity | null => activityByCode(this.data, code)
       if (row.op === 'add_link' || row.op === 'remove_link') {
         const pred = act(row.pred)

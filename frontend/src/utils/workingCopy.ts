@@ -113,6 +113,22 @@ export function workingCopySupport(data: Schedule): { ok: boolean; reason: strin
   return { ok: false, reason: 'This file’s format is not known, so a working copy cannot be written.' }
 }
 
+/** A notebook note is a row in TASKMEMO. A cut-down export has no such table, so the writer
+ *  refuses the edit; saying so here blocks the row before the write instead of after it. */
+export function notebookSupport(data: Schedule): { ok: boolean; reason: string | null } {
+  if (data.project.source_format !== 'xer') {
+    return { ok: false, reason: 'Notebook notes are written into a P6 .xer export.' }
+  }
+  if (!data.raw_tables || !data.raw_tables.TASKMEMO) {
+    return {
+      ok: false,
+      reason: 'This export has no notebook table (TASKMEMO), so there is nowhere to record a note. ' +
+        'Re-export from P6 with the full data, or send the note as correspondence.',
+    }
+  }
+  return { ok: true, reason: null }
+}
+
 /** The version the manifest records. Stamped by Vite at build time. */
 export const APP_VERSION: string = __APP_VERSION__
 

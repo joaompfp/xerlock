@@ -116,7 +116,9 @@ trusting the app that produced the file.
   numbering and dates; a working copy is for the changes a review actually asks for.
 - **No rescheduling**, as above.
 - **Comments need the export to carry notebook tables.** Most P6 exports do; a cut-down one does
-  not, and the refusal says which table is missing.
+  not, and the refusal says which table is missing. The view reads the file's raw tables, so the
+  note option and "Carry review notes" are disabled with that reason before the batch is built,
+  rather than refusing the whole write at the end.
 - **The source's bytes must be in the page.** A schedule reopened from the browser's cache has no
   file behind it, so the view asks for the file again rather than editing a copy of a copy.
 
