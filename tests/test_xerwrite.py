@@ -379,3 +379,46 @@ def test_the_api_route_refuses_a_non_xer_file():
                     files={"file": ("a.xml", b"<Project/>", "application/xml")},
                     data={"edits": "[]"})
     assert r.status_code == 400
+
+
+def _preds(derived):
+    return [dict(zip(TASKPRED_FIELDS, l.split("\t")[1:])) for l in derived.decode().split("\r\n")
+            if l.startswith("%R\t") and len(l.split("\t")) == 10]
+
+
+def test_replacing_the_only_relationship_keeps_the_new_one():
+    # The new row is anchored to the table's last row, which this batch also deletes.
+    raw = xer_text(links=[link_row(1, 2, n=1)])
+    payload, derived = run(raw, [
+        {"op": "remove_link", "pred": 1, "succ": 2},
+        {"op": "add_link", "pred": 1, "succ": 2, "type": "PR_SS"},
+    ])
+    preds = _preds(derived)
+    assert [(p["task_id"], p["pred_task_id"], p["pred_type"]) for p in preds] == [("2", "1", "PR_SS")]
+    assert payload["diff"]["lines_added"] == 1 and payload["diff"]["lines_removed"] == 1
+
+
+def test_every_journaled_insertion_reaches_the_file():
+    raw = xer_text(links=[link_row(1, 2, n=1), link_row(2, 3, n=2)])
+    payload, derived = run(raw, [
+        {"op": "remove_link", "pred": 2, "succ": 3},
+        {"op": "add_link", "pred": 1, "succ": 3},
+    ])
+    adds = [e for e in payload["journal"] if e["op"] == "add_link"]
+    assert len(_preds(derived)) == 1 + len(adds)
+
+
+def _two_project_xer():
+    raw = xer_text(tasks=[task_row(1, "A", "One", remain="8", proj="2"),
+                          task_row(2, "B", "Two", remain="8", proj="2")], links=[]).decode()
+    row2 = "%R\t2\tU\t.\tCP_Phys\t100\t2027-03-01 08:00\t2027-01-05 08:00\t2027-06-30 17:00\tguid-2\tY"
+    first = [l for l in raw.split("\r\n") if l.startswith("%R\t1\tT")][0]
+    return raw.replace(first, first + "\r\n" + row2).encode()
+
+
+def test_the_manifest_names_the_project_the_edits_touch_when_none_is_given():
+    payload, _ = build(_two_project_xer(), [{"op": "set_name", "task_id": 1, "name": "X"}],
+                       source_name="in.xer", version="test", generated_at="2026-12-09T10:00:00Z")
+    project = payload["manifest"]["source"]["project"]
+    assert project["proj_id"] == 2
+    assert project["data_date"] == "2027-03-01 08:00"

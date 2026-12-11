@@ -1000,9 +1000,9 @@ export default defineComponent({
   --panel: #FFFFFF;
   --panel-2: #F7F8FA;
   --chip: #EDF0F3;
-  --line: #DEE2E7;
-  --line-soft: #EBEEF1;
-  --weekend: #F2F4F6;
+  --line: #CDD3DA;
+  --line-soft: #E3E7EC;
+  --weekend: #ECEFF2;
 
   /* Text */
   --ink: #14181D;
@@ -1042,9 +1042,9 @@ export default defineComponent({
 
   /* Derived chart values */
   --crit-deep: #7A1A10;
-  --float-tail: #CBD2D9;
-  --bar-normal-fill: rgba(36,86,230,0.16);
-  --bar-progress: rgba(20,24,29,0.30);
+  --float-tail: #9AA4AF;
+  --bar-normal-fill: #A3B8F4;
+  --bar-progress: rgba(20,24,29,0.38);
 
   /* Legacy aliases — resolved at use time, so they re-theme automatically.
      Components adopt the names above view by view as the redesign lands. */
@@ -1107,9 +1107,9 @@ export default defineComponent({
   --panel: #14181E;
   --panel-2: #191F26;
   --chip: #222A33;
-  --line: #262E38;
-  --line-soft: #1D242B;
-  --weekend: #10151A;
+  --line: #333C47;
+  --line-soft: #262E38;
+  --weekend: #181D23;
 
   --ink: #E9EDF2;
   --ink-2: #AEB8C4;
@@ -1142,9 +1142,9 @@ export default defineComponent({
   --ok-bright: #7FC49A;
 
   --crit-deep: #FFB3A8;
-  --float-tail: #39424D;
-  --bar-normal-fill: rgba(123,162,255,0.20);
-  --bar-progress: rgba(233,237,242,0.28);
+  --float-tail: #5A6573;
+  --bar-normal-fill: #3F527C;
+  --bar-progress: rgba(233,237,242,0.40);
   --mk-slate: #9AA8BA;
   --mk-teal: #5CC2B6;
   --mk-amber: #E0A84A;
@@ -1446,7 +1446,7 @@ th.num { text-align: right !important; }
 .sb-metric-pct .tb-bar { flex: 1; align-self: center; background: var(--nav-2); }
 .sb-actions { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-2); }
 .sb-load:disabled { opacity: 0.5; cursor: default; }
-.sb-rail { position: fixed; left: 0; top: 0; bottom: 0; width: 18px; z-index: 30; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px; border: none; background: var(--nav); color: var(--nav-ink-3); cursor: pointer; }
+.sb-rail { position: fixed; left: 0; top: 0; bottom: 0; width: 28px; z-index: 30; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px; border: none; background: var(--nav); color: var(--nav-ink-2); cursor: pointer; }
 .sb-rail:hover { color: var(--nav-ink); background: var(--nav-2); }
 .sb-nav { flex: 1; padding: var(--space-2) var(--space-2); }
 .sb-group { font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--nav-ink-3); padding: 10px var(--space-2) 4px; }
@@ -1491,7 +1491,7 @@ th.num { text-align: right !important; }
 @media (min-width: 1101px) {
   .topbar { display: none; }
   .app-shell.sb-collapsed .sidebar { transform: translateX(-100%); }
-  .app-shell.sb-collapsed .main { margin-left: 18px; }
+  .app-shell.sb-collapsed .main { margin-left: 28px; }
 }
 @media (max-width: 1100px) { .sb-rail, .sb-collapse { display: none; } }
 
@@ -1523,10 +1523,10 @@ th.num { text-align: right !important; }
 .mk-amber { --mk: var(--mk-amber); }
 .mk-rose { --mk: var(--mk-rose); }
 .mk-violet { --mk: var(--mk-violet); }
-.tb-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed var(--line); border-radius: 14px; background: var(--panel); color: var(--ink-3); padding: 4px 9px; cursor: pointer; font: var(--text-small); }
+.tb-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink-2); padding: 4px 9px; cursor: pointer; font: var(--text-small); }
 .tb-chip i { width: 6px; height: 6px; border-radius: 50%; background: transparent; border: 1px solid var(--ink-3); }
 .tb-chip:hover { border-color: var(--ink-3); color: var(--ink-2); }
-.tb-chip.on { border-style: solid; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tb-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .tb-chip.on i { background: var(--accent); border-color: var(--accent); }
 
 

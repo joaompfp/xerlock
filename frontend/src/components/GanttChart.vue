@@ -1711,8 +1711,8 @@ export default defineComponent({
 .g-overlay-bg { z-index: 1; }
 .g-overlay-fg { z-index: 3; }
 .g-weekend { fill: var(--gray-150); }
-.g-gridline { stroke: var(--gray-150); stroke-width: 1; }
-.g-gridline-month { stroke: var(--gray-300); stroke-width: 1; }
+.g-gridline { stroke: var(--line-soft); stroke-width: 1; }
+.g-gridline-month { stroke: var(--line); stroke-width: 1; }
 .g-link { fill: none; stroke: var(--crit); stroke-width: 1.5; opacity: 0.75; }
 .g-link-arrow { fill: var(--crit); }
 .g-link.g-link-chain { stroke: var(--accent); stroke-width: 1.5; opacity: 0.85; }
@@ -1814,17 +1814,17 @@ export default defineComponent({
 .g-float-tail { position: absolute; top: 13px; height: 0; border-top: 1px dashed var(--float-tail); pointer-events: auto; }
 .g-bar-ghost { position: absolute; top: 20px; height: 4px; border-radius: 2px; background: transparent; border: 1.5px solid var(--gray-500); box-sizing: border-box; pointer-events: auto; }
 .g-milestone-ghost { position: absolute; top: 16px; width: 7px; height: 7px; transform: translateX(-4px) rotate(45deg); border: 1.5px solid var(--gray-500); background: transparent; box-sizing: border-box; }
-.g-bar { position: absolute; top: 7px; height: 12px; border-radius: var(--radius-sm); overflow: hidden; background: color-mix(in srgb, var(--accent) 34%, var(--panel)); border: 1.5px solid var(--accent); box-sizing: border-box; box-shadow: 0 1px 2px rgba(28,25,23,0.15); }
-.g-bar.critical { background: color-mix(in srgb, var(--crit) 42%, var(--panel)); border-color: var(--crit); }
-.g-bar.near { background: color-mix(in srgb, var(--near) 42%, var(--panel)); border-color: var(--near); }
-.g-bar.other { background: color-mix(in srgb, var(--accent) 34%, var(--panel)); border-color: var(--accent); }
+.g-bar { position: absolute; top: 7px; height: 12px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bar-normal-fill); border: 1.5px solid var(--accent); box-sizing: border-box; box-shadow: 0 1px 2px rgba(28,25,23,0.15); }
+.g-bar.critical { background: color-mix(in srgb, var(--crit) 72%, var(--panel)); border-color: var(--crit); }
+.g-bar.near { background: color-mix(in srgb, var(--near) 55%, var(--panel)); border-color: var(--near); }
+.g-bar.other { background: var(--bar-normal-fill); border-color: var(--accent); }
 .g-bar.negative { background: repeating-linear-gradient(135deg, rgba(255,255,255,0.45) 0 2px, transparent 2px 5px), var(--crit); border-color: var(--crit-deep); }
 .g-bar.negative .g-bar-progress { background: rgba(28,25,23,0.45); }
 .g-bar.selected { box-shadow: 0 0 0 2px var(--ink); }
-.g-bar-progress { height: 100%; background: rgba(28,25,23,0.28); }
+.g-bar-progress { height: 100%; background: var(--bar-progress); }
 
-.g-bar-wbs { position: absolute; top: 10px; height: 6px; border-radius: 3px; background: var(--gray-700); }
-.g-bar-wbs::before, .g-bar-wbs::after { content: ''; position: absolute; top: 100%; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 4px solid var(--gray-700); }
+.g-bar-wbs { position: absolute; top: 11px; height: 4px; border-radius: 2px; background: var(--ink-3); }
+.g-bar-wbs::before, .g-bar-wbs::after { content: ''; position: absolute; top: 100%; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 4px solid var(--ink-3); }
 .g-bar-wbs::before { left: -1px; }
 .g-bar-wbs::after { right: -1px; }
 

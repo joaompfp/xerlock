@@ -231,12 +231,13 @@ class XerDoc:
         for idx, line in enumerate(self.lines):
             if idx in self._deleted:
                 out.append(("-", line, idx))
-                continue
-            if idx in self._replaced:
+            elif idx in self._replaced:
                 out.append(("-", line, idx))
                 out.append(("+", self._replaced[idx], idx))
             else:
                 out.append((" ", line, idx))
+            # Rows added to a table hang off its last row, which this batch may also have
+            # deleted: they are still written.
             for extra in self._insert_after.get(idx, []):
                 out.append(("+", extra, None))
         return out
@@ -360,7 +361,7 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
 
     doc = XerDoc(raw)
     project = dict(project or {})
-    project = _project_context(doc, project_id or project.get("proj_id"), project)
+    project = _project_context(doc, project_id or project.get("proj_id") or _edit_project(doc, edits), project)
     proj_name = str(project.get("name") or project.get("short_name") or "")
 
     journal: list[dict] = []

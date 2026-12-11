@@ -204,3 +204,20 @@ def test_the_scenario_route_reports_a_refusal_as_422(served):
 def test_the_scenario_route_rejects_an_unknown_kind(served):
     r = client.post("/api/scenario", json={"kind": "levitate", "schedule": served})
     assert r.status_code == 400
+
+
+def test_the_longest_path_includes_every_activity_finishing_last():
+    # Two independent 8-hour activities end together: both drive the finish, whichever
+    # has the lower id. Tracing from one alone would call the other newly critical when
+    # the first is shortened.
+    from datetime import datetime as dt
+    from backend.cpm import Options, Task, schedule
+    from backend.worktime import WorkCalendar
+    week = {str(d): [] for d in range(1, 8)}
+    for d in "23456":
+        week[d] = [{"start": "08:00", "finish": "16:00"}]
+    cal = WorkCalendar(week, [])
+    tasks = [Task(id=1, remaining_hrs=8.0, clndr_id="5d"), Task(id=2, remaining_hrs=8.0, clndr_id="5d")]
+    dates = schedule(tasks, [], {"5d": cal}, cal, Options(data_date=dt(2026, 3, 2, 8)))
+    assert dates[1].ef == dates[2].ef
+    assert scenario.longest_path_ids(dates, tasks, []) == [1, 2]

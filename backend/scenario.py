@@ -245,26 +245,31 @@ def project_finish(dates, tasks) -> Optional[datetime]:
     return max(ends) if ends else None
 
 
-def finish_activity(dates, tasks, links) -> Optional[int]:
-    """The task the project finish belongs to: the latest-finishing activity with no
-    successor, as analysis.build picks it."""
+def terminal_activities(dates, tasks, links) -> list:
+    """The activities with no successor that finish latest, all of them when several
+    tie: each one drives the project finish, as analysis.build seeds its trace."""
     has_succ = {l.pred for l in links}
     candidates = [t for t in tasks
                   if t.id not in has_succ and t.id in dates and dates[t.id].ef is not None
                   and t.task_type not in SPANNING]
     if not candidates:
-        return None
-    best = max(candidates, key=lambda t: (dates[t.id].ef, -t.id))
-    return best.id
+        return []
+    latest = max(dates[t.id].ef for t in candidates)
+    return sorted((t for t in candidates if dates[t.id].ef == latest), key=lambda t: t.id)
+
+
+def finish_activity(dates, tasks, links) -> Optional[int]:
+    """The task the project finish is named after: the lowest id among the activities
+    finishing last."""
+    last = terminal_activities(dates, tasks, links)
+    return last[0].id if last else None
 
 
 def longest_path_ids(dates, tasks, links) -> list:
-    """The driving chain from the project finish backwards, as analysis.build traces it
-    (P6's Longest Path): follow the links the forward pass recorded as driving."""
-    finish = finish_activity(dates, tasks, links)
-    if finish is None:
-        return []
-    out, stack = set(), [finish]
+    """The driving chains from the project finish backwards, as analysis.build traces
+    them (P6's Longest Path): from every activity finishing last, follow the links the
+    forward pass recorded as driving."""
+    out, stack = set(), [t.id for t in terminal_activities(dates, tasks, links)]
     while stack:
         tid = stack.pop()
         if tid in out:

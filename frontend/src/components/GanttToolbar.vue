@@ -149,6 +149,7 @@ export default defineComponent({
 .seg button { height: 26px; min-width: 26px; padding: 0 7px; border: none; border-right: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: var(--text-small); font-weight: 600; }
 .seg button:last-child { border-right: none; }
 .seg button:hover:not(.active) { background: var(--gray-150); color: var(--ink); }
+.seg button:focus-visible { outline-offset: -2px; }
 .seg button.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
 /* Icon-only actions: borderless until hovered, so a row of them stays quiet. */
 .tb-icon { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--ink-2); cursor: pointer; padding: 0; }
@@ -163,6 +164,6 @@ export default defineComponent({
 
 .basis-group { display: flex; align-items: center; gap: 6px; border: 1px solid var(--ink-soft); border-radius: var(--radius-sm); padding: 2px; flex-shrink: 0; }
 .basis-group button { padding: 4px 8px; border: none; border-radius: 3px; background: none; cursor: pointer; font: var(--text-small); color: var(--ink-2); }
-.basis-group button.active { background: var(--crit); color: var(--on-solid); font-weight: 700; }
+.basis-group button.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
 .basis-group button:hover:not(.active) { background: var(--ink-soft); }
 </style>
