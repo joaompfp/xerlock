@@ -89,12 +89,12 @@
       <div
         class="gantt-grid"
         :class="{ 'gantt-print-page': !pg.screen, 'gantt-print-last': !pg.screen && pi === gridPages.length - 1 }"
-        :style="{ gridTemplateColumns: labelColWidth + 'px ' + totalWidth + 'px', width: (labelColWidth + totalWidth) + 'px', height: (HEADER_HEIGHT + pg.bodyHeight) + 'px' }"
+        :style="{ gridTemplateRows: HEADER_HEIGHT + 'px', gridTemplateColumns: labelColWidth + 'px ' + totalWidth + 'px', width: (labelColWidth + totalWidth) + 'px', height: (HEADER_HEIGHT + pg.bodyHeight) + 'px' }"
       >
         <!-- Header + label column are positioned manually (top/left tracked from the @scroll
              handler) instead of using position:sticky — Chromium mis-renders sticky grid items
              whose own box exactly fills a narrow track once you scroll near the content's end. -->
-        <div class="g-cell g-corner" :style="{ top: pg.top + 'px', left: pg.left + 'px', width: labelColWidth + 'px' }">
+        <div class="g-cell g-corner" :style="{ height: HEADER_HEIGHT + 'px', top: pg.top + 'px', left: pg.left + 'px', width: labelColWidth + 'px' }">
           <span class="g-corner-name">Activity</span>
           <span class="g-col-dur g-corner-col">Dur</span>
           <span class="g-col-date g-corner-col">Start</span>
@@ -102,7 +102,7 @@
           <span class="g-col-float g-corner-col">Float</span>
           <span v-if="showSlip" class="g-col-slip g-corner-col" title="Finish slippage against the compared schedule, in calendar days: + later, &minus; earlier">Slip</span>
         </div>
-        <div class="g-cell g-timeline-header" :style="{ top: pg.top + 'px', left: labelColWidth + 'px', width: totalWidth + 'px' }">
+        <div class="g-cell g-timeline-header" :style="{ height: (HEADER_HEIGHT - 4) + 'px', top: pg.top + 'px', left: labelColWidth + 'px', width: totalWidth + 'px' }">
           <div class="g-header-band-row" :style="{ height: (HEADER_HEIGHT - 30) + 'px' }">
             <div
               v-for="t in bandTicks"
