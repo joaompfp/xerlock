@@ -116,3 +116,36 @@ export function callouts(rows: Row[], annotations: Annotations, drag: CalloutDra
   }
   return out
 }
+
+/** One label competing for the header's room. */
+export interface HeaderLabel { id: string; left: number; width: number }
+export interface PlacedLabel { left: number; maxWidth: number; lane: number }
+
+const LABEL_GAP = 4
+/** More lanes than this and the header would eat the chart; the rest keep their line and tooltip. */
+export const MAX_LABEL_LANES = 3
+
+/** Lays labels out in lanes (rows of labels) so none covers another. `fixed` labels (the
+ *  year and month names, the data-date badge) sit in the first lane and never move; each
+ *  `movable` one (key dates, periods) starts at its own position in the first lane that is
+ *  free there. One that fits in none of MAX_LABEL_LANES is dropped, so a crowded stretch
+ *  loses a name (still in the tooltip) rather than showing a smear. */
+export function layoutHeaderLabels(fixed: HeaderLabel[], movable: HeaderLabel[]): { placed: Map<string, PlacedLabel>; lanes: number } {
+  const lanes: [number, number][][] = Array.from({ length: MAX_LABEL_LANES }, () => [])
+  for (const f of fixed) lanes[0].push([f.left, f.left + f.width])
+  const clear = (lane: [number, number][], a: number, b: number) =>
+    lane.every(([x, y]) => b + LABEL_GAP <= x || a >= y + LABEL_GAP)
+  const placed = new Map<string, PlacedLabel>()
+  let used = 1
+  for (const l of [...movable].sort((a, b) => a.left - b.left)) {
+    const lane = lanes.findIndex(ln => clear(ln, l.left, l.left + l.width))
+    if (lane < 0) continue
+    lanes[lane].push([l.left, l.left + l.width])
+    placed.set(l.id, { left: l.left, maxWidth: l.width, lane })
+    used = Math.max(used, lane + 1)
+  }
+  return { placed, lanes: used }
+}
+
+/** Rough drawn width of a 10px bold label plus its padding, capped like the CSS. */
+export const labelWidth = (text: string) => Math.min(160, text.length * 6.4 + 14)

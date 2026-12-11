@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.3] - 2026-12-11
+
+### Fixed
+- **Key date and period labels no longer cover each other.** Chips and period names were all drawn
+  on one line, centred on their dates, so neighbours piled up and hid the year and the data-date
+  badge. They now sit in lanes: a label takes the first row free at its date, the header grows by a
+  row for each extra lane (up to three), and a label that fits nowhere keeps its line and tooltip.
+
+### Changed
+- **More contrast on the Gantt.** Activity names are full ink and codes darker; bars are filled
+  with a stronger tint of their colour (critical, near-critical, normal), same palette.
+
 ## [1.19.2] - 2026-12-11
 
 ### Fixed
