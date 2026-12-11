@@ -472,7 +472,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import type { Activity, Schedule } from '../types/schedule'
-import { loadMarkup, saveMarkup, highlightColors, toggleMember, newMarkId, nextColor, MARK_COLORS, type Markup, type MarkColor, type TextBox } from '../utils/markup'
+import { loadMarkup, saveMarkup, markupSpan, highlightColors, toggleMember, newMarkId, nextColor, MARK_COLORS, type Markup, type MarkColor, type TextBox } from '../utils/markup'
 import GanttToolbar, { type WbsAction } from './GanttToolbar.vue'
 import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
@@ -786,6 +786,9 @@ export default defineComponent({
         const b = this.baseline.project
         ;({ start, end } = unionRange(start, end, b.earliest_start, b.latest_end))
       }
+      // A key date or period past the programme's ends still has to land on the chart.
+      const span = this.markupShown ? markupSpan(this.markup) : null
+      if (span) ({ start, end } = unionRange(start, end, span.start + 'T00:00:00', span.end + 'T00:00:00'))
       return timelineRange(start, end)
     },
     rangeStart(): Date {
@@ -1417,6 +1420,9 @@ export default defineComponent({
     },
     nextColor,
     setMarkup(m: Markup) {
+      // Adding a key date or period while the layer is hidden would look like nothing happened.
+      const count = (x: Markup) => x.keyDates.length + x.periods.length
+      if (count(m) > count(this.markup)) this.showMarkup = true
       this.markup = m
       saveMarkup(this.data.project.proj_short_name, m)
     },

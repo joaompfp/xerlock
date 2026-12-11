@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.2] - 2026-12-11
+
+### Fixed
+- **Key dates and periods can be set and always show.** The date fields printed their own text over
+  a transparent native input, which in Chrome focuses a day segment instead of opening the calendar;
+  a click now opens the picker. Adding a key date or period switches the markup layer back on if it
+  was hidden, and the timeline widens to cover markup that falls before or after the programme, which
+  was previously dropped without a word.
+
 ## [1.19.1] - 2026-12-09
 
 ### Fixed

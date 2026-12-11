@@ -21,6 +21,7 @@
       tabindex="-1"
       aria-hidden="true"
       @input="emitValue"
+      @click="openPicker"
     />
   </span>
 </template>
