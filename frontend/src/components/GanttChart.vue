@@ -103,7 +103,7 @@
           <span v-if="showSlip" class="g-col-slip g-corner-col" title="Finish slippage against the compared schedule, in calendar days: + later, &minus; earlier">Slip</span>
         </div>
         <div class="g-cell g-timeline-header" :style="{ top: pg.top + 'px', left: labelColWidth + 'px', width: totalWidth + 'px' }">
-          <div class="g-header-band-row">
+          <div class="g-header-band-row" :style="{ height: (HEADER_HEIGHT - 30) + 'px' }">
             <div
               v-for="t in bandTicks"
               :key="'b' + t.x"
@@ -125,16 +125,19 @@
                 :class="'mk-' + p.color"
                 :style="{ left: p.x + 'px', width: p.w + 'px' }"
                 :title="p.title"
-              ><span v-if="p.label">{{ p.label }}</span></div>
-              <span
-                v-for="k in markupKeyDates"
-                v-show="k.label"
-                :key="'mkh' + k.id"
-                class="g-mk-chip"
-                :class="'mk-' + k.color"
-                :style="{ left: k.x + 'px' }"
-                :title="k.title"
-              >{{ k.label }}</span>
+              ><span
+                v-if="p.label && headerLayout.placed.get('p' + p.id)"
+                :style="{ top: laneTop(headerLayout.placed.get('p' + p.id)!.lane) + 'px', left: (headerLayout.placed.get('p' + p.id)!.left - p.x) + 'px', maxWidth: headerLayout.placed.get('p' + p.id)!.maxWidth + 'px' }"
+              >{{ p.label }}</span></div>
+              <template v-for="k in markupKeyDates" :key="'mkh' + k.id">
+                <span
+                  v-if="k.label && headerLayout.placed.get('k' + k.id)"
+                  class="g-mk-chip"
+                  :class="'mk-' + k.color"
+                  :style="{ top: laneTop(headerLayout.placed.get('k' + k.id)!.lane) + 'px', left: headerLayout.placed.get('k' + k.id)!.left + 'px', maxWidth: headerLayout.placed.get('k' + k.id)!.maxWidth + 'px' }"
+                  :title="k.title"
+                >{{ k.label }}</span>
+              </template>
             </template>
           </div>
           <div class="g-header-detail-row">
@@ -501,7 +504,7 @@ import {
 import { trackDrag } from '../utils/drag'
 import { visibleRowRange } from '../utils/virtual'
 import {
-  keyDateMarks, periodBands, placedTextBoxes, calloutAnchorX, slipArrows, callouts,
+  keyDateMarks, periodBands, layoutHeaderLabels, labelWidth, placedTextBoxes, calloutAnchorX, slipArrows, callouts,
   type KeyDateMark, type PeriodBand, type SlipArrow, type Callout, type CalloutDrag, type TextDrag,
 } from '../utils/ganttOverlays'
 import IconChevron from './IconChevron.vue'
@@ -516,7 +519,8 @@ const LABEL_COL_MIN = 200
 const labelColMin = () => (isNarrow() ? 110 : LABEL_COL_MIN)
 // Long activity names need room; the cap leaves a fifth of the window for the bars.
 const labelColMax = () => Math.max(700, Math.floor(window.innerWidth * 0.8))
-const HEADER_HEIGHT = 56
+const HEADER_BASE = 56
+const LANE_HEIGHT = 17
 const ROW_HEIGHT = 26
 // The data-date badge in the header ("02 Mar · data date"): its width, to keep month labels clear of it.
 const DD_CHIP_WIDTH = 124
@@ -631,7 +635,6 @@ export default defineComponent({
     const expandedWbs = initialExpanded(this.data.wbs_tree || [])
 
     return {
-      HEADER_HEIGHT,
       ROW_HEIGHT,
       // The zoom this project was last seen at; a project opened for the first time is
       // fitted to the width once mounted (fitOnMount), so it never opens cut off.
@@ -815,7 +818,7 @@ export default defineComponent({
         const { from, to } = visibleRowRange(this.scrollTopPx, this.viewportH, ROW_HEIGHT, this.rows.length)
         return [{ screen: true, start: 0, from, to, rows: this.rows.slice(from, to), bodyHeight: this.bodyHeight, top: this.scrollTopPx, left: this.scrollLeftPx }]
       }
-      const perPage = rowsPerPrintPage(usableHeightPx(this.printPaperSize, PRINT_BUFFER_PX), PRINT_TITLE_HEIGHT + HEADER_HEIGHT, ROW_HEIGHT)
+      const perPage = rowsPerPrintPage(usableHeightPx(this.printPaperSize, PRINT_BUFFER_PX), PRINT_TITLE_HEIGHT + this.HEADER_HEIGHT, ROW_HEIGHT)
       return printPageRanges(this.rows.length, perPage).map(({ start, end }) => ({
         screen: false, start, from: start, to: end, rows: this.rows.slice(start, end), bodyHeight: (end - start) * ROW_HEIGHT, top: 0, left: 0,
       }))
@@ -917,6 +920,24 @@ export default defineComponent({
       if (dd) return dd.slice(0, 10)
       const t = new Date()
       return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+    },
+    /** Where each key-date chip and period name sits in the header, in lanes so none covers
+     *  another, the year/month names or the data-date badge. Laid out as on screen. */
+    headerLayout() {
+      const pg = { screen: true } as GridPage
+      const fixed = this.bandTicks.filter(t => this.bandLabelPad(pg, t) >= 0)
+        .map(t => ({ id: 'b' + t.x, left: t.x + this.bandLabelPad(pg, t), width: t.label.length * 8 }))
+      const dx = this.ddX(pg)
+      if (dx !== null) fixed.push({ id: 'dd', left: dx, width: DD_CHIP_WIDTH })
+      const movable = this.markupShown ? [
+        ...this.markupKeyDates.filter(k => k.label).map(k => ({ id: 'k' + k.id, left: k.x, width: labelWidth(k.label) })),
+        ...this.markupPeriods.filter(p => p.label).map(p => ({ id: 'p' + p.id, left: p.x + 4, width: Math.min(labelWidth(p.label), p.w - 4) })),
+      ] : []
+      return layoutHeaderLabels(fixed, movable)
+    },
+    /** The header grows by one lane for each extra row of markup labels. */
+    HEADER_HEIGHT(): number {
+      return HEADER_BASE + (this.headerLayout.lanes - 1) * LANE_HEIGHT
     },
     markupKeyDates(): KeyDateMark[] {
       return keyDateMarks(this.markup, this.dateToX, this.totalWidth)
@@ -1031,7 +1052,7 @@ export default defineComponent({
     // sheet has no Today line, so it always shows.
     // The drawn window of a page, in the grid's pixels: the overlays cover just these rows.
     winTop(pg: GridPage): number {
-      return HEADER_HEIGHT + (pg.from - pg.start) * ROW_HEIGHT
+      return this.HEADER_HEIGHT + (pg.from - pg.start) * ROW_HEIGHT
     },
     winHeight(pg: GridPage): number {
       return (pg.to - pg.from) * ROW_HEIGHT
@@ -1061,6 +1082,9 @@ export default defineComponent({
       const moved = Math.max(pad, chipEnd + 6 - t.x)
       const next = this.bandTicks.find(n => n.x > t.x)
       return next && t.x + moved + t.label.length * 8 > next.x ? -1 : moved
+    },
+    laneTop(lane: number): number {
+      return 4 + lane * LANE_HEIGHT
     },
     ddX(pg: GridPage): number | null {
       return pg.screen ? this.dataDateX : this.printDataDateX
@@ -1710,9 +1734,9 @@ export default defineComponent({
 .isolation-save { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
 .g-mk-line { position: absolute; width: 0; border-left: 1.5px solid var(--mk); opacity: 0.7; z-index: 4; pointer-events: none; }
 .g-mk-band { fill: var(--mk); fill-opacity: var(--mk-band-opacity); }
-.g-mk-chip { position: absolute; top: 4px; transform: translateX(-50%); max-width: 160px; overflow: hidden; text-overflow: ellipsis; background: var(--panel); color: var(--mk); border: 1px solid var(--mk); font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 3px; white-space: nowrap; z-index: 3; }
+.g-mk-chip { position: absolute; max-width: 160px; overflow: hidden; text-overflow: ellipsis; background: var(--panel); color: var(--mk); border: 1px solid var(--mk); font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 3px; white-space: nowrap; z-index: 3; }
 .g-mk-span { position: absolute; bottom: 0; height: 100%; border-bottom: 3px solid var(--mk); box-sizing: border-box; overflow: hidden; z-index: 1; pointer-events: auto; }
-.g-mk-span span { position: absolute; bottom: 4px; left: 4px; max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 600; color: var(--mk); }
+.g-mk-span span { position: absolute; max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 600; color: var(--mk); }
 .g-dd-line { position: absolute; width: 0; border-left: 2px dashed var(--milestone); z-index: 4; pointer-events: none; }
 .g-dd-flag { position: absolute; top: 2px; left: 3px; font: var(--text-micro); font-weight: 700; color: var(--on-solid); background: var(--milestone); padding: 0 5px; border-radius: var(--radius-sm); white-space: nowrap; }
 .g-today-flag { position: absolute; top: -18px; left: 2px; font: var(--text-micro); font-weight: 700; color: var(--accent); white-space: nowrap; }
@@ -1729,7 +1753,7 @@ export default defineComponent({
 .g-toggle { color: var(--gray-500); flex-shrink: 0; }
 .g-wbs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .g-wbs-count { padding-right: 4px; font: var(--text-micro); color: var(--gray-500); flex-shrink: 0; }
-.g-act-code { font-family: var(--font-mono); font-size: 12px; color: var(--gray-500); flex-shrink: 0; }
+.g-act-code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); flex-shrink: 0; }
 .annotation-hit { border: none; background: none; padding: 4px; margin: -4px; cursor: pointer; display: inline-flex; flex-shrink: 0; }
 .annotation-hit:hover .annotation-flag { transform: scale(1.5); }
 .g-note-dot { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); z-index: 1; }
@@ -1768,7 +1792,7 @@ export default defineComponent({
 .annotation-flag.sev-risk { background: var(--near); }
 .annotation-flag.sev-logic { background: var(--crit); }
 .annotation-flag.sev-closed { background: var(--ok); opacity: 0.45; }
-.g-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); }
+.g-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .g-col-dur, .g-col-date, .g-col-float { flex-shrink: 0; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
 .g-col-float { width: 44px; margin-right: 8px; }
 .g-col-float.fl-crit { color: var(--crit); font-weight: 700; }
@@ -1790,10 +1814,10 @@ export default defineComponent({
 .g-float-tail { position: absolute; top: 13px; height: 0; border-top: 1px dashed var(--float-tail); pointer-events: auto; }
 .g-bar-ghost { position: absolute; top: 20px; height: 4px; border-radius: 2px; background: transparent; border: 1.5px solid var(--gray-500); box-sizing: border-box; pointer-events: auto; }
 .g-milestone-ghost { position: absolute; top: 16px; width: 7px; height: 7px; transform: translateX(-4px) rotate(45deg); border: 1.5px solid var(--gray-500); background: transparent; box-sizing: border-box; }
-.g-bar { position: absolute; top: 7px; height: 12px; border-radius: var(--radius-sm); overflow: hidden; background: var(--accent-soft); border: 1.5px solid var(--accent); box-sizing: border-box; box-shadow: 0 1px 2px rgba(28,25,23,0.15); }
-.g-bar.critical { background: var(--crit-tint); border-color: var(--crit); }
-.g-bar.near { background: var(--near-tint); border-color: var(--near); }
-.g-bar.other { background: var(--accent-soft); border-color: var(--accent); }
+.g-bar { position: absolute; top: 7px; height: 12px; border-radius: var(--radius-sm); overflow: hidden; background: color-mix(in srgb, var(--accent) 34%, var(--panel)); border: 1.5px solid var(--accent); box-sizing: border-box; box-shadow: 0 1px 2px rgba(28,25,23,0.15); }
+.g-bar.critical { background: color-mix(in srgb, var(--crit) 42%, var(--panel)); border-color: var(--crit); }
+.g-bar.near { background: color-mix(in srgb, var(--near) 42%, var(--panel)); border-color: var(--near); }
+.g-bar.other { background: color-mix(in srgb, var(--accent) 34%, var(--panel)); border-color: var(--accent); }
 .g-bar.negative { background: repeating-linear-gradient(135deg, rgba(255,255,255,0.45) 0 2px, transparent 2px 5px), var(--crit); border-color: var(--crit-deep); }
 .g-bar.negative .g-bar-progress { background: rgba(28,25,23,0.45); }
 .g-bar.selected { box-shadow: 0 0 0 2px var(--ink); }

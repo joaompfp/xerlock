@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Activity } from '../types/schedule'
-import { keyDateMarks, periodBands, placedTextBoxes, slipArrows, callouts, calloutAnchorX } from './ganttOverlays'
+import { keyDateMarks, periodBands, placedTextBoxes, slipArrows, callouts, calloutAnchorX, layoutHeaderLabels } from './ganttOverlays'
 import { emptyMarkup } from './markup'
 import type { ActivityRow } from './ganttRows'
 
@@ -45,5 +45,29 @@ describe('slip arrows and callouts', () => {
     const notes = { 2: { note: 'n', severity: null, updatedAt: 1, callout: { dx: 18, dy: 10 } } } as never
     expect(callouts(rows, notes, null, 26)).toMatchObject([{ id: 2, ax: 74, ay: 39, dx: 18, dy: 10 }])
     expect(callouts(rows, notes, { id: 2, dx0: 18, dy0: 10, dx: 30, dy: 0 }, 26)[0]).toMatchObject({ dx: 30, dy: 0 })
+  })
+})
+
+describe('layoutHeaderLabels', () => {
+  const L = (id: string, left: number, width: number) => ({ id, left, width })
+  it('keeps labels with room on the first lane', () => {
+    const r = layoutHeaderLabels([], [L('a', 0, 50), L('b', 100, 50)])
+    expect([...r.placed.values()].map(p => p.lane)).toEqual([0, 0])
+    expect(r.lanes).toBe(1)
+  })
+  it('stacks a label that would cover its neighbour onto the next lane', () => {
+    const r = layoutHeaderLabels([], [L('a', 0, 100), L('b', 60, 50)])
+    expect(r.placed.get('a')!.lane).toBe(0)
+    expect(r.placed.get('b')!.lane).toBe(1)
+    expect(r.lanes).toBe(2)
+  })
+  it('puts movable labels below fixed ones', () => {
+    const r = layoutHeaderLabels([L('dd', 0, 100)], [L('a', 50, 40)])
+    expect(r.placed.get('a')!.lane).toBe(1)
+  })
+  it('drops what fits in no lane rather than overlap', () => {
+    const r = layoutHeaderLabels([], [L('a', 0, 100), L('b', 0, 100), L('c', 0, 100), L('d', 0, 100)])
+    expect(r.placed.has('d')).toBe(false)
+    expect(r.lanes).toBe(3)
   })
 })
