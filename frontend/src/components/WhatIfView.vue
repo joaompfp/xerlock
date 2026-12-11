@@ -28,7 +28,7 @@
           <tr v-for="(row, i) in rows" :key="i" :class="{ 'row-bad': rowProblem(row) }">
             <td class="n">{{ i + 1 }}</td>
             <td>
-              <select v-model="row.op" class="wi-select">
+              <select v-model="row.op" class="wi-select" aria-label="Change to try">
                 <option value="remove_constraint">Remove constraint</option>
                 <option value="set_duration">Change remaining duration</option>
                 <option value="add_link">Add relationship</option>

@@ -1421,10 +1421,10 @@ th.num { text-align: right !important; }
   background: var(--nav); color: var(--nav-ink);
   display: flex; flex-direction: column; overflow-y: auto;
 }
-.sb-brand { display: flex; align-items: center; gap: var(--space-2); padding: 14px var(--space-4) var(--space-3); }
-.sb-logo { display: flex; align-items: center; gap: var(--space-2); color: var(--nav-ink); text-decoration: none; font-size: 16px; font-weight: 700; }
+.sb-brand { display: flex; align-items: center; gap: 6px; padding: 14px 12px var(--space-3) var(--space-4); }
+.sb-logo { display: flex; align-items: center; gap: var(--space-2); color: var(--nav-ink); text-decoration: none; font-size: 16px; font-weight: 700; flex: none; }
 .sb-logo svg { color: var(--nav-ink); flex: none; }
-.sb-readonly { margin-left: auto; font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--nav-ink-3); border: 1px solid var(--nav-line); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+.sb-readonly { margin-left: auto; font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nav-ink-3); border: 1px solid var(--nav-line); border-radius: 4px; padding: 2px 4px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .sb-project { padding: 0 var(--space-4) var(--space-3); border-bottom: 1px solid var(--nav-line); }
 .sb-proj-name { font-size: 13px; font-weight: 600; color: var(--nav-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
