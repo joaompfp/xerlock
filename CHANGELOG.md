@@ -4,6 +4,14 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.4] - 2026-12-11
+
+### Fixed
+- **The sidebar's hide button was pushed out of the sidebar.** The brand row (logo, "source
+  untouched" badge, hide button) was 21px wider than the 236px sidebar, so the button sat clipped
+  past the edge and the sidebar looked cut off. The row now fits; the badge shrinks first.
+- **The What-if change picker has an accessible name.**
+
 ## [1.19.3] - 2026-12-11
 
 ### Fixed
