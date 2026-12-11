@@ -4,6 +4,13 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.5] - 2026-12-11
+
+### Fixed
+- **The Gantt's "Activity" header cell stayed 56px tall when the label lanes made the timeline header
+  taller,** leaving a gap with the month names hanging below it. The corner, the timeline header and
+  the grid's first row all follow the header's real height now.
+
 ## [1.19.4] - 2026-12-11
 
 ### Fixed
