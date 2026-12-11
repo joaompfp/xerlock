@@ -19,6 +19,15 @@ snapshots rely on, is a major version.
   manifest took the first PROJECT row (its id and data date) even though the edits were to another
   project's activities; it now reads the project from the activities the edits name.
 
+### Changed
+- **Contrast pass, from a UI/UX review.** Gridlines and borders are visible (`--line` and
+  `--line-soft` darker in both themes); the Gantt's emphasis now runs critical, near-critical, normal,
+  then WBS rollup (rollups were the heaviest marks on the chart); normal bars, progress and float
+  tails use their theme tokens, so progress shows in dark mode; weekend shading is visible. The
+  toolbar's off-state chips are solid rather than dashed, and the TF≤0/Longest toggle uses the same
+  "on" look as the other controls. Focus rings are no longer clipped inside the segmented buttons,
+  and the collapsed sidebar's rail is wider and easier to find.
+
 ## [1.19.5] - 2026-12-11
 
 ### Fixed
