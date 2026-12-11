@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.6] - 2026-12-11
+
+### Fixed
+- **A working copy that replaces the file's only relationship kept no relationship.** Added rows are
+  written after the table's last row; when that row was also deleted in the same batch, the writer
+  skipped it and the rows hanging off it, so the journal said a link was added and the file held
+  none. Removing a link and adding another in one batch now writes the new one.
+- **What-if and risk traces follow every activity that finishes last.** With several activities tied
+  for the latest finish, the Longest Path was traced from one of them, so an activity that already
+  drove the finish could be reported as newly critical when another was shortened. The trace is
+  seeded with all of them, as the review's own analysis does.
+- **A working copy of a secondary project names that project.** Without a project passed in, the
+  manifest took the first PROJECT row (its id and data date) even though the edits were to another
+  project's activities; it now reads the project from the activities the edits name.
+
 ## [1.19.5] - 2026-12-11
 
 ### Fixed
