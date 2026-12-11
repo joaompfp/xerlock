@@ -10,8 +10,11 @@ an interactive Gantt chart, a critical-path network diagram, configurable DCMA-1
 quality checks, calendar and raw-table inspection, progress tracking, and snapshot comparison -
 everything a planner needs to review a schedule in detail, without the file leaving your computer.
 
-The name is the promise: XERlock is **locked read-only**. It never modifies, never re-saves, and
-never stores your file. **Files are parsed in your browser and never uploaded** - in the hosted
+The review never changes the file. When a reply needs a file instead of a letter, XERlock writes
+a **working copy**: the same `.xer` with a listed set of edits (rename, duration, constraint,
+logic, a P6 notebook note), and a manifest carrying the two SHA-256 hashes and a line diff that
+proves every other line is the source's own. It never modifies, never re-saves and never stores
+the file you loaded. **Files are parsed in your browser and never uploaded** - in the hosted
 build and the standalone build alike. The one exception is a Microsoft Project `.mpp`, which
 needs Java to read: the hosted build sends that format alone to its server, which converts it in
 memory and discards it (see [Where your file is parsed](#where-your-file-is-parsed)).
@@ -113,7 +116,30 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
 - **Configurable**: per-check include/exclude, thresholds, targets, and weights (contracts
   differ), defaulting to DCMA's; the weighted score is labelled as XERlock's roll-up, not a
   DCMA figure
+- **Contract criteria profiles**: name the client, contract and revision, put a **clause**,
+  a **severity** and the **evidence expected** beside each check, and export the whole set
+  as one versioned JSON file to reuse across submissions and share with a team. Importing a
+  profile replaces every setting at once, and is validated before anything changes
 - Every finding is one click away from the activity in the Gantt
+
+**Risk simulation** - Monte Carlo on the engine that reproduces the file
+- Samples each incomplete activity's remaining duration from a triangular distribution,
+  reschedules the network every iteration, and reports **P10 / P50 / P80 / P90**, the mean,
+  the histogram, and the probability of meeting the project's target date
+- **Tornado**: the largest activities on the baseline Longest Path, one at a time at the
+  optimistic and pessimistic factor, with the finish movement in working days
+- Seeded and reproducible; runs on this computer, in the same Pyodide worker that parses
+  the file. It is XERlock's simulation, not P6's QSRA: durations are independent, and the
+  view says so. Runs only on a P6 file the recalculation engine reproduces exactly
+
+**What-if** - the effect of a change, without making it
+- Propose edits - drop an imposed date, change a remaining duration, add or remove a
+  relationship - and see the finish before and after, every activity that moves, and which
+  activities enter or leave the critical path
+- Each edit is validated (unknown activity, duplicate link, a change that creates a logic
+  loop is refused with the loop), the copy is rescheduled from the file's own network, and
+  the comparison exports as an .xlsx
+- **Nothing is written back**: there is no modified schedule to mistake for the programme
 
 **Progress** - status-date-anchored monitoring
 ![Progress view](docs/screenshots/progress.png)
@@ -166,7 +192,11 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   it, re-link it to another activity, or delete it. The Gantt's Notes filter has Open and
   Closed; closed notes are drawn only while it is set to Any or Closed. Notes stay in this
   browser, matched by project name; they are never uploaded
-- Export an annotated Review Report (.xlsx), a full schedule workbook, or filtered CSVs
+- Export an annotated Review Report (.xlsx), a full schedule workbook, filtered CSVs, a
+  **deterministic assessment report (.docx)**, or the same assessment as a versioned JSON
+  document (`.json`) for integrations. The report is written from the figures the Health
+  Check shows - every list ordered, no model-written prose - and carries the build version
+  that produced it
 - The app remembers your last opened file (browser-local) for one-click reopening
 
 ## Try it
@@ -227,10 +257,20 @@ evidence for each decision.
   server-side**; files are parsed and discarded. Each upload is parsed in its own child process
   with a time limit (`backend/isolate.py`), so a file that hangs or crashes a reader ends
   that process, not the server.
+- **Scenario analyses** (`backend/scenario.py`, `backend/qsra.py`, `backend/whatif.py`):
+  rebuild the engine's input from the parsed structure, check it against the file's stored
+  dates, then reschedule for the risk simulation or the what-if sandbox. The app runs them in
+  the browser; `POST /api/scenario` exposes the same two analyses to integrations
+  ([docs/SCENARIOS.md](docs/SCENARIOS.md)). Nothing is written back.
+- **Working copies** (`backend/xerwrite.py`): the one writer. It edits the `.xer`'s own lines,
+  cell by cell, keeping every row as the bytes it arrived as, and emits a manifest with the two
+  SHA-256 hashes and a line diff. Runs in the browser like the parsers; `POST /api/working-copy`
+  exposes it to integrations ([docs/WORKING-COPY.md](docs/WORKING-COPY.md)).
 - **Frontend** (`frontend/`): Vue 3 (Options API) + Vite, in strict TypeScript; `src/types/schedule.ts` declares the API contract, and the build fails if it drifts from what the backend returns. No UI framework - hand-rolled CSS on a
   design-token system. The network diagram's layered layout is XERlock's own
   (`src/utils/networkLayout.ts`, linear time);
-  [ExcelJS](https://github.com/exceljs/exceljs) (lazy-loaded) generates the Excel exports.
+  [ExcelJS](https://github.com/exceljs/exceljs) and [docx](https://github.com/dolanmiu/docx)
+  (both lazy-loaded) generate the Excel and Word exports.
   Annotations and the last-opened file live in `localStorage` only.
 - In production, FastAPI serves the built frontend from `frontend/dist/` - a single container
   runs everything. The container carries a headless JRE for MPXJ; running outside it, install

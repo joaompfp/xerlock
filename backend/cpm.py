@@ -432,6 +432,36 @@ def schedule(tasks, links, calendars: dict, default_cal, opts: Options) -> dict:
     return _Engine(tasks, links, calendars, default_cal, opts).run()
 
 
+def project_finish(tasks, links, calendars: dict, default_cal, opts: Options) -> Optional[datetime]:
+    """The project finish alone: the forward pass, without the backward pass, float or
+    spanning activities. What it returns is exactly the finish schedule() computes
+    (run() takes the project finish from the same dates, before the backward pass), at
+    a fraction of the cost — for analyses that reschedule one network many times, such
+    as the risk simulation (backend/qsra.py)."""
+    return ForwardPass(tasks, links, calendars, default_cal, opts).finish(tasks)
+
+
+class ForwardPass:
+    """One network, rescheduled many times. The links and calendars never change between
+    runs, so the indexes and the topological order are built once and each call only
+    replaces the tasks and clears their dates. Used by the risk simulation, which runs
+    the same network once per sampled iteration."""
+
+    def __init__(self, tasks, links, calendars: dict, default_cal, opts: Options):
+        self.engine = _Engine(tasks, links, calendars, default_cal, opts)
+        self.order = self.engine.topological_order()
+
+    def finish(self, tasks) -> Optional[datetime]:
+        e = self.engine
+        e.tasks = {t.id: t for t in tasks}
+        for tid in self.order:
+            e.dates[tid] = cpm_core.Dates()
+        for tid in self.order:
+            e.forward(e.tasks[tid])
+        ends = [d for d in (e.dates[tid].ef for tid in self.order) if d is not None]
+        return max(ends) if ends else None
+
+
 # ── DCMA 12 Critical Path Test ────────────────────────────────────────────────
 
 # The P6 engine as the Critical Path Test sees it (cpm_core.Engine).

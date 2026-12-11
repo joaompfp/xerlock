@@ -8,7 +8,7 @@
         </div>
         <h1>XERlock</h1>
         <p class="subtitle">Review Primavera P6 and Microsoft Project schedules — no licence required.</p>
-        <p class="feature-strip">Interactive Gantt &middot; critical-path network &middot; configurable health checks &middot; calendar &amp; raw-table audit &middot; snapshot compare &middot; Excel review reports</p>
+        <p class="feature-strip">Interactive Gantt &middot; critical-path network &middot; configurable health checks &middot; calendar &amp; raw-table audit &middot; snapshot compare &middot; Excel review reports &middot; working copies with a hash manifest</p>
 
         <div class="reopen-card" v-if="lastFile">
           <div class="reopen-info">
@@ -42,7 +42,7 @@
           No file handy? <strong>Load the sample project &rarr;</strong>
         </button>
         <p v-if="!loading" class="sample-sub">A 24-activity data-centre fit-out with a real critical path, negative float, and in-progress work. <button class="sample-alt" @click="loadSample('xml')">The same project as Microsoft Project XML &rarr;</button></p>
-        <p class="hint">XERlock is read-only by design — the lock in the name. <strong>Your file is parsed on this computer and never uploaded</strong>: it works with the network unplugged.<template v-if="parserMode === 'hybrid'"> One exception: a Microsoft Project <code>.mpp</code> needs Java to read, so that format alone is sent to the server, converted in memory and discarded, never stored. Save it as Project XML to keep it on this computer.</template> <template v-if="lastFileKept">Your last file is kept in this browser only, so you can reopen it without reloading.</template><template v-else>This browser did not keep your last file (a private window, or storage full or blocked), so it can't be reopened.</template></p>
+        <p class="hint">XERlock reviews a schedule without changing it: the file you load is never modified and never stored. <strong>It is parsed on this computer and never uploaded</strong>: it works with the network unplugged.<template v-if="parserMode === 'hybrid'"> One exception: a Microsoft Project <code>.mpp</code> needs Java to read, so that format alone is sent to the server, converted in memory and discarded, never stored. Save it as Project XML to keep it on this computer.</template> <template v-if="lastFileKept">Your last file is kept in this browser only, so you can reopen it without reloading.</template><template v-else>This browser did not keep your last file (a private window, or storage full or blocked), so it can't be reopened.</template></p>
         <p class="hint">Open source under the AGPL-3.0: you can read the code behind every figure, and anyone offering a modified copy as a service must publish theirs. Commercial licences are available from the author.</p>
         <a class="gh-link" href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
@@ -67,7 +67,7 @@
             <XerlockMark :size="22" surface="var(--nav)" />
             <span>XERlock</span>
           </a>
-          <span class="sb-readonly" title="XERlock never modifies or stores your file">read only</span>
+          <span class="sb-readonly" title="Reviews never change the file you loaded and nothing is stored. A working copy is a separate, derived file that you ask for.">source untouched</span>
           <button class="sb-collapse" title="Hide the sidebar" aria-label="Hide the sidebar" @click="sidebarCollapsed = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/></svg>
           </button>
@@ -124,6 +124,8 @@
               <div v-if="exportMenuOpen" class="popover popover-menu popover-above popover-stretch">
                 <button @click="exportMenuOpen = false; doExport(() => exportWorkbook(data!))">Schedule workbook (.xlsx)</button>
                 <button :disabled="annotationCount === 0" @click="exportMenuOpen = false; doExport(() => exportReviewReport(data!, annotations, unmatched))">Review report (.xlsx)</button>
+                <button @click="exportMenuOpen = false; doExport(exportAssessmentReport)" title="Deterministic Word report: assessment, checks, programme, notes, method">Assessment report (.docx)</button>
+                <button @click="exportMenuOpen = false; doExport(exportReviewJson)" title="The same assessment as a versioned JSON document, for integrations">Review document (.json)</button>
               </div>
             </div>
           </div>
@@ -309,6 +311,23 @@
         />
       </div>
 
+      <!-- Risk simulation (QSRA) -->
+      <div v-if="opened.includes('risk')" v-show="tab === 'risk'" class="section section-full">
+        <RiskView :data="data" @jump="jumpToActivity" />
+      </div>
+
+      <!-- What-if sandbox -->
+      <div v-if="opened.includes('whatif')" v-show="tab === 'whatif'" class="section section-full">
+        <WhatIfView :data="data" @jump="jumpToActivity" />
+      </div>
+
+      <!-- Working copy: a derived .xer with a listed set of edits. The source file's bytes
+           are needed to write it, so a schedule restored from the browser's cache asks for
+           the file again rather than pretending it has it. -->
+      <div v-if="opened.includes('workingcopy')" v-show="tab === 'workingcopy'" class="section section-full">
+        <WorkingCopyView :data="data" :file="currentFile" :notes="copyableNotes" @need-file="pickFile" @jump="jumpToActivity" />
+      </div>
+
       <!-- Calendars -->
       <div v-if="opened.includes('calendars')" v-show="tab === 'calendars'" class="section section-full">
         <CalendarView :data="data" @jump="jumpToActivity" />
@@ -422,9 +441,14 @@ import ReviewView from './components/ReviewView.vue'
 import TableInspector from './components/TableInspector.vue'
 import ProgressView from './components/ProgressView.vue'
 import CompareView from './components/CompareView.vue'
+import RiskView from './components/RiskView.vue'
+import WhatIfView from './components/WhatIfView.vue'
+import WorkingCopyView from './components/WorkingCopyView.vue'
 import { formatDate, formatHours, statusLabel, isMilestone, formatFloat, timeAgo } from './utils/format'
-import { exportWorkbook, exportActivitiesCsv, exportReviewReport } from './utils/export'
-import { runChecks, weightedScore, loadHealthConfig } from './utils/healthChecks'
+import { exportWorkbook, exportActivitiesCsv, exportReviewReport, downloadJson } from './utils/export'
+import { runChecks, weightedScore, loadHealthConfig, loadHealthState } from './utils/healthChecks'
+import { buildReviewDocument } from './utils/reviewDocument'
+import { exportAssessmentDocx } from './utils/narrative'
 import { loadLastFile, saveLastFile, clearLastFile, type LastFile, type StoredSchedule } from './utils/lastFile'
 import { openNotes, saveAnnotation, removeAnnotation, setCallout, setStatus, setUnmatchedStatus, deleteUnmatched, relinkUnmatched, type Annotations, type CalloutOffset, type NoteSession, type NoteStatus, type NotesView, type Severity, type UnmatchedNote } from './utils/annotations'
 import { listSnapshots, saveSnapshot, getSnapshotData, deleteSnapshot, type SnapshotMeta } from './utils/snapshots'
@@ -475,7 +499,7 @@ function applyTheme(theme: Theme): void {
 
 export default defineComponent({
   name: 'App',
-  components: { WBSNode, XerlockMark, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView },
+  components: { WBSNode, XerlockMark, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
   data() {
     return {
       data: null as StoredSchedule | null,
@@ -511,7 +535,7 @@ export default defineComponent({
       dismissedWarnings: [] as string[],
       theme: normaliseTheme(localStorage.getItem('schedule-app:theme')),
       jumpOrigin: null as string | null,
-      tabLabels: { review: 'Review', gantt: 'Gantt chart', story: 'Critical path', table: 'Activity table', wbs: 'WBS tree', progress: 'Progress', health: 'Health check', calendars: 'Calendars', tables: 'Raw tables', compare: 'Compare' } as Record<string, string>,
+      tabLabels: { review: 'Review', gantt: 'Gantt chart', story: 'Critical path', table: 'Activity table', wbs: 'WBS tree', progress: 'Progress', health: 'Health check', risk: 'Risk simulation', whatif: 'What-if', workingcopy: 'Working copy', calendars: 'Calendars', tables: 'Raw tables', compare: 'Compare' } as Record<string, string>,
       // Three jobs, not one row of nine: the programme, the analysis of it, and the
       // audit of the file it came from.
       navGroups: [
@@ -523,6 +547,9 @@ export default defineComponent({
         ] },
         { label: 'Analysis', items: [
           { id: 'health', label: 'Health check' },
+          { id: 'risk', label: 'Risk simulation' },
+          { id: 'whatif', label: 'What-if' },
+          { id: 'workingcopy', label: 'Working copy' },
           { id: 'compare', label: 'Compare' },
         ] },
         { label: 'Audit', items: [
@@ -582,6 +609,17 @@ export default defineComponent({
     },
   },
   computed: {
+    // Open review notes, ready to become P6 notebook topics in a working copy. Keyed by
+    // activity code, since that is what survives a re-export.
+    copyableNotes(): { task_id: number; code: string; text: string }[] {
+      if (!this.data) return []
+      const codeById: Record<number, string> = {}
+      for (const a of this.data.activities) codeById[a.task_id] = a.task_code
+      return Object.entries(this.annotations as Annotations)
+        .filter(([, n]) => n.status === 'open' && n.note.trim())
+        .map(([id, n]) => ({ task_id: Number(id), code: codeById[Number(id)] || '', text: n.note.trim() }))
+        .filter(n => n.code)
+    },
     wbsRollups(): Map<number, WbsRollup> | null {
       return this.data ? buildWbsRollups(this.data.wbs_tree, this.data.activities) : null
     },
@@ -645,6 +683,11 @@ export default defineComponent({
     },
   },
   methods: {
+    /** Open the page's file picker (a view asks for it when it needs the bytes again). */
+    pickFile(): void {
+      const el = document.getElementById('fileInput') as HTMLInputElement | null
+      el?.click()
+    },
     onShellDocClick(e: MouseEvent) {
       if (this.exportMenuOpen && !(e.target as Element).closest('.tb-export')) this.exportMenuOpen = false
     },
@@ -890,6 +933,16 @@ export default defineComponent({
     exportWorkbook,
     exportActivitiesCsv,
     exportReviewReport,
+    /** The review document both exports read: one assessment, two renderings. */
+    buildAssessment() {
+      return buildReviewDocument(this.data!, loadHealthState(), this.annotations, this.unmatched)
+    },
+    async exportAssessmentReport() {
+      await exportAssessmentDocx(this.buildAssessment())
+    },
+    exportReviewJson() {
+      downloadJson(this.buildAssessment(), `${this.slugName()}-review.json`)
+    },
     applyNotes(view: NotesView) {
       this.annotations = view.annotations
       this.unmatched = view.unmatched

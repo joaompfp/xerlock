@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { loadMarkup, saveMarkup, nextColor, periodSpan, highlightColors, toggleMember, MARK_COLORS, type HighlightGroup } from './markup'
+import { loadMarkup, saveMarkup, nextColor, periodSpan, markupSpan, highlightColors, toggleMember, MARK_COLORS, type HighlightGroup } from './markup'
 
 describe('markup storage', () => {
   const mem = new Map<string, string>()
@@ -72,5 +72,18 @@ describe('highlight groups', () => {
     globalThis.localStorage = { getItem: () => JSON.stringify({ keyDates: [], periods: [] }), setItem: () => {} } as unknown as Storage
     expect(loadMarkup('old').groups).toEqual([])
     expect(loadMarkup('old').texts).toEqual([])
+  })
+})
+
+describe('markupSpan', () => {
+  it('covers every key date and both ends of each period, however typed', () => {
+    const m = {
+      keyDates: [{ id: 'a', date: '2026-03-01', label: '', color: 'teal' as const }],
+      periods: [{ id: 'b', from: '2026-09-10', to: '2026-01-05', label: '', color: 'amber' as const }],
+    }
+    expect(markupSpan(m)).toEqual({ start: '2026-01-05', end: '2026-09-10' })
+  })
+  it('is null with no markup', () => {
+    expect(markupSpan({ keyDates: [], periods: [] })).toBeNull()
   })
 })

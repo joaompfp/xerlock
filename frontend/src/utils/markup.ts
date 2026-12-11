@@ -93,3 +93,12 @@ export function highlightColors(groups: HighlightGroup[]): Map<string, MarkColor
 export function toggleMember(g: HighlightGroup, code: string): HighlightGroup {
   return { ...g, codes: g.codes.includes(code) ? g.codes.filter(c => c !== code) : [...g.codes, code] }
 }
+
+/** The earliest and latest day any key date or period touches, or null with neither.
+ *  The timeline is widened to cover it, so markup never lands off the drawn chart. */
+export function markupSpan(m: Pick<Markup, 'keyDates' | 'periods'>): { start: string; end: string } | null {
+  const days = [...m.keyDates.map(k => k.date), ...m.periods.flatMap(p => [p.from, p.to])].filter(isDay)
+  if (!days.length) return null
+  days.sort()
+  return { start: days[0], end: days[days.length - 1] }
+}

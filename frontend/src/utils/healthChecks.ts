@@ -48,7 +48,9 @@ export interface CheckResult {
 
 // Bumped when a default changes meaning (v2: Lags became DCMA 03's "any positive
 // lag"), so a saved configuration from the old definition is not silently reused.
-export const CFG_VERSION = 2
+// v3 adds the contract profile and per-check clause/severity/evidence; a v2 save keeps
+// its targets and weights and starts an empty profile.
+export const CFG_VERSION = 3
 
 // One row per check: unit 'pct' evaluates the percentage against target, 'count' the raw
 // count, 'ratio' the value itself. cmp 'lte' = at most, 'gte' = at least. param is the
@@ -456,26 +458,69 @@ export function scoreBreakdown(results: Record<CheckKey, CheckResult>, cfg: Heal
 
 // ── The reviewer's targets and weights, kept in this browser ─────────────────
 
+import type { CriteriaProfileMeta, CriterionEntry } from './criteria'
+
 const CFG_KEY = 'schedule-app:health-config'
 
-/** The saved targets and weights over the defaults; a config saved under another
- *  version of the checks is ignored rather than half-applied. */
-export function loadHealthConfig(): HealthConfig {
+/** What the browser keeps: the check settings, the contract profile they belong to, and
+ *  per-check clause/severity/evidence (utils/criteria.ts). */
+export interface HealthState {
+  cfg: HealthConfig
+  profile: CriteriaProfileMeta
+  criteria: Record<CheckKey, CriterionEntry>
+}
+
+function emptyProfile(): CriteriaProfileMeta {
+  return { name: '', client: '', contract: '', revision: '', note: '' }
+}
+
+function emptyCriteria(cfg: HealthConfig): Record<CheckKey, CriterionEntry> {
+  const out = {} as Record<CheckKey, CriterionEntry>
+  for (const key of Object.keys(cfg) as CheckKey[]) out[key] = {}
+  return out
+}
+
+/** The saved state over the defaults. A config saved under another version of the checks
+ *  is ignored rather than half-applied; a v2 config (targets and weights only) keeps its
+ *  settings and starts an empty profile. */
+export function loadHealthState(): HealthState {
   const cfg = defaultConfig()
+  let profile = emptyProfile()
+  let criteria = emptyCriteria(cfg)
   try {
     const raw = localStorage.getItem(CFG_KEY)
-    if (!raw) return cfg
-    const saved = JSON.parse(raw) as { version?: number; cfg?: Partial<HealthConfig> }
-    if (saved.version !== CFG_VERSION) return cfg
+    if (!raw) return { cfg, profile, criteria }
+    const saved = JSON.parse(raw) as Partial<HealthState> & { version?: number }
+    // v2 saved targets and weights only; keeping them is kinder than resetting a review
+    // set up for a contract. Anything older is not a shape this build understands.
+    const version = saved.version
+    if (version !== 2 && version !== CFG_VERSION) return { cfg, profile, criteria }
     for (const key of Object.keys(cfg) as CheckKey[]) {
       if (saved.cfg?.[key]) Object.assign(cfg[key], saved.cfg[key])
     }
+    if (version === 2) return { cfg, profile, criteria }
+    if (saved.profile && typeof saved.profile === 'object') profile = { ...profile, ...saved.profile }
+    if (saved.criteria && typeof saved.criteria === 'object') {
+      for (const key of Object.keys(cfg) as CheckKey[]) {
+        const entry = (saved.criteria as Partial<Record<CheckKey, CriterionEntry>>)[key]
+        if (entry && typeof entry === 'object') criteria[key] = { ...entry }
+      }
+    }
   } catch { /* corrupted config — fall back to defaults */ }
-  return cfg
+  return { cfg, profile, criteria }
+}
+
+export function saveHealthState(state: HealthState): void {
+  try {
+    localStorage.setItem(CFG_KEY, JSON.stringify({ version: CFG_VERSION, ...state }))
+  } catch { /* storage unavailable */ }
+}
+
+/** The check settings alone, for readers that do not care about the profile. */
+export function loadHealthConfig(): HealthConfig {
+  return loadHealthState().cfg
 }
 
 export function saveHealthConfig(cfg: HealthConfig): void {
-  try {
-    localStorage.setItem(CFG_KEY, JSON.stringify({ version: CFG_VERSION, cfg }))
-  } catch { /* storage unavailable */ }
+  saveHealthState({ ...loadHealthState(), cfg })
 }

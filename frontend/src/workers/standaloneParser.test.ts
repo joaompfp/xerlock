@@ -29,4 +29,41 @@ describe('standalone parser (Pyodide)', () => {
     expect(data.project.recalculation.supported).toBe(true)
     expect(data.project.recalculation.differing).toBe(0)
   }, 120_000)
+
+  it('writes a working copy with the files the build ships', async () => {
+    const py = await loadPyodide()
+    py.FS.mkdirTree('/xerlock/backend')
+    for (const name of STANDALONE_PYTHON_FILES) {
+      py.FS.writeFile(`/xerlock/backend/${name}`, readFileSync(`${repo}backend/${name}`, 'utf8'))
+    }
+    py.runPython("import sys; sys.path.insert(0, '/xerlock')")
+    py.FS.writeFile('/tmp/source.xer', readFileSync(`${repo}examples/sample-schedule.xer`))
+    py.FS.writeFile('/tmp/edits.json', JSON.stringify([
+      { op: 'set_name', task_id: 1, name: 'Renamed in the browser' },
+    ]))
+    const json = py.runPython(
+      "import json\nfrom backend.xerwrite import build\n"
+      + "edits = json.load(open('/tmp/edits.json'))\n"
+      + "payload, derived = build(open('/tmp/source.xer','rb').read(), edits, source_name='sample-schedule.xer', version='test')\n"
+      + "open('/tmp/out.xer','wb').write(derived)\n"
+      + "json.dumps({**{k: v for k, v in payload.items() if k != 'xer_base64'}, 'bytes': len(derived)})",
+    ) as string
+    const out = JSON.parse(json)
+    expect(out.schema).toBe('xerlock.workingcopy/1')
+    expect(out.journal[0].detail).toContain('Renamed in the browser')
+    expect(out.summary.lines_replaced).toBe(1)
+    const after = py.FS.readFile('/tmp/out.xer') as Uint8Array
+    expect(after.byteLength).toBeGreaterThan(0)
+    // Only one line was rewritten: the file keeps the source's line count.
+    const count = (b: Uint8Array) => new TextDecoder().decode(b).split('\n').length
+    expect(count(after)).toBe(count(readFileSync(`${repo}examples/sample-schedule.xer`)))
+    // The file it wrote parses back through the reader in the same runtime.
+    py.FS.writeFile('/tmp/check.xer', after)
+    const check = py.runPython(
+      "import json\nfrom backend.schedule import parse_schedule\n"
+      + "d = parse_schedule('/tmp/check.xer')\n"
+      + "json.dumps([a['task_name'] for a in d['activities'] if a['task_id'] == 1][0])",
+    ) as string
+    expect(JSON.parse(check)).toBe('Renamed in the browser')
+  }, 120_000)
 })
