@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -24,7 +24,7 @@ COPY frontend/dist/ ./frontend/dist/
 # Read access is granted explicitly rather than inherited from the build host's umask
 # or default ACLs, which differ between Docker hosts.
 RUN useradd --system --uid 10001 --no-create-home xerlock \
-    && chmod -R a+rX /app /usr/local/lib/python3.12/site-packages /usr/local/bin
+    && chmod -R a+rX /app /usr/local/lib/python3.*/site-packages /usr/local/bin
 USER xerlock
 
 EXPOSE 8000
