@@ -13,7 +13,7 @@
       <template v-if="roll">
         <span class="wbs-m wbs-crit" :class="{ hot: roll.critical > 0 }">{{ roll.critical || '—' }}</span>
         <span class="wbs-m wbs-act">{{ roll.activities }}</span>
-        <span class="wbs-m wbs-date">{{ roll.start ? formatDateShort(roll.start) : '—' }}</span>
+        <span class="wbs-m wbs-date wbs-start">{{ roll.start ? formatDateShort(roll.start) : '—' }}</span>
         <span class="wbs-m wbs-date">{{ roll.finish ? formatDateShort(roll.finish) : '—' }}</span>
         <span class="wbs-prog">
           <i><u :style="{ width: roll.pct + '%' }"></u></i>{{ roll.pct }}%
@@ -95,4 +95,9 @@ export default defineComponent({
 .wbs-prog { flex: none; width: 100px; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
 .wbs-prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--chip); overflow: hidden; }
 .wbs-prog u { display: block; height: 100%; background: var(--accent); }
+/* Narrow: the figure alone (see the header rules in App.vue). */
+@media (max-width: 640px) {
+  .wbs-prog { width: 58px; }
+  .wbs-prog i { display: none; }
+}
 </style>

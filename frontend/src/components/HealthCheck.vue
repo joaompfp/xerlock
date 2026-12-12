@@ -2,7 +2,7 @@
   <div class="health-wrap">
     <div class="view-bar">
       <div class="strip-title">
-        <span class="strip-sub">{{ data.activities.length }} activities &middot; DCMA 14-Point Assessment checks, plus XERlock's own &middot; see the methodology for every definition</span>
+        <span class="strip-sub">{{ data.activities.length }} activities &middot; 13 of the 14 DCMA points (the Baseline Execution Index needs a baseline and is in Compare), plus XERlock's own &middot; see the methodology for every definition</span>
       </div>
       <div class="strip-score">
         <span class="score-num" :class="scoreClass">{{ weightedScore }}%</span>

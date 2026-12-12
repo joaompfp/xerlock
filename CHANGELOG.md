@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.18] - 2026-12-12
+
+### Changed
+- **The version is on screen.** The upload page and the sidebar footer show the running version,
+  linked to its release notes, so a figure can be tied to the code that produced it.
+- **The Health check says what it covers.** Its subtitle read "DCMA 14-Point Assessment checks"; it now
+  says 13 of the 14 points, and that the Baseline Execution Index needs a baseline and is in Compare.
+
+### Fixed
+- **Narrow windows no longer clip.** On the WBS tree the names were hidden behind their codes and the
+  Progress column was cut: below 640px Activities and Start give way and the bar becomes a figure. The
+  activity table keeps its Code column pinned while it scrolls sideways, so a sorted row is always
+  identifiable. The Risk simulation's result cards fit the window (the wide table scrolls inside its
+  card), and the Critical path toolbar wraps instead of cutting off its last chip.
+
 ## [1.19.17] - 2026-12-12
 
 ### Changed

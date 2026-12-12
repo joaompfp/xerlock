@@ -263,8 +263,8 @@ export default defineComponent({
 .rk-value.is-crit { color: var(--crit); }
 .rk-sub { display: block; font: var(--text-micro); color: var(--ink-3); margin-top: 2px; }
 .risk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-4); }
-@media (max-width: 1100px) { .risk-cols { grid-template-columns: 1fr; } }
-.risk-card { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+@media (max-width: 1100px) { .risk-cols { grid-template-columns: minmax(0, 1fr); } }
+.risk-card { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); min-width: 0; overflow-x: auto; }
 .risk-card h3 { font: var(--text-h3); color: var(--ink); margin: 0 0 4px; }
 .card-sub { font: var(--text-micro); color: var(--ink-3); margin: 0 0 var(--space-3); }
 .card-note { font: var(--text-micro); color: var(--ink-3); margin: var(--space-2) 0 0; }
