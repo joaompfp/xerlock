@@ -4,6 +4,14 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.10] - 2026-12-12
+
+### Changed
+- **Dependencies caught up** after five weeks of unmerged Dependabot PRs: vue 3.5.47, vite 8.4.2,
+  @vitejs/plugin-vue 6.1.1, vue-tsc 3.3.14, @types/node 26.6.6, playwright 1.65.0, ws 8.23.2,
+  python-multipart 0.0.34, pytest 9.2.0, httpx 0.29.0, and actions/setup-java 5. vitest stays at 5.0.3:
+  no newer 5.x installs next to vite 8.4.2 with npm's resolver.
+
 ## [1.19.9] - 2026-12-12
 
 ### Changed
