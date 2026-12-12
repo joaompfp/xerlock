@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.25] - 2026-12-12
+
+### Changed
+- **The sidebar is five small components instead of 100 lines of `App.vue`**: `AppSidebar` (the shell
+  of the column), `SidebarProject` (the project card and headline figures), `SidebarNav` (the grouped
+  navigation), `ExportMenu` (the export buttons, which say which export was asked for while the app
+  does the work) and `ThemeSwitch`. The views, their groups and their names are one list
+  (`utils/navigation.ts`) that the sidebar, the top bar and the "back to" chip all read; before, the
+  names were typed twice. No visible change: 50 screenshots are pixel-identical.
+
+### Added
+- **A behaviour check for the shell in CI** (`npm run check:ui-behaviour`): the export menu opens and
+  closes on a click elsewhere and on Escape and downloads, the theme switches, navigation selects, the
+  Gantt legend still lands in the sidebar, the sidebar collapses and returns, the compare marker shows,
+  "Load another file" returns to the upload page, and the phone menu closes on a choice, with no console
+  errors. A screenshot cannot show that a button still works.
+
 ## [1.19.24] - 2026-12-12
 
 ### Changed
