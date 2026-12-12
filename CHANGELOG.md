@@ -4,6 +4,14 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.19] - 2026-12-12
+
+### Changed
+- **Last three dependency bumps:** fastapi 0.166.0, vitest 5.1.2 and actions/setup-java 6. vitest could
+  not be installed earlier because npm's resolver crashed on its peer tree; the lockfile is now generated
+  with `--legacy-peer-deps` and a plain `npm ci`, as CI runs it, installs it cleanly. The dependency list
+  is empty again.
+
 ## [1.19.18] - 2026-12-12
 
 ### Changed
