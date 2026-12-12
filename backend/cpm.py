@@ -122,9 +122,9 @@ def refusal_reason(tasks, links, opts: Options) -> Optional[str]:
     n = sum(1 for l in links if l.pred not in ids or l.succ not in ids)
     if n:
         return f"{n} relationships point outside this project"
-    n = sum(1 for t in tasks if (t.suspend_date or t.resume_date) and t.status != ACTIVE)
+    n = sum(1 for t in tasks if (t.suspend_date or t.resume_date) and not t.started)
     if n:
-        return (f"{n} activities that are not in progress carry a suspend or resume date, "
+        return (f"{n} activities that have not started carry a suspend or resume date, "
                 "which P6 only allows on work that has started")
     return None
 

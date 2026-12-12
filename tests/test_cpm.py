@@ -442,6 +442,15 @@ def test_a_suspension_without_a_resume_date_is_ignored_and_said_so():
     assert any("suspend" in w and "no resume" in w for w in warnings([t], [], opts()))
 
 
+def test_history_of_a_suspension_on_completed_work_is_harmless():
+    """A finished activity keeps the dates of a suspension it has long since come out of; its remaining
+    dates are not scheduled, so they are no reason to decline the file."""
+    t = task(1, 0, status="TK_Complete", act_start=dt(2026, 2, 20, 8), act_end=dt(2026, 2, 27, 16),
+             suspend_date=dt(2026, 2, 23, 8), resume_date=dt(2026, 2, 25, 8))
+    assert refusal_reason([t], [], opts()) is None
+    assert warnings([t], [], opts()) == []
+
+
 def test_suspend_dates_on_work_that_has_not_started_are_refused():
     """P6 cannot suspend what has not started, so such a file is not one the engine understands."""
     t = task(1, suspend_date=dt(2026, 3, 2, 8), resume_date=dt(2026, 3, 4, 8))

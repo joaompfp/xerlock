@@ -13,7 +13,7 @@ in the engine.
 - **Suspend and resume.** Work in progress with a suspend and a resume date now restarts at the
   resume date, as P6 does; before, the dates were read from the file by nobody and a suspended
   activity recalculated "successfully" with the wrong dates. A suspension with no resume date (or
-  the reverse) is ignored, as in P6, and said so. Suspend dates on work that has not started are
+  the reverse) is ignored, as in P6, and said so. Suspend dates on work that has not started (not on finished work, whose old suspensions are harmless) are
   refused, with the reason. Probe-tested on synthetic networks; labelled unverified in the
   methodology until a real export uses it.
 - **`recalculation.warnings`**: what the engine ignored or could not carry without refusing the file,
