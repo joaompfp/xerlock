@@ -4,6 +4,19 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.36] - 2026-12-12
+
+### Changed
+- **The critical-path network's layout is a pure function** (`utils/graphLayout.ts`, 9 tests): ranks into
+  columns, columns wrapped into rows like a snake so a long chain reads in a window, same-rank activities
+  stacked, each relationship a curve from the side a row reads towards to the side the next reads in, and
+  what is on a node (float written so none, negative and zero are never confused, neighbours not on the
+  chart). One activity's box is `CriticalPathNode.vue`. `CriticalPathGraph.vue` is 33 KB, from 44.
+  No visible change: the rendered SVG is identical and so are 20 of 21 screenshots (one 8-pixel strip at
+  phone width varies between runs of the same build). A tooltip the new component briefly changed (a line
+  break and indent in its text) was caught by the HTML comparison, not the screenshots, and put back.
+  The behaviour check now drives the network: scope, selecting a node, "+N more", the link labels, zoom.
+
 ## [1.19.35] - 2026-12-12
 
 ### Changed

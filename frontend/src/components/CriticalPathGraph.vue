@@ -87,42 +87,16 @@
             </g>
           </g>
 
-          <g
+          <CriticalPathNode
             v-for="n in drawnNodes"
             :key="n.id"
-            class="node"
+            :n="n"
             :class="nodeClass(n)"
-            :transform="`translate(${n.x - n.width / 2}, ${n.y - n.height / 2})`"
-            @click.stop="selectNode(n)"
-          >
-            <title>{{ n.code }} — {{ n.name }}
-{{ n.fullRangeLabel }} ({{ n.durationLabel }})</title>
-            <rect :width="n.width" :height="n.height" rx="8" class="node-rect" />
-            <rect v-if="n.negativeFloat" :width="n.width" height="4" rx="2" class="node-neg-flag" />
-            <!-- Zoomed far out the text is unreadable: each box is drawn alone, in its colour. -->
-            <template v-if="detailed">
-            <circle v-if="annotations[n.id]" :cx="n.width - 9" cy="12" r="3.5" class="node-annotation-flag" :class="noteClass(annotations[n.id].severity, annotations[n.id].status)">
-              <title>{{ annotations[n.id].note }}</title>
-            </circle>
-            <!-- Name-led: the thing a reviewer scans for, with float beside it. -->
-            <rect v-if="n.milestone" x="14" y="15" width="9" height="9" class="node-mile-icon" transform="rotate(45 18.5 19.5)" />
-            <text class="node-name" :x="n.milestone ? 30 : 12" y="23">{{ truncate(n.name, n.milestone ? 20 : 23) }}</text>
-            <text class="node-float" :x="n.width - 12" y="23" text-anchor="end" :class="{ 'node-meta-neg': n.negativeFloat }">{{ n.floatDaysLabel }}</text>
-            <text class="node-meta" x="12" y="42">
-              <tspan v-if="n.rank" class="node-rank">{{ n.rank }}</tspan><tspan v-if="n.rank" class="node-sep"> · </tspan><tspan class="node-code">{{ n.code }}</tspan>
-            </text>
-            <text class="node-meta" :x="n.width - 12" y="42" text-anchor="end">{{ n.durationLabel }} · {{ n.dateRangeLabel }}</text>
-            <g
-              v-if="n.hiddenCount > 0"
-              class="expand-btn"
-              :transform="`translate(${n.width - 46}, ${n.height - 9})`"
-              @click.stop="expandNode(n.id)"
-            >
-              <rect x="0" y="0" width="46" height="18" rx="9" />
-              <text x="23" y="12.5" text-anchor="middle">+{{ n.hiddenCount }} more</text>
-            </g>
-            </template>
-          </g>
+            :detailed="detailed"
+            :annotation="annotations[n.id] ?? null"
+            @select="selectNode"
+            @expand="expandNode"
+          />
         </g>
       </svg>
     </div>
@@ -154,8 +128,10 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import { layerNetwork } from '../utils/networkLayout'
+import CriticalPathNode from './CriticalPathNode.vue'
+import { layoutGraph, type GraphLayout, type GraphNode, type GraphEdge, type EdgeMeta, type Point, type RankedNode } from '../utils/graphLayout'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
-import { formatDate, formatHours, formatLag, statusLabel, isMilestone, formatFloat, formatDateRange } from '../utils/format'
+import { formatDate, formatHours, formatLag, statusLabel, formatFloat, } from '../utils/format'
 import fullscreenMixin from '../mixins/fullscreen'
 import { relTypeLabel, cstrLabel, displayStart, displayEnd } from '../utils/p6'
 import { PAPER_SIZES, usableWidthPx, usableHeightPx } from '../utils/paper'
@@ -164,16 +140,8 @@ import { noteClass, type Annotations } from '../utils/annotations'
 
 const NEAR_CRITICAL_THRESHOLD_HRS = 80 // 10 working days
 
-/** A visible activity's column along the logic, and its place within that column. */
-interface RankedNode { id: number; a: Activity; rank: number; order: number }
 // Below this zoom a node's text is too small to read, so nodes are drawn as plain boxes.
 const DETAIL_MIN_SCALE = 0.45
-const NODE_WIDTH = 236
-const NODE_HEIGHT = 56
-const RANK_GAP_X = 50 // column gap in our own wrapped grid
-const STACK_GAP_Y = 14 // gap between same-rank siblings stacked in one column
-const ROW_GAP_Y = 46 // gap between wrapped rows
-const CANVAS_PADDING = 30
 // Usable print area per paper size, landscape: (dimension - 2x10mm margin) at 96 CSS
 // px/inch, minus a ~15px safety buffer. Unlike the Gantt (a long row list needing real
 // pagination), this diagram is a 2D layout — it just needs to fit on ONE page, so both
@@ -185,59 +153,8 @@ const PRINT_BUFFER_PX = 20
 type Scope = 'chain' | 'near' | 'full'
 type PaperKey = keyof typeof PAPER_SIZES
 
-interface Point { x: number; y: number }
 interface Pinch { dist: number; mx: number; my: number }
 
-interface GraphNode {
-  id: number
-  x: number
-  y: number
-  row: number
-  dir: number // 1 = row reads left-to-right, -1 = right-to-left
-  width: number
-  height: number
-  code: string
-  name: string
-  milestone: boolean
-  critical: boolean
-  nearCritical: boolean
-  negativeFloat: boolean
-  floatHrs: number | null
-  durationLabel: string
-  rank: number | null
-  floatDaysLabel: string
-  dateRangeLabel: string
-  fullRangeLabel: string
-  hiddenCount: number
-}
-
-interface EdgeMeta {
-  id: string
-  from: number
-  to: number
-  type: string
-  lagHrs: number
-}
-
-interface GraphEdge extends EdgeMeta {
-  path: string
-  /** Bounding box of the curve (its ends and control points), to tell if it is in view. */
-  x0: number
-  x1: number
-  y0: number
-  y1: number
-  mx: number
-  my: number
-  label: string
-  criticalEdge: boolean
-}
-
-interface GraphLayout {
-  nodes: GraphNode[]
-  edges: GraphEdge[]
-  width: number
-  height: number
-}
 
 // Per-instance plumbing kept off data() on purpose: it must not be reactive (and Vue
 // does not proxy `_`-prefixed data keys anyway), so it is assigned straight onto `this`.
@@ -262,7 +179,7 @@ export default defineComponent({
     projectName: { type: String, default: '' },
   },
   emits: ['annotate', 'unannotate'],
-  components: { ActivityDetailDrawer },
+  components: { CriticalPathNode, ActivityDetailDrawer },
   data() {
     return {
       expandedExtra: new Set<number>(), // task_ids manually revealed beyond the current scope
@@ -447,116 +364,10 @@ export default defineComponent({
     // instead of demanding a mile of horizontal scrolling.
     layout(): GraphLayout {
       const { raw, edgeMeta } = this.ranked
-      const crit = this.criticalIds
-      const visible = this.visibleIds
-      if (raw.length === 0) return { nodes: [], edges: [], width: 400, height: 300 }
-
-      const rankGroups = new Map<number, RankedNode[]>()
-      for (const r of raw) {
-        if (!rankGroups.has(r.rank)) rankGroups.set(r.rank, [])
-        rankGroups.get(r.rank)!.push(r)
-      }
-      for (const group of rankGroups.values()) group.sort((x, y) => x.order - y.order)
-
-      const maxRank = Math.max(...rankGroups.keys())
-      const ranksPerRow = Math.max(
-        1,
-        Math.floor((this.canvasWidth - CANVAS_PADDING * 2 + RANK_GAP_X) / (NODE_WIDTH + RANK_GAP_X))
-      )
-      const rowOf = (rk: number) => Math.floor(rk / ranksPerRow)
-      const numRows = rowOf(maxRank) + 1
-
-      const rowStackCount: number[] = new Array(numRows).fill(1)
-      for (const [rk, group] of rankGroups) {
-        const row = rowOf(rk)
-        rowStackCount[row] = Math.max(rowStackCount[row], group.length)
-      }
-      const rowY: number[] = new Array(numRows).fill(0)
-      for (let i = 1; i < numRows; i++) {
-        rowY[i] = rowY[i - 1] + rowStackCount[i - 1] * (NODE_HEIGHT + STACK_GAP_Y) + ROW_GAP_Y
-      }
-
-      const posById = new Map<number, { x: number; y: number; row: number; dir: number }>()
-      for (const [rk, group] of rankGroups) {
-        const row = rowOf(rk)
-        const dir = row % 2 === 0 ? 1 : -1
-        const colInRow = rk - row * ranksPerRow
-        const colPos = dir === 1 ? colInRow : ranksPerRow - 1 - colInRow
-        const x = CANVAS_PADDING + colPos * (NODE_WIDTH + RANK_GAP_X) + NODE_WIDTH / 2
-        group.forEach((r, stackIdx) => {
-          const y = rowY[row] + stackIdx * (NODE_HEIGHT + STACK_GAP_Y) + NODE_HEIGHT / 2
-          posById.set(r.id, { x, y, row, dir })
-        })
-      }
-
-      const nodes: GraphNode[] = []
-      let maxX = 0
-      let maxY = 0
-      for (const r of raw) {
-        const pos = posById.get(r.id)! // every raw entry was placed in a rank group above
-        const a = r.a
-        const hiddenCount =
-          a.predecessors.filter(p => !visible.has(p.task_id)).length +
-          a.successors.filter(s => !visible.has(s.task_id)).length
-        nodes.push({
-          id: r.id,
-          x: pos.x,
-          y: pos.y,
-          row: pos.row,
-          dir: pos.dir,
-          width: NODE_WIDTH,
-          height: NODE_HEIGHT,
-          code: a.task_code,
-          name: a.task_name,
-          milestone: isMilestone(a),
-          critical: crit.has(r.id),
-          nearCritical: !crit.has(r.id) && this.baseVisibleIds.has(r.id),
-          negativeFloat: a.is_negative_float,
-          floatHrs: a.total_float_hrs,
-          durationLabel: formatHours(a.duration_hrs, a.calendar_hrs_per_day),
-          // total_float_hrs is null when P6 didn't compute a float (typically completed
-          // activities); a naive "> 0 ? ... : '0d float'" ternary would also silently
-          // show negative float as "0d", hiding exactly the activities that most need
-          // flagging — so every case (positive, zero, negative, null) is handled explicitly.
-          rank: this.rankById.get(r.id) || null,
-          floatDaysLabel: a.total_float_hrs == null ? '— float' : `${Math.round(a.total_float_hrs / (a.calendar_hrs_per_day || 8))}d float`,
-          dateRangeLabel: formatDateRange(displayStart(a), displayEnd(a)),
-          fullRangeLabel: `${formatDate(displayStart(a))} → ${formatDate(displayEnd(a))}`,
-          hiddenCount,
-        })
-        maxX = Math.max(maxX, pos.x + NODE_WIDTH / 2)
-        maxY = Math.max(maxY, pos.y + NODE_HEIGHT / 2)
-      }
-
-      const nodeById = new Map(nodes.map(n => [n.id, n]))
-      // "forward" = the side a node's row is reading towards; "backward" = where it reads in from.
-      // Anchoring every edge this way means a same-row hop is a gentle sideways curve, and a
-      // row-wrap hop becomes a hairpin turn on the correct edge — like a snake game or a
-      // wrapped paragraph, always readable without special-casing the two situations.
-      const forwardAnchor = (n: GraphNode): Point => ({ x: n.x + (n.dir === 1 ? n.width / 2 : -n.width / 2), y: n.y })
-      const backwardAnchor = (n: GraphNode): Point => ({ x: n.x + (n.dir === 1 ? -n.width / 2 : n.width / 2), y: n.y })
-      const edges: GraphEdge[] = edgeMeta.map(em => {
-        // Both ends are nodes: edges join visible activities only, and the backend drops
-        // relationships to task_ids outside the file, so every endpoint is in actLookup.
-        const a = nodeById.get(em.from)!
-        const b = nodeById.get(em.to)!
-        const start = forwardAnchor(a)
-        const end = backwardAnchor(b)
-        const dx = Math.max(40, Math.abs(end.x - start.x) * 0.5)
-        const c1x = start.x + (a.dir === 1 ? dx : -dx)
-        const c2x = end.x + (b.dir === 1 ? -dx : dx)
-        const path = `M ${start.x} ${start.y} C ${c1x} ${start.y}, ${c2x} ${end.y}, ${end.x} ${end.y}`
-        // Point at t=0.5 on the cubic: (P0 + 3·P1 + 3·P2 + P3) / 8
-        const mx = (start.x + 3 * c1x + 3 * c2x + end.x) / 8
-        const my = (start.y + end.y) / 2
-        const lagLabel = em.lagHrs ? ` ${formatLag(em.lagHrs)}` : ''
-        return { ...em, path, mx, my, label: relTypeLabel(em.type) + lagLabel,
-                 x0: Math.min(start.x, c1x, c2x, end.x), x1: Math.max(start.x, c1x, c2x, end.x),
-                 y0: Math.min(start.y, end.y), y1: Math.max(start.y, end.y),
-                 criticalEdge: crit.has(em.from) && crit.has(em.to) }
+      return layoutGraph({
+        raw, edgeMeta, critical: this.criticalIds, visible: this.visibleIds, baseVisible: this.baseVisibleIds,
+        rankById: this.rankById, canvasWidth: this.canvasWidth,
       })
-
-      return { nodes, edges, width: maxX + CANVAS_PADDING, height: maxY + CANVAS_PADDING }
     },
     nodes(): GraphNode[] {
       return this.layout.nodes
@@ -901,32 +712,7 @@ export default defineComponent({
 .edge.edge-critical { stroke: var(--crit); stroke-width: 3; }
 .edge.dimmed { opacity: 0.12; }
 
-.node { cursor: pointer; }
-.node .node-rect { fill: var(--gray-100); stroke: var(--gray-300); stroke-width: 1.5; transition: filter 0.15s, opacity 0.15s; }
-.node.critical .node-rect { fill: var(--crit-tint); stroke: var(--crit); stroke-width: 2.5; }
-.node.near-critical .node-rect { fill: var(--near-tint); stroke: var(--near); stroke-width: 2; }
-.node.other .node-rect { fill: var(--gray-100); stroke: var(--gray-300); }
-.node.negative .node-rect { stroke-width: 3.5; }
-.node-neg-flag { fill: var(--crit); }
-.node-annotation-flag { fill: var(--gray-500); stroke: var(--white); stroke-width: 1; }
-.node-annotation-flag.sev-query { fill: var(--active); }
-.node-annotation-flag.sev-risk { fill: var(--near); }
-.node-annotation-flag.sev-logic { fill: var(--crit); }
-.node-annotation-flag.sev-closed { fill: var(--ok); }
-.node.selected .node-rect { stroke: var(--accent); stroke-width: 3; filter: drop-shadow(0 3px 8px rgba(41,81,196,0.4)); }
-.node.dimmed { opacity: 0.22; }
-.node:hover .node-rect { filter: drop-shadow(0 2px 6px rgba(28,25,23,0.14)); }
 
-.node-mile-icon { fill: var(--milestone); }
-.node-name { font-family: var(--font-ui); font-size: 13px; font-weight: 600; fill: var(--ink); }
-.node-float { font-family: var(--font-mono); font-size: 11px; font-weight: 700; fill: var(--crit); }
-.node-float.node-meta-neg { fill: var(--crit); }
-.node-meta { font-family: var(--font-mono); font-size: 10px; fill: var(--ink-2); }
-.node-code { font-family: var(--font-mono); font-size: 10px; font-weight: 700; fill: var(--crit); }
-.node-rank { font-family: var(--font-mono); font-size: 10px; font-weight: 700; fill: var(--crit); }
-.node-sep { fill: var(--ink-3); }
-.other .node-float, .other .node-code, .other .node-rank { fill: var(--ink-2); }
-.near-critical .node-float, .near-critical .node-code, .near-critical .node-rank { fill: var(--near); }
 
 /* Link type and lag stated on the edge, so the logic reads without hovering. */
 .edge-label-bg { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
@@ -937,9 +723,6 @@ export default defineComponent({
 .scope-group button { border: none; background: none; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: var(--text-small); color: var(--ink-2); white-space: nowrap; }
 .scope-group button.active { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.10); }
 
-.expand-btn rect { fill: var(--accent); }
-.expand-btn text { fill: var(--on-solid); font-family: var(--font-mono); font-size: 10px; font-weight: 700; }
-.expand-btn:hover rect { fill: var(--ink); }
 
 /* Wraps the canvas so the detail drawer anchors to exactly its bounds. */
 .graph-body { position: relative; display: flex; align-items: stretch; }

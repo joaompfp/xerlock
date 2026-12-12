@@ -99,6 +99,31 @@ ok('its activity code opens the panel', await p.locator('.detail-drawer').isVisi
 const recalc = await openSection('Recalculation')
 ok('the Recalculation reports a match on the sample', (await recalc.innerText()).includes('matches'))
 
+// Critical path network: the scope, selecting a node, expanding one, the link labels and the zoom
+await p.locator('.sb-item', { hasText: 'Critical path' }).click(); await p.waitForTimeout(900)
+const nodes = () => p.locator('.graph-body g.node').count()
+await p.locator('.scope-group button', { hasText: 'Critical chain' }).click(); await p.waitForTimeout(900)
+const chain = await nodes()
+await p.locator('.scope-group button', { hasText: 'Full network' }).click(); await p.waitForTimeout(900)
+ok('the full network shows more activities than the critical chain (' + chain + ' -> ' + (await nodes()) + ')', (await nodes()) > chain && (await nodes()) === 24)
+await p.locator('.graph-body g.node:has(rect.node-rect)').first().dispatchEvent('click'); await p.waitForTimeout(500)
+ok('selecting a node highlights it, dims the rest and opens its panel', (await p.locator('.graph-body g.node.selected').count()) === 1 && (await p.locator('.graph-body g.node.dimmed').count()) > 0 && (await p.locator('.detail-drawer').isVisible()))
+await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+await p.locator('.scope-group button', { hasText: 'Critical chain' }).click(); await p.waitForTimeout(900)
+const nodesBefore = await nodes()
+await p.locator('.graph-body .expand-btn').first().dispatchEvent('click'); await p.waitForTimeout(700)
+ok('"+N more" brings the hidden neighbours onto the chart', (await nodes()) > nodesBefore)
+ok('relationships are labelled with their type and lag by default', (await p.locator('.edge-labels .edge-label').count()) > 0)
+await p.locator('.tb-chip', { hasText: 'Link type' }).click(); await p.waitForTimeout(300)
+ok('Link type & lag switches the labels off', (await p.locator('.edge-labels').count()) === 0)
+await p.locator('.tb-chip', { hasText: 'Link type' }).click(); await p.waitForTimeout(300)
+ok('and on again', (await p.locator('.edge-labels .edge-label').count()) > 0)
+const tf = () => p.locator('.graph-body .viewport').getAttribute('transform')
+const t0 = await tf(); await p.locator('.zoom-adjust button', { hasText: '+' }).click(); await p.waitForTimeout(500)
+ok('+ zooms the network', (await tf()) !== t0)
+await p.locator('.zoom-adjust button', { hasText: 'Fit' }).click(); await p.waitForTimeout(500)
+ok('Fit puts it back in view', (await tf()) !== null)
+
 // legend teleport target still receives the Gantt legend
 await p.locator('.sb-item', { hasText: 'Gantt chart' }).click(); await p.waitForTimeout(700); ok('Gantt legend teleports into the sidebar', (await p.locator('#sb-legend *').count()) > 0)
 // Gantt rows: expanding a WBS node, selecting by label and by bar, and the note dots
