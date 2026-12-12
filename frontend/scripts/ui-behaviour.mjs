@@ -44,6 +44,14 @@ await p.locator('.sb-theme button', { hasText: 'Light' }).click(); ok('light the
 // nav
 await p.locator('.sb-item', { hasText: 'Health check' }).click(); await p.waitForTimeout(400); ok('nav selects Health check', await p.locator('.sb-item.active', { hasText: 'Health check' }).count() === 1)
 ok('health score shown in nav', await p.locator('.sb-score').count() === 1)
+// Health check: a listed activity opens its panel, and its arrow jumps to the Gantt
+await p.locator('.health-section', { hasText: 'Open Ends' }).locator('.jump-row').first().click(); await p.waitForTimeout(400)
+ok('a Health check row opens the activity panel', await p.locator('.detail-drawer').isVisible())
+await p.keyboard.press('Escape'); await p.waitForTimeout(250)
+if (await p.locator('.detail-drawer').isVisible()) await p.getByRole('button', { name: /close/i }).first().click().catch(() => {})
+await p.locator('.health-section', { hasText: 'Open Ends' }).locator('.to-gantt').first().click(); await p.waitForTimeout(700)
+ok('its arrow jumps to the Gantt', (await p.locator('.sb-item.active').innerText()).includes('Gantt'))
+await p.keyboard.press('Escape'); await p.waitForTimeout(200)
 // legend teleport target still receives the Gantt legend
 await p.locator('.sb-item', { hasText: 'Gantt chart' }).click(); await p.waitForTimeout(700); ok('Gantt legend teleports into the sidebar', (await p.locator('#sb-legend *').count()) > 0)
 // Gantt rows: expanding a WBS node, selecting by label and by bar, and the note dots

@@ -1,0 +1,15 @@
+/* The tables of activities in the Health check's report sections (the ActivityListTable component
+   and the few lists with a shape of their own). Global because the shared component's own cells do not
+   carry the view's scope attribute; the generic class names are kept under .health-wrap so they do not
+   leak into other views. */
+.health-table { width: 100%; border-collapse: collapse; font: var(--text-small); }
+.health-table th { text-align: left; font: var(--text-micro); text-transform: uppercase; color: var(--gray-700); background: var(--gray-100); border-bottom: 2px solid var(--gray-300); padding: var(--space-2) var(--space-3); }
+.health-table td { padding: 6px var(--space-3); border-bottom: 1px solid var(--gray-150); }
+.health-wrap .jump-row { cursor: pointer; }
+.health-wrap .jump-row:hover td { background: var(--accent-soft); }
+.health-wrap .code { font-family: var(--font-mono); font-weight: 600; color: var(--accent); white-space: nowrap; }
+.health-wrap .name-cell { color: var(--ink-soft); }
+.health-wrap .tg-th { width: 30px; }
+.health-wrap .tg-cell { text-align: center; width: 30px; }
+.health-wrap .to-gantt { border: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); border-radius: var(--radius-sm); width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 12px; padding: 0; }
+.health-wrap .to-gantt:hover { background: var(--active-soft); color: var(--active); border-color: var(--active); }
