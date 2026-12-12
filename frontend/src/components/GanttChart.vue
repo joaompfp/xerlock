@@ -366,6 +366,12 @@ import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
 import GanttFilterBar from './GanttFilterBar.vue'
 import GanttHeader from './GanttHeader.vue'
+import { keyAction, nextActivityId } from '../utils/ganttKeys'
+import {
+  isExpanded as isBranchOpen, toggle as toggleBranch, expandAll as expandAllBranches, collapseAll as collapseAllBranches,
+  expandOneLevel as expandLevel, collapseOneLevel as collapseLevel,
+  type ExpansionState, type ExpansionPatch,
+} from '../utils/ganttExpansion'
 import GanttTextBoxes from './GanttTextBoxes.vue'
 import GanttRowLabel from './GanttRowLabel.vue'
 import GanttRowBar from './GanttRowBar.vue'
@@ -388,8 +394,8 @@ import {
   type Tick,
 } from '../utils/ganttGeometry'
 import {
-  type WbsKey, type CriticalBasis, type Rollup, type WbsRow, type ActivityRow, type Row,
-  activitiesByWbs, computeRollups, wbsParentMap, allWbsKeys, wbsNodesByLevel, initialExpanded,
+  type WbsKey, type CriticalBasis, type Rollup, type WbsRow, type Row,
+  activitiesByWbs, computeRollups, wbsParentMap, initialExpanded,
   isBasisCritical, classifyActivity, floatClass, buildActivityRow, buildRows, rowIndexByTaskId, buildLinks, progressPoints, type Link,
 } from '../utils/ganttRows'
 import { trackDrag } from '../utils/drag'
@@ -870,6 +876,9 @@ export default defineComponent({
     emptyFilterHint(): string {
       return emptyFilterHint(this.filter)
     },
+    expansionState(): ExpansionState {
+      return { filterActive: this.isFilterActive, expanded: this.expandedWbs, filterCollapsed: this.filterCollapsed }
+    },
     filtersActive(): boolean {
       return this.matchCount !== this.data.activities.length
     },
@@ -884,7 +893,7 @@ export default defineComponent({
         rollups: this.activeRollups,
         // Non-null whenever a filter is active: an active filter always yields a match set.
         matched: this.isFilterActive ? this.matchedTaskIds : null,
-        isExpanded: id => this._wbsExpanded(id),
+        isExpanded: id => isBranchOpen(this.expansionState, id),
         activityRow: (a, level) => buildActivityRow(a, level, this.dateToX, this.dayWidth, this.criticalBasis),
       })
     },
@@ -1014,65 +1023,21 @@ export default defineComponent({
         label: `${formatDateShort(s)}${e && e !== s ? ' → ' + formatDateShort(e) : ''}`,
       }
     },
-    toggleWbs(wbsId: WbsKey) {
-      if (this.isFilterActive) {
-        if (this.filterCollapsed.has(wbsId)) this.filterCollapsed.delete(wbsId)
-        else this.filterCollapsed.add(wbsId)
-        // Force reactivity: Set mutations aren't tracked by Vue 3 unless reassigned.
-        this.filterCollapsed = new Set(this.filterCollapsed)
-        return
-      }
-      if (this.expandedWbs.has(wbsId)) this.expandedWbs.delete(wbsId)
-      else this.expandedWbs.add(wbsId)
-      this.expandedWbs = new Set(this.expandedWbs)
+    // The open branches and the steps that change them are utils/ganttExpansion.
+    applyExpansion(patch: ExpansionPatch) {
+      if (patch.expanded) this.expandedWbs = patch.expanded as Set<WbsKey>
+      if (patch.filterCollapsed) this.filterCollapsed = patch.filterCollapsed as Set<WbsKey>
     },
-    expandAll() {
-      if (this.isFilterActive) {
-        this.filterCollapsed = new Set()
-        return
-      }
-      this.expandedWbs = allWbsKeys(this.data.wbs_tree || [])
-    },
-    _wbsExpanded(id: WbsKey): boolean {
-      return this.isFilterActive ? !this.filterCollapsed.has(id) : this.expandedWbs.has(id)
-    },
-    _setWbsExpanded(ids: WbsKey[], expand: boolean) {
-      if (this.isFilterActive) {
-        const set = new Set(this.filterCollapsed)
-        ids.forEach(id => (expand ? set.delete(id) : set.add(id)))
-        this.filterCollapsed = set
-      } else {
-        const set = new Set(this.expandedWbs)
-        ids.forEach(id => (expand ? set.add(id) : set.delete(id)))
-        this.expandedWbs = set
-      }
-    },
-    // One level at a time: expand the shallowest collapsed ring / collapse the deepest
-    // expanded one — stepping through the hierarchy the way P6's outline levels do.
-    expandOneLevel() {
-      const collapsed = wbsNodesByLevel(this.data.wbs_tree || []).filter(n => !this._wbsExpanded(n.id))
-      if (!collapsed.length) return
-      const lvl = Math.min(...collapsed.map(n => n.level))
-      this._setWbsExpanded(collapsed.filter(n => n.level === lvl).map(n => n.id), true)
-    },
-    collapseOneLevel() {
-      const expanded = wbsNodesByLevel(this.data.wbs_tree || []).filter(n => this._wbsExpanded(n.id))
-      if (!expanded.length) return
-      const lvl = Math.max(...expanded.map(n => n.level))
-      this._setWbsExpanded(expanded.filter(n => n.level === lvl).map(n => n.id), false)
-    },
+    toggleWbs(wbsId: WbsKey) { this.applyExpansion(toggleBranch(this.expansionState, wbsId)) },
+    expandAll() { this.applyExpansion(expandAllBranches(this.expansionState, this.data.wbs_tree || [])) },
+    collapseAll() { this.applyExpansion(collapseAllBranches(this.expansionState, this.data.wbs_tree || [])) },
+    expandOneLevel() { this.applyExpansion(expandLevel(this.expansionState, this.data.wbs_tree || [])) },
+    collapseOneLevel() { this.applyExpansion(collapseLevel(this.expansionState, this.data.wbs_tree || [])) },
     onWbsAction(action: WbsAction) {
       if (action === 'collapse-all') this.collapseAll()
       else if (action === 'collapse-level') this.collapseOneLevel()
       else if (action === 'expand-level') this.expandOneLevel()
       else this.expandAll()
-    },
-    collapseAll() {
-      if (this.isFilterActive) {
-        this.filterCollapsed = allWbsKeys(this.data.wbs_tree || [])
-        return
-      }
-      this.expandedWbs = new Set()
     },
     selectActivity(a: Activity) {
       const wasSelected = this.selectedTaskId === a.task_id
@@ -1105,44 +1070,35 @@ export default defineComponent({
       }
       this.deferredScrollTo(el, { top, left, behavior: 'smooth' })
     },
+    // What a key means is utils/ganttKeys; this carries the action out.
     onKeydown(e: KeyboardEvent) {
       // Only when this tab is actually on screen (tabs stay mounted via v-show).
       if (!this.$el || this.$el.offsetParent === null) return
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')
-      if (e.key === 'Escape') {
-        if (this.selectedTaskId != null) { this.selectedTaskId = null; return }
-        if (this.isolationActive) this.exitIsolation()
-      } else if (e.key === '/' && !typing) {
-        e.preventDefault()
-        this.$el.querySelector('.filter-input')?.focus()
-      } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !typing) {
-        e.preventDefault()
-        this.moveSelection(e.key === 'ArrowDown' ? 1 : -1)
-      } else if (typing || e.ctrlKey || e.metaKey || e.altKey) {
-        // Typing, or a browser shortcut: not the chart's.
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        // Pan without a mouse: a fifth of the view, the whole view with Shift.
-        e.preventDefault()
-        const el = this.$refs.scrollEl as HTMLElement | undefined
-        if (el) el.scrollLeft += (e.key === 'ArrowRight' ? 1 : -1) * el.clientWidth * (e.shiftKey ? 0.9 : 0.2)
-      } else if (e.key === '+' || e.key === '=') {
-        e.preventDefault()
-        this.zoomIn()
-      } else if (e.key === '-' || e.key === '_') {
-        e.preventDefault()
-        this.zoomOut()
+      const action = keyAction(e, { typing, hasSelection: this.selectedTaskId != null, isolating: this.isolationActive })
+      if (!action) return
+      // Escape only gives way to the chart's own state; every other key is the chart's, so the page
+      // must not also act on it (scroll, type a slash, zoom the browser).
+      if (action.type !== 'deselect' && action.type !== 'exit-isolation') e.preventDefault()
+      switch (action.type) {
+        case 'deselect': this.selectedTaskId = null; break
+        case 'exit-isolation': this.exitIsolation(); break
+        case 'focus-filter': (this.$el.querySelector('.filter-input') as HTMLElement | null)?.focus(); break
+        case 'move': this.moveSelection(action.dir); break
+        case 'pan': {
+          const el = this.$refs.scrollEl as HTMLElement | undefined
+          if (el) el.scrollLeft += action.fraction * el.clientWidth
+          break
+        }
+        case 'zoom': action.dir > 0 ? this.zoomIn() : this.zoomOut(); break
       }
     },
     // ↑/↓ walk the visible activity rows (skipping WBS headers); the drawer follows.
     moveSelection(dir: number) {
-      const actRows = this.rows.filter((r): r is ActivityRow => r.type === 'activity')
-      if (!actRows.length) return
-      let idx = actRows.findIndex(r => r.activity.task_id === this.selectedTaskId)
-      idx = idx === -1 ? (dir > 0 ? 0 : actRows.length - 1) : Math.min(actRows.length - 1, Math.max(0, idx + dir))
-      const next = actRows[idx].activity
-      if (next.task_id === this.selectedTaskId) return
-      this.selectedTaskId = next.task_id
-      this.$nextTick(() => this.scrollToActivity(next.task_id))
+      const next = nextActivityId(this.rows, this.selectedTaskId, dir)
+      if (next === null) return
+      this.selectedTaskId = next
+      this.$nextTick(() => this.scrollToActivity(next))
     },
     clearFilters() {
       this.filterCollapsed = new Set()
