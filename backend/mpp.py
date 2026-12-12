@@ -25,7 +25,12 @@ def _jvm():
             # No JIT warm-up tricks: a conversion is a few seconds at most. JPype
             # attaches any Python thread that calls into Java, so the server's thread
             # pool needs nothing more.
-            jpype.startJVM(convertStrings=True)
+            #
+            # MPXJ ships log4j-api with no implementation, and the JVM says so ("Log4j API could not
+            # find a logging provider") on stdout, so the container log carries a line that looks like
+            # an error on every start. Log4j's own status logger is turned off; MPXJ's results and
+            # exceptions are not affected.
+            jpype.startJVM("-Dlog4j2.StatusLogger.level=OFF", convertStrings=True)
 
 
 def to_mspdi(filepath: str) -> bytes:

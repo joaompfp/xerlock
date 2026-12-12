@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.31] - 2026-12-12
+
+### Fixed
+- **The container log no longer carries an error-looking line on every start.** MPXJ ships `log4j-api`
+  with no implementation, so the first `.mpp` read printed "main ERROR Log4j API could not find a
+  logging provider" to stdout. The JVM is now started with Log4j's own status logger off (MPXJ's results and
+  exceptions are unaffected). Two tests: one checks the JVM start options and always runs, the other
+  reads a real `.mpp` in a fresh process and checks the output, and was shown to fail without the fix.
+
 ## [1.19.30] - 2026-12-12
 
 ### Security

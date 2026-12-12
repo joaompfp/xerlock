@@ -8,6 +8,8 @@ XML sample through MPXJ, which exercises the JVM start, the reader and the write
 """
 
 import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -35,6 +37,36 @@ def core(data):
              a["task_type"], a["cstr_type"], a["is_longest_path"],
              [(p["task_id"], p["type"], p["lag_hrs"], p["driving"]) for p in a["predecessors"]])
             for a in data["activities"]]
+
+
+def test_the_jvm_is_started_with_the_log4j_status_logger_off(monkeypatch):
+    """MPXJ ships log4j-api with no implementation, so reading an .mpp writes "Log4j API could not find
+    a logging provider" to the container log on every start: noise that hides real errors. The JVM is
+    started with log4j's own status logger off. (The next test checks the output itself, on a real .mpp.)"""
+    import jpype
+    from backend import mpp
+
+    started = []
+    monkeypatch.setattr(jpype, "isJVMStarted", lambda: False)
+    monkeypatch.setattr(jpype, "startJVM", lambda *args, **kw: started.append(args))
+    mpp._jvm()
+    assert started and "-Dlog4j2.StatusLogger.level=OFF" in started[0]
+
+
+@java
+@corpus
+def test_reading_an_mpp_prints_nothing_to_the_log():
+    """The message comes from the JVM and only on the first .mpp read, so it is checked in a fresh process."""
+    mpp_file = sorted(CORPUS.glob("*.mpp"))[0]
+    code = (
+        "import sys; sys.path.insert(0, %r)\n"
+        "from backend import mpp\n"
+        "mpp.to_mspdi(%r)\n" % (str(REPO_ROOT), str(mpp_file))
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180)
+    assert done.returncode == 0, done.stderr
+    output = done.stdout + done.stderr
+    assert "ERROR" not in output and "logging provider" not in output, output
 
 
 @java
