@@ -429,7 +429,9 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
             except (ValueError, KeyError, IndexError):
                 for f in ("task_id", "pred_task_id"):
                     v = row[idx[f]] if f in idx and idx[f] < len(row) else "(missing)"
-                    if not (v or "").strip().lstrip("-").isdigit():
+                    try:
+                        int(v)  # the same reading that just rejected the row
+                    except ValueError:
                         unreadable.append((row_no, f, v))
                         break
                 continue

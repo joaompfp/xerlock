@@ -4,6 +4,13 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.12] - 2026-12-12
+
+### Fixed
+- **Every relationship row that cannot be read is listed**, not only most of them. The 1.19.11 warning
+  decided what was unreadable with a looser test than the parser used, so an id such as `--123` was
+  still dropped without a word. Found by Codex review on #78.
+
 ## [1.19.11] - 2026-12-12
 
 ### Changed

@@ -56,3 +56,12 @@ def test_a_relationship_row_that_cannot_be_read_is_reported_not_dropped(tmp_path
 
 def test_a_clean_file_has_no_row_warnings():
     assert not [w for w in parse_xer(str(SAMPLE))["warnings"] if "TASKPRED" in w or "row " in w]
+
+
+@pytest.mark.parametrize("value", ["--123", "+-5", "1 2", "12.5"])
+def test_every_rejected_relationship_id_is_reported(tmp_path, value):
+    """The warning must use the same reading as the parser: whatever int() rejects is listed."""
+    path = corrupted(tmp_path, "TASKPRED", 1, "pred_task_id", value)
+    hit = [w for w in parse_xer(path)["warnings"] if "TASKPRED" in w]
+    assert hit, value
+    assert "pred_task_id" in hit[0]
