@@ -1,0 +1,12 @@
+/* The small cards drawn on the Gantt: a note callout (GanttChart) and a free text box
+   (GanttTextBoxes) share one look, so one definition. */
+.g-callout { position: absolute; z-index: 4; max-width: 230px; min-width: 120px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gray-500); border-radius: var(--radius-sm); box-shadow: 0 6px 18px -8px rgba(0,0,0,0.35); padding: 4px 6px 5px 7px; cursor: move; user-select: none; font: var(--text-small); color: var(--ink); }
+.g-callout.sev-query { border-left-color: var(--active); }
+.g-callout.sev-risk { border-left-color: var(--near); }
+.g-callout.sev-logic { border-left-color: var(--crit); }
+.g-callout.sev-closed { border-left-color: var(--ok); }
+.g-callout-head { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
+.g-callout-sev { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.g-callout-x { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 14px; line-height: 1; padding: 0 2px; }
+.g-callout-x:hover { color: var(--ink); }
+.g-callout-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; margin-top: 1px; }

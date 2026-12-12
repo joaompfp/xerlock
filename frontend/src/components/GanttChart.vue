@@ -360,36 +360,17 @@
         </div>
 
         <!-- Free text boxes: pinned to a moment on the timeline and a height, screen only. -->
-        <template v-if="pg.screen && markupShown">
-          <div
-            v-for="t in textBoxes"
-            :key="'tx' + t.id"
-            class="g-callout g-textbox"
-            :class="'mk-' + t.color"
-            :style="{ left: (labelColWidth + t.x) + 'px', top: (HEADER_HEIGHT + t.y) + 'px' }"
-            title="Drag to move; double-click to edit"
-            @mousedown.stop="onTextDragStart($event, t)"
-            @dblclick.stop="editingTextId = t.id"
-          >
-            <div class="g-callout-head">
-              <button aria-label="Change colour" class="mk-swatch-sm" title="Change colour" @mousedown.stop @click.stop="patchText(t.id, { color: nextColor(t.color) })"></button>
-              <button aria-label="Remove" class="g-callout-x" title="Remove" @mousedown.stop @click.stop="removeText(t.id)">&times;</button>
-            </div>
-            <textarea
-              v-if="editingTextId === t.id"
-              class="g-textbox-edit"
-              :value="t.text"
-              rows="3"
-              maxlength="400"
-              placeholder="Type a remark…"
-              v-focus
-              @mousedown.stop
-              @blur="finishText(t.id, ($event.target as HTMLTextAreaElement).value)"
-              @keydown.ctrl.enter.prevent="($event.target as HTMLTextAreaElement).blur()"
-            ></textarea>
-            <div v-else class="g-callout-text">{{ t.text }}</div>
-          </div>
-        </template>
+        <GanttTextBoxes
+          v-if="pg.screen && markupShown"
+          :texts="markup.texts"
+          :to-x="dateToX"
+          :to-iso="xToIso"
+          :label-col-width="labelColWidth"
+          :header-height="HEADER_HEIGHT"
+          v-model:editing-id="editingTextId"
+          @patch="patchText"
+          @remove="removeText"
+        />
       </div>
       </template>
 
@@ -445,6 +426,8 @@ import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
 import GanttFilterBar from './GanttFilterBar.vue'
 import GanttHeader from './GanttHeader.vue'
+import GanttTextBoxes from './GanttTextBoxes.vue'
+import { vFocus } from '../utils/directives'
 import { loadViews, saveViews, completeState, stepView, filterToView, filterFromView, loadProjectZoom, saveProjectZoom, type SavedView as NamedView, type ViewState } from '../utils/views'
 import { DEFAULT_CALLOUT, SEVERITY_LABELS, noteClass, visibleNotes, type Annotations, type CalloutOffset, type NoteStatus, type Severity } from '../utils/annotations'
 import { emptyFilter, isFilterSet, matchesFilter, filterChips, emptyFilterHint, type GanttFilter } from '../utils/ganttFilter'
@@ -469,8 +452,8 @@ import {
 import { trackDrag } from '../utils/drag'
 import { visibleRowRange } from '../utils/virtual'
 import {
-  keyDateMarks, periodBands, layoutHeaderLabels, labelWidth, placedTextBoxes, calloutAnchorX, slipArrows, callouts,
-  type KeyDateMark, type PeriodBand, type SlipArrow, type Callout, type CalloutDrag, type TextDrag,
+  keyDateMarks, periodBands, layoutHeaderLabels, labelWidth, calloutAnchorX, slipArrows, callouts,
+  type KeyDateMark, type PeriodBand, type SlipArrow, type Callout, type CalloutDrag,
 } from '../utils/ganttOverlays'
 import IconChevron from './IconChevron.vue'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
@@ -572,8 +555,8 @@ function saveView(view: SavedView): void {
 export default defineComponent({
   name: 'GanttChart',
   mixins: [fullscreenMixin],
-  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader },
-  directives: { focus: { mounted: (el: HTMLElement) => el.focus() } },
+  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes },
+  directives: { focus: vFocus },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     // A task id. Activities are keyed by number; a string id would silently match nothing.
@@ -630,7 +613,6 @@ export default defineComponent({
       // The view last applied or saved; the select shows it, and ‹ › step from it.
       currentViewId: null as string | null,
       editingTextId: null as string | null,
-      textDrag: null as TextDrag | null,
       selectedTaskId: null as number | null,
       filter: emptyFilter(this.data.project.activity_code_types) as GanttFilter,
       // Chain tracing: null = off; a Set of task_ids = show ONLY these activities.
@@ -881,9 +863,6 @@ export default defineComponent({
     },
     hasMarkup(): boolean {
       return this.markup.keyDates.length + this.markup.periods.length + this.markup.groups.length + this.markup.texts.length > 0
-    },
-    textBoxes(): (TextBox & { x: number })[] {
-      return placedTextBoxes(this.markup.texts, this.dateToX, this.textDrag)
     },
     // Activity code → highlight colour; empty (nothing dimmed) unless a group is on.
     hlColors(): Map<string, MarkColor> {
@@ -1408,25 +1387,6 @@ export default defineComponent({
     removeText(id: string) {
       this.setMarkup({ ...this.markup, texts: this.markup.texts.filter(t => t.id !== id) })
     },
-    // Leaving a box empty removes it: an empty remark is a mis-click, not content.
-    finishText(id: string, text: string) {
-      this.editingTextId = null
-      if (text.trim()) this.patchText(id, { text: text.trim() })
-      else this.removeText(id)
-    },
-    onTextDragStart(e: MouseEvent, t: TextBox & { x: number }) {
-      if (e.button !== 0 || this.editingTextId === t.id) return
-      e.preventDefault()
-      this.textDrag = { id: t.id, x0: t.x, y0: t.y, x: t.x, y: t.y }
-      const d = this.textDrag
-      this.startDrag(e, (dx, dy) => {
-        d.x = d.x0 + dx
-        d.y = Math.max(0, d.y0 + dy)
-      }, () => {
-        if (d.x !== d.x0 || d.y !== d.y0) this.patchText(d.id, { at: this.xToIso(d.x), y: Math.round(d.y) })
-        this.textDrag = null
-      })
-    },
     nextColor,
     setMarkup(m: Markup) {
       // Adding a key date or period while the layer is hidden would look like nothing happened.
@@ -1747,20 +1707,6 @@ export default defineComponent({
 .pn-sev.sev-logic { color: var(--crit); }
 .pn-sev.sev-closed { color: var(--ok); }
 .pn-text { flex-basis: 100%; padding-left: 22px; white-space: pre-wrap; color: var(--ink); }
-.g-callout { position: absolute; z-index: 4; max-width: 230px; min-width: 120px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gray-500); border-radius: var(--radius-sm); box-shadow: 0 6px 18px -8px rgba(0,0,0,0.35); padding: 4px 6px 5px 7px; cursor: move; user-select: none; font: var(--text-small); color: var(--ink); }
-.g-callout.sev-query { border-left-color: var(--active); }
-.g-callout.sev-risk { border-left-color: var(--near); }
-.g-callout.sev-logic { border-left-color: var(--crit); }
-.g-callout.sev-closed { border-left-color: var(--ok); }
-.g-callout-head { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
-.g-callout-sev { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.g-callout-x { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 14px; line-height: 1; padding: 0 2px; }
-.g-callout-x:hover { color: var(--ink); }
-.g-callout-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; margin-top: 1px; }
-.g-textbox { border-left-color: var(--mk); min-width: 150px; }
-.g-textbox .g-callout-head { justify-content: space-between; }
-.mk-swatch-sm { width: 9px; height: 9px; border-radius: 50%; border: none; padding: 0; cursor: pointer; background: var(--mk); }
-.g-textbox-edit { display: block; width: 200px; margin-top: 2px; resize: vertical; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); font: var(--text-small); padding: 3px 5px; background: var(--white); color: var(--ink); cursor: text; user-select: text; }
 .g-callout-leader { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 2; }
 .annotation-flag { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--gray-500); }
 .annotation-flag.sev-query { background: var(--active); }
