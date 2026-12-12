@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.16] - 2026-12-12
+
+### Added
+- **A large schedule in CI.** `tests/synthetic.py` builds a 6,000-activity, ~12,000-relationship network
+  with dates and floats the engine reproduces exactly, and `tests/test_scale.py` reads and analyses it,
+  runs the recalculation, finds the longest path, a risk simulation and a what-if on it, each against a
+  time budget several times what it takes, so an accidentally quadratic step fails CI instead of freezing
+  a real submission. `python -m tests.synthetic 8000 out.xer` writes the file for manual checks.
+
 ## [1.19.15] - 2026-12-12
 
 ### Added
