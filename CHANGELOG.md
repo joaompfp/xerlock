@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.38] - 2026-12-12
+
+### Changed
+- **The developer-only test programmes need a key.** The page is public and the code is open, so a
+  hidden button is not protection. The config now carries a `key`, every request must send it
+  (`X-Dev-Key`, compared in constant time), and a config with no key opens nothing. Without the key the
+  endpoints give exactly the "not available" they give when the feature is off, with no hint that it
+  exists. In the browser the key is given once, by opening the site as `/#dev=<key>`: it is kept, taken
+  out of the address bar, and sent from then on; without one the page does not even ask the server.
+  `#dev=` with nothing after it forgets it. 8 new tests (a stranger, a wrong, truncated, empty or
+  upper-cased key, a config with no key) and a CI check for the stranger and the wrong key.
+
 ## [1.19.37] - 2026-12-12
 
 ### Added

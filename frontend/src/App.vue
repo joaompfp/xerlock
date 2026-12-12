@@ -370,7 +370,7 @@ import { parseSchedule, prepareParser, PARSER_MODE } from './utils/parseSchedule
 import { ACCEPT, DROP_PROMPT, unsupportedFileMessage } from './utils/source'
 import { initialLoad, loadReducer, type LoadEvent } from './utils/loadMachine'
 import { APP_VERSION } from './utils/workingCopy'
-import { fetchDevProgrammes, loadDevProgrammes, type DevProgrammes } from './utils/devProgrammes'
+import { fetchDevProgrammes, loadDevProgrammes, storedDevKey, takeDevKeyFromHash, type DevProgrammes } from './utils/devProgrammes'
 
 // Projects already opened in this browser (the first open starts on the review).
 const SEEN_KEY = 'schedule-app:seen-projects'
@@ -471,8 +471,10 @@ export default defineComponent({
   mounted() {
     // Standalone build: start loading Python now, while the user picks a file.
     prepareParser()
-    // The developer-only test programmes, when this server offers them (it does not, publicly).
-    fetchDevProgrammes().then(d => { this.devProgrammes = d })
+    // The developer-only test programmes: opened once as <site>/#dev=<key>, kept in this browser, and offered
+    // only if the server accepts the key. Without a key the page does not even ask.
+    if (takeDevKeyFromHash(window.location.hash, localStorage)) history.replaceState(null, '', window.location.pathname + window.location.search)
+    fetchDevProgrammes(storedDevKey(localStorage)).then(d => { this.devProgrammes = d })
     document.addEventListener('mousedown', this.onShellDocClick)
     window.addEventListener('keydown', this.onShellKey)
   },
@@ -690,9 +692,10 @@ export default defineComponent({
     // Developer-only: the current programme and its baseline from the server's disk, loaded the way a
     // file the user picked is, and the comparison opened. See backend/devprogrammes.py.
     async loadDevProgrammes() {
-      if (!this.devProgrammes) return
+      const key = storedDevKey(localStorage)
+      if (!this.devProgrammes || !key) return
       try {
-        const both = await loadDevProgrammes(this.devProgrammes, {
+        const both = await loadDevProgrammes(this.devProgrammes, key, {
           loadCurrent: file => this.uploadFile(file),
           loadBaseline: file => this.uploadCompareFile(file),
         })
