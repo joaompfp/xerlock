@@ -524,3 +524,31 @@ export function loadHealthConfig(): HealthConfig {
 export function saveHealthConfig(cfg: HealthConfig): void {
   saveHealthState({ ...loadHealthState(), cfg })
 }
+
+/** The report sections of the Health check view; a failing or passing check links to one. */
+export type SectionKey = 'openEnds' | 'rel' | 'constraints' | 'alap' | 'negfloat' | 'highfloat' | 'invdates' | 'manual' | 'summarylogic'
+  | 'missed' | 'highdur' | 'loe' | 'driving' | 'recalc' | 'cpt' | 'oos' | 'resources'
+
+/** One check as the scorecard shows it. */
+export interface ScorecardItem {
+  key: CheckKey
+  label: string
+  display: number | string
+  /** The measured value against which the target is set: "8.3% of 24" or "2". */
+  rateText: string
+  /** The inputs behind a figure that is not a plain count (CPLI). */
+  detail: string | null
+  weight: number
+  /** Points of the 100 this check costs while it fails. */
+  lost: number
+  section: SectionKey | null
+  state: 'excluded' | 'pass' | 'fail'
+  targetText: string
+  tip: string
+}
+
+
+/** Points of the 100 as shown: whole when large or integral, else one decimal. */
+export function fmtPoints(p: number): string {
+  return p >= 10 || Number.isInteger(p) ? String(Math.round(p)) : p.toFixed(1)
+}

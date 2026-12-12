@@ -4,6 +4,14 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.20] - 2026-12-12
+
+### Changed
+- **The Health check's verdict is its own component** (`HealthScorecard.vue`): the failing cards, the
+  passing strip and the footnotes, with the point-formatting and the section/check types moved to
+  `utils/healthChecks.ts` where the scoring lives. `HealthCheck.vue` is 5 KB smaller. No visible change:
+  the rendered view is identical to the byte before and after.
+
 ## [1.19.19] - 2026-12-12
 
 ### Changed
