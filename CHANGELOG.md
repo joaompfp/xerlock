@@ -4,7 +4,12 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
-## [1.19.12] - 2026-12-12
+## [1.19.13] - 2026-12-12
+
+### Changed
+- **Runtime dependencies caught up:** Python 3.12 to 3.15 (image and CI), fastapi 0.143.0 to 0.165.1
+  and JPype1 1.7.1 to 1.8.1. Every pinned requirement has a cp315 wheel, which matters because the
+  image has no compiler. The Dockerfile no longer hard-codes `python3.12` in a permissions path.
 
 ### Fixed
 - **Every relationship row that cannot be read is listed**, not only most of them. The 1.19.11 warning
