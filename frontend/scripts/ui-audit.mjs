@@ -119,6 +119,9 @@ for (const [width, height, device] of [[1400, 900, 'desktop'], [390, 844, 'phone
       }
       await check(page, `${device} ${theme} ${view}`)
       if (view === 'Gantt chart') {
+        // Phones fold the control rows behind a "Controls" button.
+        const folded = page.getByRole('button', { name: 'Controls', exact: true })
+        if (await folded.isVisible()) await folded.click()
         for (const [label, sel] of [['key dates', 'button[aria-label^="Edit key dates"]'], ['save view', '.vw-open']]) {
           await page.locator(sel).first().click()
           await page.waitForTimeout(300)

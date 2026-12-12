@@ -105,7 +105,7 @@
             v-for="item in failingChecks"
             :key="item.key"
             class="hc-fail-card"
-            :class="{ clickable: item.section }"
+            :class="{ clickable: item.section, major: isMajorFailure(item) }"
             @click="item.section && openSection(item.section)"
             :title="item.tip"
           >
@@ -869,6 +869,11 @@ export default defineComponent({
     failingChecks(): ScorecardItem[] {
       return this.scorecard.filter(c => c.state === 'fail').sort((a, b) => b.lost - a.lost)
     },
+    // Failures that cost at least 60% of the worst one get the loud treatment; a wall of
+    // identical red cards hides which one to fix first.
+    majorLoss(): number {
+      return (this.failingChecks[0]?.lost ?? 0) * 0.6
+    },
     scoreShares(): Map<CheckKey, ScoreShare> {
       return new Map(scoreBreakdown(this.checkResults, this.cfg).map(sh => [sh.key, sh]))
     },
@@ -942,6 +947,9 @@ export default defineComponent({
     document.removeEventListener('mousedown', this.onDocMousedown)
   },
   methods: {
+    isMajorFailure(item: ScorecardItem): boolean {
+      return item.lost >= this.majorLoss
+    },
     fmtPoints(p: number): string {
       return p >= 10 || Number.isInteger(p) ? String(Math.round(p)) : p.toFixed(1)
     },
@@ -1070,8 +1078,9 @@ export default defineComponent({
 .hc-results { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 .hc-group-label { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: var(--space-2); }
 .hc-fail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
-.hc-fail-card { text-align: left; border: 1px solid var(--crit); background: var(--crit-soft); border-radius: var(--radius-md); padding: var(--space-3); cursor: pointer; }
-.hc-fail-card:hover { background: var(--panel); }
+.hc-fail-card { text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--crit); background: var(--panel); border-radius: var(--radius-md); padding: var(--space-3); cursor: pointer; }
+.hc-fail-card.major { border-color: var(--crit); background: var(--crit-soft); }
+.hc-fail-card:hover { border-color: var(--crit); background: var(--panel-2); }
 .hc-fail-value { font-family: var(--font-mono); font-size: 26px; font-weight: 700; color: var(--crit); line-height: 1.1; }
 .hc-fail-points { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--crit); margin-top: 4px; }
 .hc-lost-summary { margin: 0 0 var(--space-2); font: var(--text-small); color: var(--ink-2); }
