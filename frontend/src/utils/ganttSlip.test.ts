@@ -32,8 +32,8 @@ describe('wbsSlip', () => {
   const row = (over: Partial<WbsRow>) => ({ type: 'wbs', finish: null, baseFinish: null, ...over } as unknown as WbsRow)
   it('is blank without a finish, "new" without a compared finish, and measured otherwise', () => {
     expect(wbsSlip(row({}))).toEqual(NO_SLIP)
-    expect(wbsSlip(row({ finish: '2026-03-10 16:00' })).text).toBe('new')
-    expect(wbsSlip(row({ finish: '2026-03-12 16:00', baseFinish: new Date('2026-03-10T16:00:00') })).text).toBe('+2d')
+    expect(wbsSlip(row({ finish: new Date('2026-03-10T16:00:00') })).text).toBe('new')
+    expect(wbsSlip(row({ finish: new Date('2026-03-12T16:00:00'), baseFinish: new Date('2026-03-10T16:00:00') })).text).toBe('+2d')
   })
 })
 
