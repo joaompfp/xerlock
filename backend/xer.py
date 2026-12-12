@@ -9,10 +9,11 @@ and in the browser under Pyodide, where the file never leaves the user's machine
 import logging
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 
 from backend import analysis, recalc
+from backend.model import Activity, Ermhdr, Intermediate, Link, RawTable, WbsRow
 
 logger = logging.getLogger("schedule-app")
 
@@ -23,12 +24,12 @@ RAW_TABLE_ROW_CAP = analysis.RAW_TABLE_ROW_CAP
 _CAL_EPOCH = date(1899, 12, 30)
 
 
-def parse_raw_tables(text: str):
+def parse_raw_tables(text: str) -> tuple[dict[str, RawTable], Ermhdr]:
     """Parse the XER's own %T/%F/%R structure verbatim — audit-grade: no interpretation,
     every table and field in the file, exactly as the contractor exported it."""
-    tables = {}
-    ermhdr = {}
-    current = None
+    tables: dict[str, RawTable] = {}
+    ermhdr: Ermhdr = {}
+    current: RawTable | None = None
     for line in text.split("\n"):
         line = line.rstrip("\r")
         if not line:
@@ -111,8 +112,8 @@ def parse_calendar_data(blob: str):
     """Decode clndr_data into weekday work patterns and dated exceptions.
     Weekday keys are P6's 1..7 = Sunday..Saturday; a day/exception with no work
     periods is non-working (a holiday, when it appears as an exception)."""
-    weekdays = {str(d): [] for d in range(1, 8)}
-    exceptions = []
+    weekdays: dict[str, list] = {str(d): [] for d in range(1, 8)}
+    exceptions: list[dict] = []
     start = blob.find("(")
     if start == -1:
         return weekdays, exceptions
@@ -171,8 +172,8 @@ def schedule_options_for(raw_tables: dict, proj_id) -> dict:
     critical flag in the file depends on them, so an auditor reads them first
     (AACE 78R-13, schedule design basis; GAO Schedule Assessment Guide, BP 9)."""
     pid = str(proj_id)
-    opts = next((r for r in table_records(raw_tables, "SCHEDOPTIONS") if r.get("proj_id") == pid), {})
-    proj = next((r for r in table_records(raw_tables, "PROJECT") if r.get("proj_id") == pid), {})
+    opts: dict[str, str] = next((r for r in table_records(raw_tables, "SCHEDOPTIONS") if r.get("proj_id") == pid), {})
+    proj: dict[str, str] = next((r for r in table_records(raw_tables, "PROJECT") if r.get("proj_id") == pid), {})
     def flag(row, field):
         v = row.get(field, "")
         return None if v == "" else v == "Y"
@@ -291,7 +292,7 @@ def safe_float_or(val, default=999.0):
 
 
 
-def read_xer(filepath: str, project_id: Optional[int] = None) -> dict:
+def read_xer(filepath: str, project_id: Optional[int] = None) -> Intermediate:
     """Read a .xer into the neutral intermediate (analysis.build documents its keys):
     the file's own activities, links, WBS, calendars and options, with nothing derived.
     `project_id` picks one project of a multi-project file; by default the largest."""
@@ -315,9 +316,9 @@ def read_xer(filepath: str, project_id: Optional[int] = None) -> dict:
                        trailing_warnings=trailing)
 
 
-def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = None, *,
-                shown_tables: dict, ermhdr: dict, source_format: str,
-                trailing_warnings: list) -> dict:
+def read_tables(raw_tables: dict[str, RawTable], calendars: list, project_id: Optional[int] = None, *,
+                shown_tables: dict[str, RawTable], ermhdr: Ermhdr, source_format: str,
+                trailing_warnings: list[str]) -> Intermediate:
     """The neutral intermediate from P6's tables (TASK, TASKPRED, PROJWBS, PROJECT,
     SCHEDOPTIONS, CALENDAR, the activity-code and resource tables), as a .xer carries
     them or as P6 XML maps onto them (backend/pmxml.py). `shown_tables` are what the
@@ -360,7 +361,7 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
             f"(also present: {others})."
         )
 
-    wbs = [{
+    wbs: list[WbsRow] = [{
         "wbs_id": _int(w.get("wbs_id")),
         "wbs_short_name": (w.get("wbs_short_name") or "").strip(),
         "wbs_name": (w.get("wbs_name") or "").strip(),
@@ -381,7 +382,7 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
                        for t in table_records(raw_tables, "ACTVTYPE")}
     actv_code_lookup = {_int(c.get("actv_code_id")): (_int(c.get("actv_code_type_id")), _str(c.get("actv_code_name")))
                         for c in table_records(raw_tables, "ACTVCODE")}
-    task_codes_map = {}
+    task_codes_map: dict[int | None, list[dict[str, str]]] = {}
     for assignment in table_records(raw_tables, "TASKACTV"):
         entry = actv_code_lookup.get(_int(assignment.get("actv_code_id")))
         if not entry:
@@ -396,7 +397,7 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
     # contractor XER exports carry no resource data at all — degrade to empty
     # lists/flags rather than erroring.
     rsrc_names = {_int(r.get("rsrc_id")): _str(r.get("rsrc_name")) for r in table_records(raw_tables, "RSRC") if _int(r.get("rsrc_id"))}
-    task_rsrc = {}
+    task_rsrc: dict[int, set[str]] = {}
     rsrc_tbl = raw_tables.get("TASKRSRC")
     if rsrc_tbl:
         ri = {f: n for n, f in enumerate(rsrc_tbl["fields"])}
@@ -417,7 +418,7 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
     # 4,217-activity export). Cross-project relationships point outside this schedule;
     # the graph would dangle, so they are left out.
     own_ids = {_int(a.get("task_id")) for a in own_tasks}
-    links = []
+    links: list[Link] = []
     unreadable = []  # (row, field, value): relationships left out because an id does not read
     pred_tbl = raw_tables.get("TASKPRED")
     if pred_tbl:
@@ -461,14 +462,14 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
 
     sched_options = schedule_options_for(raw_tables, proj_id)
     task_rows = {r.get("task_id"): r for r in table_records(raw_tables, "TASK")}
-    units_done = {}
+    units_done: dict[Any, tuple[float, float]] = {}
     for r in table_records(raw_tables, "TASKRSRC"):
         act = sum(safe_float(_num(r.get(f))) for f in ("act_reg_qty", "act_ot_qty"))
         rem = safe_float(_num(r.get("remain_qty")))
         d, t = units_done.get(r.get("task_id"), (0.0, 0.0))
         units_done[r.get("task_id")] = (d + act, t + act + rem)
 
-    activities = []
+    activities: list[Activity] = []
     for row in own_tasks:
         task_id = _int(row.get("task_id"))
         clndr_id = _int(row.get("clndr_id"))
@@ -521,8 +522,8 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
     warnings.extend(trailing_warnings)
 
     pid = str(proj_id)
-    project_row = next((r for r in table_records(raw_tables, "PROJECT") if r.get("proj_id") == pid), {})
-    sched_row = next((r for r in table_records(raw_tables, "SCHEDOPTIONS") if r.get("proj_id") == pid), {})
+    project_row: dict[str, str] = next((r for r in table_records(raw_tables, "PROJECT") if r.get("proj_id") == pid), {})
+    sched_row: dict[str, str] = next((r for r in table_records(raw_tables, "SCHEDOPTIONS") if r.get("proj_id") == pid), {})
 
     def recalculate(work_cals, default_cal, longest_path_ids, hrs_per_day):
         return recalc.run(list(task_rows.values()), table_records(raw_tables, "TASKPRED"),

@@ -20,9 +20,10 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional, cast
 
 from backend import analysis
+from backend.model import Activity, Intermediate, Link, RawTable, WbsRow
 
 NS = "http://schemas.microsoft.com/project"
 _T = "{%s}" % NS
@@ -175,7 +176,7 @@ def exception_dates(exc_el, start: date, finish: Optional[date]):
     rtype = _int(g("Type"), 0)
     freq = max(1, _int(g("Period"), 1))
     occurrences = max(1, _int(g("Occurrences"), 1))
-    dates = []
+    dates: list[date] = []
 
     def more(d):
         return (not d > finish) if finish else len(dates) < occurrences
@@ -313,7 +314,7 @@ def read_calendars(root, default_uid: str, hrs_per_day: float, hrs_per_week: flo
         }
         order.append(uid)
 
-    resolved = {}
+    resolved: dict[str, set[int]] = {}
 
     def resolve(uid, seen=()):
         if uid in resolved:
@@ -385,13 +386,13 @@ def _working_times_text(el):
     return "; ".join(f"{p['start']}-{p['finish']}" for p in _periods_of(el))
 
 
-def raw_tables(root) -> dict:
+def raw_tables(root) -> dict[str, RawTable]:
     """The XML's own records as tables, values verbatim: one table per record type,
     field names exactly as the element names. A nested record (a task's
     PredecessorLink, Baseline or ExtendedAttribute; a calendar's WeekDay or Exception)
     is a table of its own with its parent's UID as the first column. Period and date
     ranges inside calendar records are joined into one column each."""
-    tables = {}
+    tables: dict[str, Any] = {}
 
     def table(name):
         return tables.setdefault(name, _Table())
@@ -458,7 +459,7 @@ def load(source) -> ET.Element:
     return root
 
 
-def read_mspdi(source, source_format: str = "mspdi") -> dict:
+def read_mspdi(source, source_format: str = "mspdi") -> Intermediate:
     """Read an MSPDI document (path or bytes) into the neutral intermediate
     (analysis.build documents its keys). `source_format` is what the uploaded file was:
     'mspdi' for XML saved by Project, 'mpp' when backend/mpp.py converted it."""
@@ -497,12 +498,12 @@ def read_mspdi(source, source_format: str = "mspdi") -> dict:
         uid, name = (res.findtext(_T + "UID") or "").strip(), (res.findtext(_T + "Name") or "").strip()
         if uid and name:
             resource_names[uid] = name
-    task_resources = {}
+    task_resources: dict[str, set[str]] = {}
     for asg in root.findall(f"{_T}Assignments/{_T}Assignment"):
-        name = resource_names.get((asg.findtext(_T + "ResourceUID") or "").strip())
+        assigned = resource_names.get((asg.findtext(_T + "ResourceUID") or "").strip())
         tuid = (asg.findtext(_T + "TaskUID") or "").strip()
-        if name and tuid:
-            task_resources.setdefault(tuid, set()).add(name)
+        if assigned and tuid:
+            task_resources.setdefault(tuid, set()).add(assigned)
 
     # Tasks, in file order. The outline (OutlineLevel) gives the hierarchy: a task's
     # parent is the nearest preceding task one level up. A task with children, or
@@ -521,7 +522,7 @@ def read_mspdi(source, source_format: str = "mspdi") -> dict:
             level = 0 if uid == 0 else (outline.count(".") + 1 if outline else 1)
         tasks.append({"uid": uid, "el": el, "level": level, "t": t, "children": 0, "parent": None})
 
-    stack = []  # (level, task) of the open ancestors
+    stack: list[tuple[int, dict]] = []  # (level, task) of the open ancestors
     for task in tasks:
         while stack and stack[-1][0] >= task["level"]:
             stack.pop()
@@ -542,7 +543,7 @@ def read_mspdi(source, source_format: str = "mspdi") -> dict:
     is_summary = {task["uid"]: task["children"] > 0 or _flag(task["t"]("Summary")) is True or task["uid"] == 0
                   for task in tasks}
 
-    wbs = []
+    wbs: list[WbsRow] = []
     has_root = any(task["level"] == 0 for task in tasks)
     if not has_root:
         # Project 98-2003 files and some exports omit the project summary task; the WBS
@@ -569,8 +570,8 @@ def read_mspdi(source, source_format: str = "mspdi") -> dict:
 
     by_uid = {task["uid"]: task for task in tasks}
     task_names = {task["uid"]: (task["t"]("Name") or "").strip() for task in tasks}
-    activities = []
-    links = []
+    activities: list[Activity] = []
+    links: list[Link] = []
     summary_links = []
     cross_project = 0
     for task in tasks:
@@ -591,7 +592,7 @@ def read_mspdi(source, source_format: str = "mspdi") -> dict:
             pct = lag_raw if fmt in PERCENT_LAG_FORMATS else None
             lag_hrs = (pct / 100 * (iso_duration_hours(pred["t"]("Duration")) or 0.0)) if pct is not None \
                 else lag_raw / 600
-            rel = {
+            rel: dict[str, Any] = {
                 "type": LINK_TYPES.get((link.findtext(_T + "Type") or "1").strip(), "PR_FS"),
                 "lag_hrs": round(lag_hrs, 4),
                 "lag_elapsed": fmt in ELAPSED_LAG_FORMATS,
@@ -604,7 +605,7 @@ def read_mspdi(source, source_format: str = "mspdi") -> dict:
                     **rel,
                 })
             else:
-                links.append({"pred_id": pred_uid, "succ_id": uid, **rel})
+                links.append(cast(Link, {"pred_id": pred_uid, "succ_id": uid, **rel}))
         if is_summary[uid]:
             continue
 

@@ -11,7 +11,10 @@ so it runs on the server and, under Pyodide, in the browser.
 
 from datetime import datetime
 
+from typing import Any, cast
+
 from backend.cpm import lag_calendar
+from backend.model import Intermediate
 from backend.worktime import ALL_HOURS, WorkCalendar
 
 # Per-table row cap for the raw inspector. Far above any real single-project export
@@ -47,7 +50,7 @@ def _date_str(v):
 
 def build_calendars(calendars: list, activities: list):
     """Calendar register: each calendar with how many activities use it."""
-    assigned = {}
+    assigned: dict[Any, int] = {}
     for a in activities:
         assigned[a["clndr_id"]] = assigned.get(a["clndr_id"], 0) + 1
     out = [{**c, "assigned_count": assigned.get(c["clndr_id"], 0)} for c in calendars]
@@ -92,7 +95,7 @@ def build_wbs(nodes: list):
 
     # WBS breadcrumb per node (e.g. "MAIN WORKS / Level 01 / Electrical"), memoized
     # since many activities share the same WBS chain.
-    wbs_path_cache = {}
+    wbs_path_cache: dict[Any, str] = {}
 
     def wbs_path_for(wid):
         if wid is None or wid not in wbs_dict:
@@ -113,7 +116,7 @@ def build_wbs(nodes: list):
     return wbs_dict, root_ids, wbs_path_for
 
 
-def build(parsed: dict) -> dict:
+def build(parsed: Intermediate) -> dict:
     """The schedule structure the API serves, from a reader's intermediate:
 
     project         proj_short_name, data_date (display string or None), schedule_options
@@ -144,14 +147,14 @@ def build(parsed: dict) -> dict:
     # Build predecessor/successor maps. succ_map is derived from pred_map in a
     # separate pass so the result is independent of iteration order.
     own_ids = {a["task_id"] for a in activities_in}
-    pred_map = {tid: [] for tid in own_ids}
-    succ_map = {tid: [] for tid in own_ids}
+    pred_map: dict[Any, list] = {tid: [] for tid in own_ids}
+    succ_map: dict[Any, list] = {tid: [] for tid in own_ids}
     for l in parsed["links"]:
         pred_map[l["succ_id"]].append({
             "task_id": l["pred_id"],
             "type": l["type"],
             "lag_hrs": l["lag_hrs"],
-            **{k: l[k] for k in OPTIONAL_LINK_FIELDS if k in l},
+            **{k: cast(dict, l)[k] for k in OPTIONAL_LINK_FIELDS if k in l},
         })
     for tid, preds in pred_map.items():
         for p in preds:
@@ -226,7 +229,7 @@ def build(parsed: dict) -> dict:
     # this trace is wrong or the schedule was not recalculated after its last edit.
     finish_activity = max(
         (a for a in activities_in if not succ_map.get(a["task_id"]) and a["early_end"]),
-        key=lambda a: a["early_end"],
+        key=lambda a: a["early_end"] or datetime.min,  # the filter above keeps only dated ones
         default=None,
     )
     longest_path_ids = set()
@@ -280,7 +283,7 @@ def build(parsed: dict) -> dict:
     )
 
     activities = []
-    wbs_act_count = {}
+    wbs_act_count: dict[Any, int] = {}
     for a in activities_in:
         wbs_act_count[a["wbs_id"]] = wbs_act_count.get(a["wbs_id"], 0) + 1
         tf = a["total_float_hrs"]
@@ -323,7 +326,7 @@ def build(parsed: dict) -> dict:
             "target_end": _date_str(a["target_end"]),
             "activity_codes": a["activity_codes"],
             "resource_names": a["resource_names"],
-            **{k: (_date_str(a[k]) if isinstance(a[k], datetime) else a[k])
+            **{k: (_date_str(cast(dict, a)[k]) if isinstance(cast(dict, a)[k], datetime) else cast(dict, a)[k])
                for k in OPTIONAL_ACTIVITY_FIELDS if k in a},
         })
 
