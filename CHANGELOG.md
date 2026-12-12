@@ -12,6 +12,8 @@ snapshots rely on, is a major version.
   missing key fails at the reader that wrote it instead of as a KeyError in a figure. Writing the model
   showed which fields only Microsoft Project files carry (`manual`, `deadline`, `critical`, and no
   `expect_end`); they are declared optional. No behaviour changes: the types are plain dicts at run time.
+- The model works on Python 3.10, which the README still promises (Codex review on #82 caught a
+  `NotRequired` import that needs 3.11), and CI now imports the readers on 3.10 so it stays that way.
 - Four modules still have type errors, mostly `datetime | None` passed where a datetime is required
   (`xerwrite`, `cpm_msp`, `recalc`, `qsra`). They are listed in `mypy.ini` as a burn-down: fix one,
   delete its line, add none.

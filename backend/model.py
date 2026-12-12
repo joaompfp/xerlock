@@ -8,7 +8,7 @@ what is serialised or tested changes.
 """
 
 from datetime import datetime
-from typing import Any, Callable, NotRequired, TypedDict
+from typing import Any, Callable, TypedDict
 
 
 class RawTable(TypedDict):
@@ -26,7 +26,7 @@ class Ermhdr(TypedDict, total=False):
     fields: list[str]
 
 
-class Activity(TypedDict):
+class _ActivityRequired(TypedDict):
     task_id: int | None
     task_code: str | None
     task_name: str | None
@@ -57,20 +57,35 @@ class Activity(TypedDict):
     target_end: datetime | None
     activity_codes: list[dict[str, str]]
     resource_names: list[str]
-    # Optional: a .xer carries expect_end; only Microsoft Project files carry the rest.
-    expect_end: NotRequired[datetime | None]
-    manual: NotRequired[bool]
-    deadline: NotRequired[datetime | None]
-    critical: NotRequired[bool]
 
 
-class Link(TypedDict):
+class _ActivityOptional(TypedDict, total=False):
+    # A .xer carries expect_end; only Microsoft Project files carry the rest. (Split into two
+    # classes rather than NotRequired, which needs Python 3.11; the README supports 3.10.)
+    expect_end: datetime | None
+    manual: bool
+    deadline: datetime | None
+    critical: bool
+
+
+class Activity(_ActivityRequired, _ActivityOptional):
+    """One activity of the neutral intermediate, in file order."""
+
+
+class _LinkRequired(TypedDict):
     pred_id: int
     succ_id: int
     type: str
     lag_hrs: float
-    lag_elapsed: NotRequired[bool]
-    lag_pct: NotRequired[int | None]  # percent of the predecessor's duration, when the lag is one
+
+
+class _LinkOptional(TypedDict, total=False):
+    lag_elapsed: bool
+    lag_pct: int | None  # percent of the predecessor's duration, when the lag is one
+
+
+class Link(_LinkRequired, _LinkOptional):
+    """A relationship between two activities of the schedule."""
 
 
 class WbsRow(TypedDict):

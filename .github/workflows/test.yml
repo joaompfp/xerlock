@@ -28,6 +28,17 @@ jobs:
       - run: mypy
       - run: pytest
 
+  # The README promises Python 3.10 and above; the suite runs on the version production uses,
+  # so this proves the readers still import on the oldest one (no third-party packages needed).
+  python310:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - run: python -c "import backend.schedule, backend.pmxml, backend.mspdi, backend.analysis, backend.scenario"
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
