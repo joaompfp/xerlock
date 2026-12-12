@@ -98,65 +98,22 @@
         :class="{ 'gantt-print-page': !pg.screen, 'gantt-print-last': !pg.screen && pi === gridPages.length - 1 }"
         :style="{ gridTemplateRows: HEADER_HEIGHT + 'px', gridTemplateColumns: labelColWidth + 'px ' + totalWidth + 'px', width: (labelColWidth + totalWidth) + 'px', height: (HEADER_HEIGHT + pg.bodyHeight) + 'px' }"
       >
-        <!-- Header + label column are positioned manually (top/left tracked from the @scroll
-             handler) instead of using position:sticky — Chromium mis-renders sticky grid items
-             whose own box exactly fills a narrow track once you scroll near the content's end. -->
-        <div class="g-cell g-corner" :style="{ height: HEADER_HEIGHT + 'px', top: pg.top + 'px', left: pg.left + 'px', width: labelColWidth + 'px' }">
-          <span class="g-corner-name">Activity</span>
-          <span class="g-col-dur g-corner-col">Dur</span>
-          <span class="g-col-date g-corner-col">Start</span>
-          <span class="g-col-date g-corner-col">Finish</span>
-          <span class="g-col-float g-corner-col">Float</span>
-          <span v-if="showSlip" class="g-col-slip g-corner-col" title="Finish slippage against the compared schedule, in calendar days: + later, &minus; earlier">Slip</span>
-        </div>
-        <div class="g-cell g-timeline-header" :style="{ height: (HEADER_HEIGHT - 4) + 'px', top: pg.top + 'px', left: labelColWidth + 'px', width: totalWidth + 'px' }">
-          <div class="g-header-band-row" :style="{ height: (HEADER_HEIGHT - 30) + 'px' }">
-            <div
-              v-for="t in bandTicks"
-              :key="'b' + t.x"
-              class="g-band-tick"
-              :style="{ left: t.x + 'px', paddingLeft: bandLabelPad(pg, t) + 'px', visibility: bandLabelPad(pg, t) < 0 ? 'hidden' : undefined }"
-            >{{ t.label }}</div>
-            <!-- The data date labelled where the eye starts reading the timeline -->
-            <span
-              v-if="ddX(pg) !== null"
-              class="g-dd-chip"
-              :style="{ left: ddX(pg) + 'px' }"
-              :title="'Data date: ' + formatDate(data.project.data_date)"
-            >{{ formatDateShort(data.project.data_date) }} &middot; data date</span>
-            <template v-if="markupShown">
-              <div
-                v-for="p in markupPeriods"
-                :key="'mph' + p.id"
-                class="g-mk-span"
-                :class="'mk-' + p.color"
-                :style="{ left: p.x + 'px', width: p.w + 'px' }"
-                :title="p.title"
-              ><span
-                v-if="p.label && headerLayout.placed.get('p' + p.id)"
-                :style="{ top: laneTop(headerLayout.placed.get('p' + p.id)!.lane) + 'px', left: (headerLayout.placed.get('p' + p.id)!.left - p.x) + 'px', maxWidth: headerLayout.placed.get('p' + p.id)!.maxWidth + 'px' }"
-              >{{ p.label }}</span></div>
-              <template v-for="k in markupKeyDates" :key="'mkh' + k.id">
-                <span
-                  v-if="k.label && headerLayout.placed.get('k' + k.id)"
-                  class="g-mk-chip"
-                  :class="'mk-' + k.color"
-                  :style="{ top: laneTop(headerLayout.placed.get('k' + k.id)!.lane) + 'px', left: headerLayout.placed.get('k' + k.id)!.left + 'px', maxWidth: headerLayout.placed.get('k' + k.id)!.maxWidth + 'px' }"
-                  :title="k.title"
-                >{{ k.label }}</span>
-              </template>
-            </template>
-          </div>
-          <div class="g-header-detail-row">
-            <div
-              v-for="t in detailTicks"
-              :key="'d' + t.x"
-              class="g-detail-tick"
-              :class="{ weekend: t.weekend }"
-              :style="{ left: t.x + 'px' }"
-            >{{ t.label }}</div>
-          </div>
-        </div>
+        <GanttHeader
+          :pg="pg"
+          :label-col-width="labelColWidth"
+          :total-width="totalWidth"
+          :header-height="HEADER_HEIGHT"
+          :show-slip="showSlip"
+          :band-ticks="bandTicksFor(pg)"
+          :detail-ticks="detailTicks"
+          :dd-x="ddX(pg)"
+          :data-date="data.project.data_date"
+          :markup-shown="markupShown"
+          :markup-periods="markupPeriods"
+          :markup-key-dates="markupKeyDates"
+          :placed="headerLayout.placed"
+          :lane-top="laneTop"
+        />
 
         <!-- Background layer: weekend shading + gridlines — sits BELOW bars -->
         <svg
@@ -487,6 +444,7 @@ import GanttToolbar, { type WbsAction } from './GanttToolbar.vue'
 import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
 import GanttFilterBar from './GanttFilterBar.vue'
+import GanttHeader from './GanttHeader.vue'
 import { loadViews, saveViews, completeState, stepView, filterToView, filterFromView, loadProjectZoom, saveProjectZoom, type SavedView as NamedView, type ViewState } from '../utils/views'
 import { DEFAULT_CALLOUT, SEVERITY_LABELS, noteClass, visibleNotes, type Annotations, type CalloutOffset, type NoteStatus, type Severity } from '../utils/annotations'
 import { emptyFilter, isFilterSet, matchesFilter, filterChips, emptyFilterHint, type GanttFilter } from '../utils/ganttFilter'
@@ -614,7 +572,7 @@ function saveView(view: SavedView): void {
 export default defineComponent({
   name: 'GanttChart',
   mixins: [fullscreenMixin],
-  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar },
+  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader },
   directives: { focus: { mounted: (el: HTMLElement) => el.focus() } },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
@@ -1092,6 +1050,11 @@ export default defineComponent({
     },
     // A month (or year) label the data-date badge would cover moves to just after the
     // badge. Widths are estimates from the fonts' sizes: close enough to clear the text.
+    // The header's band ticks for one page, each with the left padding its label needs to clear
+    // the data-date chip (negative: hidden).
+    bandTicksFor(pg: GridPage): (Tick & { pad: number })[] {
+      return this.bandTicks.map(t => ({ ...t, pad: this.bandLabelPad(pg, t) }))
+    },
     bandLabelPad(pg: GridPage, t: Tick): number {
       const dx = this.ddX(pg)
       const pad = 6
@@ -1716,25 +1679,11 @@ export default defineComponent({
 .gantt-scroll { flex: 1; min-width: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; height: calc(100dvh - 288px); min-height: 320px; position: relative; cursor: grab; }
 .gantt-scroll.panning { cursor: grabbing; }
 /* Controls + filter bar wrap taller on narrow screens — leave more room above the grid */
-@media (max-width: 700px) {
-  .g-col-dur, .g-col-date, .g-col-float, .g-col-slip, .g-wbs-count { display: none; }
-}
 @media (max-width: 900px) {
   .gantt-scroll { height: calc(100dvh - 400px); min-height: 320px; }
 }
 .gantt-grid { display: grid; grid-template-rows: 56px; grid-auto-rows: 26px; position: relative; }
 
-.g-cell { min-width: 0; }
-.g-corner { position: absolute; z-index: 7; background: var(--panel-2); border-bottom: 1px solid var(--line); border-right: 2px solid var(--line); height: 56px; display: flex; align-items: flex-end; gap: 6px; padding: 0 8px 8px 8px; box-sizing: border-box; overflow: hidden; box-shadow: 2px 0 5px -3px rgba(28,25,23,0.18); }
-.g-corner-name { flex: 1; min-width: 0; font: var(--text-micro); font-weight: 700; color: var(--gray-700); text-transform: uppercase; letter-spacing: 0.03em; }
-.g-corner-col { font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gray-700) !important; }
-.g-timeline-header { position: absolute; z-index: 6; background: var(--gray-100); border-bottom: 1px solid var(--gray-300); height: 52px; }
-.g-header-band-row { position: relative; height: 26px; border-bottom: 1px solid var(--line-soft); }
-.g-header-detail-row { position: relative; height: 30px; }
-.g-band-tick { position: absolute; top: 0; height: 100%; padding-left: 6px; padding-top: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); border-left: 1px solid var(--line); white-space: nowrap; }
-.g-dd-chip { position: absolute; top: 4px; transform: translateX(1px); background: var(--ms); color: var(--on-solid); font-family: var(--font-mono); font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 3px; white-space: nowrap; z-index: 2; }
-.g-detail-tick { position: absolute; top: 0; padding-top: 8px; padding-left: 4px; font: var(--text-micro); color: var(--gray-700); white-space: nowrap; border-left: 1px solid var(--gray-150); height: 100%; box-sizing: border-box; }
-.g-detail-tick.weekend { color: var(--crit); font-weight: 700; }
 
 .g-overlay { position: absolute; pointer-events: none; }
 .g-overlay-bg { z-index: 1; }
@@ -1763,9 +1712,6 @@ export default defineComponent({
 .isolation-save { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
 .g-mk-line { position: absolute; width: 0; border-left: 1.5px solid var(--mk); opacity: 0.7; z-index: 4; pointer-events: none; }
 .g-mk-band { fill: var(--mk); fill-opacity: var(--mk-band-opacity); }
-.g-mk-chip { position: absolute; max-width: 160px; overflow: hidden; text-overflow: ellipsis; background: var(--panel); color: var(--mk); border: 1px solid var(--mk); font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 3px; white-space: nowrap; z-index: 3; }
-.g-mk-span { position: absolute; bottom: 0; height: 100%; border-bottom: 3px solid var(--mk); box-sizing: border-box; overflow: hidden; z-index: 1; pointer-events: auto; }
-.g-mk-span span { position: absolute; max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 600; color: var(--mk); }
 .g-dd-line { position: absolute; width: 0; border-left: 2px dashed var(--milestone); z-index: 4; pointer-events: none; }
 .g-dd-flag { position: absolute; top: 2px; left: 3px; font: var(--text-micro); font-weight: 700; color: var(--on-solid); background: var(--milestone); padding: 0 5px; border-radius: var(--radius-sm); white-space: nowrap; }
 .g-today-flag { position: absolute; top: -18px; left: 2px; font: var(--text-micro); font-weight: 700; color: var(--accent); white-space: nowrap; }
@@ -1822,17 +1768,6 @@ export default defineComponent({
 .annotation-flag.sev-logic { background: var(--crit); }
 .annotation-flag.sev-closed { background: var(--ok); opacity: 0.45; }
 .g-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-.g-col-dur, .g-col-date, .g-col-float { flex-shrink: 0; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
-.g-col-float { width: 44px; margin-right: 8px; }
-.g-col-float.fl-crit { color: var(--crit); font-weight: 700; }
-.g-col-float.fl-neg { color: var(--crit); font-weight: 700; }
-.g-col-float.fl-near { color: var(--near); font-weight: 600; }
-.g-col-dur { width: 34px; }
-.g-col-slip { flex-shrink: 0; width: 40px; margin-right: 8px; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
-.g-col-slip.slip-late { color: var(--crit); font-weight: 700; }
-.g-col-slip.slip-early { color: var(--ok); font-weight: 600; }
-.g-col-slip.slip-new { color: var(--gray-500); font-style: italic; }
-.g-col-date { width: 48px; }
 
 
 .g-timeline-row { position: absolute; height: 26px; border-bottom: 1px solid var(--gray-150); z-index: 2; }

@@ -4,6 +4,16 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.22] - 2026-12-12
+
+### Changed
+- **The Gantt's frozen header is its own component** (`GanttHeader.vue`): the Activity corner with its
+  column captions and the timeline band with the data-date chip, markup labels and ticks. The column
+  cells the header and the rows share (`g-col-*`, and the rule that hides them on a narrow screen) live
+  in `styles/ganttColumns.css`, one definition instead of a copy in each scoped block. No visible
+  change: twelve screenshots (light and dark, four zoom levels, with key dates, periods and a text box,
+  with a row selected, and at 500px) are pixel-identical before and after.
+
 ## [1.19.21] - 2026-12-12
 
 ### Changed
