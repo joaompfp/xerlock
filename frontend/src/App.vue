@@ -1,61 +1,22 @@
 <template>
   <div class="app">
-    <!-- Upload screen -->
-    <div v-if="!data" class="upload-screen">
-      <div class="upload-card">
-        <div class="logo">
-          <XerlockMark :size="64" />
-        </div>
-        <h1>XERlock</h1>
-        <p class="subtitle">Review Primavera P6 and Microsoft Project schedules — no licence required.</p>
-        <p class="feature-strip">Interactive Gantt &middot; critical-path network &middot; configurable health checks &middot; calendar &amp; raw-table audit &middot; snapshot compare &middot; Excel review reports &middot; working copies with a hash manifest</p>
-
-        <div class="reopen-card" v-if="lastFile">
-          <div class="reopen-info">
-            <strong>{{ lastFile.filename }}</strong>
-            <span>Last opened {{ timeAgo(lastFile.savedAt) }}</span>
-          </div>
-          <div class="reopen-actions">
-            <button class="btn-outline" @click="reopenLastFile">Reopen</button>
-            <button aria-label="Forget this file" class="btn-forget" title="Forget this file" @click="forgetLastFile">&times;</button>
-          </div>
-        </div>
-
-        <div
-          class="drop-zone"
-          @dragover.prevent="dragOver = true"
-          @dragleave="dragOver = false"
-          @drop.prevent="handleDrop"
-          :class="{ active: dragOver }"
-        >
-          <input type="file" :accept="accept" @change="handleFile" id="fileInput" />
-          <label for="fileInput">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span v-if="!loading">{{ dropPrompt }}</span>
-            <span v-else class="loading">{{ parsingMessage }}</span>
-          </label>
-        </div>
-        <p v-if="uploadError" class="upload-error">{{ uploadError }}</p>
-        <button v-if="!loading" class="sample-link" @click="loadSample()">
-          No file handy? <strong>Load the sample project &rarr;</strong>
-        </button>
-        <p v-if="!loading" class="sample-sub">A 24-activity data-centre fit-out with a real critical path, negative float, and in-progress work. <button class="sample-alt" @click="loadSample('xml')">The same project as Microsoft Project XML &rarr;</button></p>
-        <p class="hint">XERlock reviews a schedule without changing it: the file you load is never modified and never stored. <strong>It is parsed on this computer and never uploaded</strong>: it works with the network unplugged.<template v-if="parserMode === 'hybrid'"> One exception: a Microsoft Project <code>.mpp</code> needs Java to read, so that format alone is sent to the server, converted in memory and discarded, never stored. Save it as Project XML to keep it on this computer.</template> <template v-if="lastFileKept">Your last file is kept in this browser only, so you can reopen it without reloading.</template><template v-else>This browser did not keep your last file (a private window, or storage full or blocked), so it can't be reopened.</template></p>
-        <p class="hint">Open source under the AGPL-3.0: you can read the code behind every figure, and anyone offering a modified copy as a service must publish theirs. Commercial licences are available from the author.</p>
-        <a class="gh-link" href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-          Open source on GitHub
-        </a>
-        <!-- Appropriate Legal Notices (AGPL-3.0 s.0 and s.13) and the author attribution
-             that NOTICE's s.7(b) term requires derivatives to keep. -->
-        <p class="legal-notice">
-          XERlock <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">{{ appVersion }}</a> &middot; AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
-          <a href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">source</a>
-        </p>
-      </div>
-    </div>
+    <UploadScreen
+      v-if="!data"
+      :last-file="lastFile"
+      :loading="loading"
+      :upload-error="uploadError"
+      :parsing-message="parsingMessage"
+      :accept="accept"
+      :drop-prompt="dropPrompt"
+      :app-version="appVersion"
+      :release-url="releaseUrl"
+      :parser-mode="parserMode"
+      :last-file-kept="lastFileKept"
+      @file="uploadFile"
+      @sample="loadSample"
+      @reopen="reopenLastFile"
+      @forget="forgetLastFile"
+    />
 
     <!-- Dashboard -->
     <div v-else class="app-shell" :class="{ 'sb-collapsed': sidebarCollapsed }">
@@ -432,6 +393,7 @@
 import { defineComponent } from 'vue'
 import WBSNode from './components/WBSNode.vue'
 import XerlockMark from './components/XerlockMark.vue'
+import UploadScreen from './components/UploadScreen.vue'
 import CriticalPathGraph from './components/CriticalPathGraph.vue'
 import GanttChart from './components/GanttChart.vue'
 import HealthCheck from './components/HealthCheck.vue'
@@ -500,7 +462,7 @@ function applyTheme(theme: Theme): void {
 
 export default defineComponent({
   name: 'App',
-  components: { WBSNode, XerlockMark, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  components: { UploadScreen, WBSNode, XerlockMark, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
   data() {
     return {
       data: null as StoredSchedule | null,
@@ -511,7 +473,6 @@ export default defineComponent({
       parserMode: PARSER_MODE,
       accept: ACCEPT,
       dropPrompt: DROP_PROMPT,
-      dragOver: false,
       tab: 'gantt',
       exporting: false,
       // Read from IndexedDB in created(); null until then, or when nothing is kept.
@@ -700,16 +661,6 @@ export default defineComponent({
       if (e.key !== 'Escape') return
       if (this.exportMenuOpen) this.exportMenuOpen = false
       else if (this.navOpen) this.navOpen = false
-    },
-    // A drop event always carries a dataTransfer; a file input always has a file list.
-    async handleDrop(e: DragEvent) {
-      this.dragOver = false
-      const file = e.dataTransfer!.files[0]
-      if (file) await this.uploadFile(file)
-    },
-    async handleFile(e: Event) {
-      const file = (e.target as HTMLInputElement).files![0]
-      if (file) await this.uploadFile(file)
     },
     async handleCompareDrop(e: DragEvent) {
       this.compareDragOver = false

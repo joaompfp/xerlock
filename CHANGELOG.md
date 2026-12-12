@@ -4,6 +4,14 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.24] - 2026-12-12
+
+### Changed
+- **The upload page is its own component** (`UploadScreen.vue`): the drop zone, the last file to reopen,
+  the sample, the privacy and licence notes. It owns only the drag highlight and hands the parent a
+  `File`, so a pick and a drop go through the same loading path. No visible change: the same 38
+  screenshots as 1.19.23 are pixel-identical, apart from the version number in the footer.
+
 ## [1.19.23] - 2026-12-12
 
 ### Changed
