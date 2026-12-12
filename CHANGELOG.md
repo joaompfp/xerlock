@@ -4,6 +4,19 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.35] - 2026-12-12
+
+### Changed
+- **`HealthCheck.vue` is 48 KB, from 78 KB this morning.** The settings panel (`HealthConfigPanel`: the contract
+  profile, per-check weights and targets, export and import), the relationship audit (`HealthRelationships`), the
+  recalculation (`HealthRecalculation`) and the Critical Path Test (`HealthCriticalPathTest`) are components,
+  and the `Checks` type, the activity lookup (`utils/activityLookup.ts`, used in three places) and the shared
+  table, cell and count styles (`styles/healthTables.css`) are one definition each. Dead styles left by the
+  earlier scorecard extraction are gone. No visible change: the rendered HTML of the view (the sample
+  `.xer` and `.xml` and a 6,000-activity file) and 22 screenshots are identical, so are 2 of the settings
+  panel, and the behaviour check now changes a setting, resets, exports and imports a profile (and a bad one),
+  and opens the activity panel from a relationship row and from the Critical Path Test.
+
 ## [1.19.34] - 2026-12-12
 
 ### Changed
