@@ -646,8 +646,10 @@ DCMA 14: activities finished over activities that should have finished by the st
 
 - **Planned** = activities in the earlier file, other than level-of-effort and WBS summaries, whose
   finish (actual if complete there, otherwise forecast) falls on or before the *current* data date.
-- **Completed** = those that are complete in the current file. An activity missing from the current file
-  counts as not done, and the count of those is shown.
+- **Completed** = every activity of the earlier file that is complete in the current file, due or not:
+  DCMA counts cumulative finishes, so an early finish makes up for a late one and the index can pass 1.
+  An activity missing from the current file counts as not done, and the count of those is shown. The
+  list under the figure is what was due and is still unfinished, even when the index is 1 or more.
 - **BEI** = completed / planned, shown to two decimals; DCMA's threshold is 0.95 or more.
 - It is null when the current file has no data date or nothing was due.
 

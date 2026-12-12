@@ -118,6 +118,24 @@ describe('baselineExecutionIndex', () => {
     expect(r.notDone.map(a => a.task_code)).toEqual(['B'])
   })
 
+  it('counts an activity finished early in the numerator, so the index can pass 1', () => {
+    const base = sched([
+      act('A', { early_end: '2026-02-10 16:00' }),   // due, done
+      act('B', { early_end: '2026-02-20 16:00' }),   // due, not done
+      act('E', { early_end: '2026-04-01 16:00' }),   // not due yet, finished early
+    ], '2026-01-15 00:00')
+    const cur = sched([
+      act('A', { status: 'TK_Complete', act_end: '2026-02-10 16:00' }),
+      act('B', { status: 'TK_Active', early_end: '2026-03-10 16:00' }),
+      act('E', { status: 'TK_Complete', act_end: '2026-02-26 16:00' }),
+    ], '2026-03-01 00:00')
+    const r = baselineExecutionIndex(base, cur)!
+    expect(r.planned).toBe(2)
+    expect(r.completed).toBe(2)
+    expect(r.bei).toBe(1)
+    expect(r.notDone.map(a => a.task_code)).toEqual(['B'])   // still outstanding, though the index is 1
+  })
+
   it('counts an activity missing from the current file as not done, and says so', () => {
     const base = sched([act('A', { early_end: '2026-02-10 16:00' }), act('B', { early_end: '2026-02-12 16:00' })], '2026-01-15 00:00')
     const cur = sched([act('A', { status: 'TK_Complete', act_end: '2026-02-10 16:00' })], '2026-03-01 00:00')

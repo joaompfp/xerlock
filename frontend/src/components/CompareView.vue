@@ -55,7 +55,7 @@
     <section class="compare-section" v-if="execIndex">
       <button class="section-head" @click="toggle('bei')">
         <span class="section-title">Baseline Execution Index <em>({{ execIndex.bei.toFixed(2) }})</em></span>
-        <span class="section-hint">{{ execIndex.completed }} of {{ execIndex.planned }} activities the earlier file had finishing by the data date are complete (DCMA 14: 0.95 or more)</span>
+        <span class="section-hint">{{ execIndex.completed }} finished against {{ execIndex.planned }} the earlier file had finishing by the data date (DCMA 14: 0.95 or more)</span>
         <span class="chevron" :class="{ open: expanded.bei }">&rsaquo;</span>
       </button>
       <div v-if="expanded.bei" class="section-body">
@@ -615,7 +615,7 @@ export default defineComponent({
     },
     beiTitle(): string {
       const e = this.execIndex
-      return e ? `Baseline Execution Index (DCMA 14): ${e.completed} of the ${e.planned} activities the earlier file had finishing by the current data date are complete. The earlier file stands in for the baseline.` : ''
+      return e ? `Baseline Execution Index (DCMA 14): ${e.completed} activities finished (early finishes included) against ${e.planned} the earlier file had finishing by the current data date. The earlier file stands in for the baseline.` : ''
     },
   },
   methods: {

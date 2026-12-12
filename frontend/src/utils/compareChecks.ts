@@ -192,9 +192,11 @@ function displayStartOf(a: Activity): string | null {
 }
 
 export interface ExecutionIndex {
-  /** Activities finished, over activities the earlier file had finishing by the current data date. */
+  /** Activities finished, over activities the earlier file had finishing by the current data date. Can exceed 1. */
   bei: number
+  /** Activities the earlier file had finishing on or before the current data date. */
   planned: number
+  /** Activities of the earlier file that are complete now, whenever they were due: early finishes count. */
   completed: number
   /** Due by the data date in the earlier file and not finished now, in the earlier file's finish order. */
   notDone: Activity[]
@@ -207,20 +209,23 @@ export interface ExecutionIndex {
  *  measures is delivery against what the earlier submission forecast, not against a
  *  contractual baseline: say so wherever it is shown. Planned = the earlier file's
  *  activities (not LOE, not WBS summaries) whose finish, actual or forecast, falls on or
- *  before the current data date. Completed = those complete in the current file. Null
- *  when the current file has no data date or nothing was due. */
+ *  before the current data date. Completed = every one of the earlier file's activities now
+ *  complete, due or not (DCMA counts cumulative finishes, so an early finish makes up for
+ *  a late one and the index can pass 1). `notDone` still lists what was due and is not
+ *  finished. Null when the current file has no data date or nothing was due. */
 export function baselineExecutionIndex(baseline: Schedule, current: Schedule): ExecutionIndex | null {
   const dd = current.project.data_date
   if (!dd) return null
   const cutoff = new Date(dd).getTime()
   const now = new Map(current.activities.map(a => [a.task_code, a]))
-  const due = baseline.activities
-    .filter(a => a.task_type !== 'TT_LOE' && a.task_type !== 'TT_WBS')
+  const counted = baseline.activities.filter(a => a.task_type !== 'TT_LOE' && a.task_type !== 'TT_WBS')
+  const isDone = (a: Activity) => now.get(a.task_code)?.status === 'TK_Complete'
+  const due = counted
     .filter(a => { const e = displayEnd(a); return !!e && new Date(e).getTime() <= cutoff })
     .sort((a, b) => new Date(displayEnd(a)!).getTime() - new Date(displayEnd(b)!).getTime())
   if (!due.length) return null
-  const notDone = due.filter(a => now.get(a.task_code)?.status !== 'TK_Complete')
-  const completed = due.length - notDone.length
+  const notDone = due.filter(a => !isDone(a))
+  const completed = counted.filter(isDone).length
   return {
     bei: completed / due.length,
     planned: due.length,
