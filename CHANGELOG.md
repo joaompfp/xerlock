@@ -4,6 +4,17 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.21] - 2026-12-12
+
+### Changed
+- **mypy passes on every Python module; the exception list is gone.** The four that were listed in
+  1.19.14 (`qsra`, `recalc`, `cpm_msp`, `xerwrite`) are typed. The edit journal and the XER table rows
+  are TypedDicts now, `Options.data_date` is `Optional` (a project with no data date is refused by the
+  caller, as before), and `started`/`finished` activities assert the dates they imply.
+- **Two latent failures now say what is wrong.** A risk-simulation iteration with no finish date raises
+  "an iteration produced no finish date" instead of a `TypeError`, and editing or deleting a row added in
+  the same batch is refused with a message instead of writing to a missing line.
+
 ## [1.19.20] - 2026-12-12
 
 ### Changed

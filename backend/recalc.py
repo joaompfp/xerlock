@@ -8,7 +8,7 @@ types. main.py calls `run` once per parse; cpm.py never sees a table.
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 
 from backend import cpm
 
@@ -135,7 +135,7 @@ def run(task_rows: list, pred_rows: list, project: dict, sched: dict, calendars:
     tasks, links, opts = engine_input(task_rows, pred_rows, project, sched)
     n_complete = sum(1 for t in tasks if t.status == cpm.COMPLETE)
     n_wbs = sum(1 for t in tasks if t.task_type == "TT_WBS")
-    report = {
+    report: dict[str, Any] = {
         "supported": False,
         "reason": None,
         "options": {"progress_mode": opts.progress_mode, "float_type": opts.float_type,

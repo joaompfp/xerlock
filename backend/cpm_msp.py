@@ -174,9 +174,9 @@ class _Engine:
         if not t.started:
             preds = self.preds[t.id]
             if not preds:
-                if c == SNET and dated:
+                if c == SNET and cd is not None:
                     es = cd
-                elif c == FNET and dated:
+                elif c == FNET and cd is not None:
                     ef = cd
                     es = self.add_dur(t, cd, -t.duration_hrs)
                 else:
@@ -201,7 +201,7 @@ class _Engine:
             # Constraints are honoured over logic, in both directions (Microsoft: the
             # "honor their constraint dates" setting "overrides the task relationship
             # links"; MS L262-321). The constraint date is taken as it is.
-            if dated:
+            if cd is not None:
                 if c == SNET:
                     es = max(es, cd)
                 elif c == FNLT:
@@ -221,14 +221,15 @@ class _Engine:
             # measured from where its logic puts it when that is later (slack9.mpp:
             # a Must Finish On milestone shows all four dates on its constraint date
             # and a total slack of -1 day, its predecessor finishing a day later).
-            if c in (MSO, MFO) and dated:
+            if c in (MSO, MFO) and cd is not None:
                 self.logic_es[t.id] = max(logic_es, es)
         else:
             # A started task is anchored at its actual start and keeps its full
             # duration; no status date moves it (MS L323-353; Microsoft: a started
             # task's start "can't change ... automatically").
+            assert t.act_start is not None  # `started` means exactly that
             es = t.act_start
-            if not t.finished and c == FNET and dated:
+            if not t.finished and c == FNET and cd is not None:
                 ef = max(self.add_dur(t, es, t.duration_hrs), cd)
         if ef is None:
             ef = t.act_end if t.finished else self.add_dur(t, es, t.duration_hrs)
@@ -269,6 +270,7 @@ class _Engine:
         d = self.dates[t.id]
         c, cd = t.constraint, t.cstr_date
         if t.finished:
+            assert t.act_end is not None  # `finished` means exactly that
             lf = t.act_end
         else:
             # Finished successors are left out (MS L388); with none left, the late
@@ -277,6 +279,7 @@ class _Engine:
             if not succs:
                 lf = self.project_finish
             elif t.milestone and t.duration_hrs == 0 and t.started:
+                assert t.act_start is not None
                 lf = t.act_start
             else:
                 lf = min(self.implied_lf(l) for l in succs)

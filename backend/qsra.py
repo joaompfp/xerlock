@@ -50,12 +50,11 @@ def _triangular(rng: random.Random, low: float, mode: float, high: float) -> flo
     return high - math.sqrt((1 - u) * (high - low) * (high - mode))
 
 
-def _percentile(values: list, p: float) -> Optional[datetime]:
+def _percentile(values: list[datetime], p: float) -> datetime:
     """Linear interpolation between order statistics (the R-7 / numpy default), on the
     timestamps' own clock. With 200 iterations the difference between conventions is
-    smaller than the precision a reviewer should read into them."""
-    if not values:
-        return None
+    smaller than the precision a reviewer should read into them. Needs at least one value (a run
+    has at least 50 iterations)."""
     ordered = sorted(values)
     k = (len(ordered) - 1) * p
     lo, hi = math.floor(k), math.ceil(k)
@@ -91,8 +90,7 @@ def _target(schedule: dict, options: dict) -> tuple:
     explicit = _dt(options.get("target")) or _dt((schedule.get("project", {}).get("schedule_options") or {}).get("plan_end_date"))
     if explicit:
         return explicit, "the project's must-finish date"
-    plans = [_dt(a.get("target_end")) for a in schedule["activities"]]
-    plans = [p for p in plans if p]
+    plans = [p for p in (_dt(a.get("target_end")) for a in schedule["activities"]) if p]
     if plans:
         return max(plans), "the latest planned finish in the file"
     return None, "no target date in the file"
@@ -139,11 +137,14 @@ def run(schedule: dict, options: Optional[dict] = None) -> dict:
 
     rng = random.Random(seed)
     pass_ = cpm.ForwardPass(tasks, links, cals, default_cal, opts)
-    finishes = []
+    finishes: list[datetime] = []
     for _ in range(iterations):
         factors = {t.id: _triangular(rng, low, mode, high) for t in sampled}
         batch = scenario.replace_remaining(tasks, factors)
-        finishes.append(pass_.finish(batch))
+        finish = pass_.finish(batch)
+        if finish is None:
+            raise NotSupported("an iteration produced no finish date, so the network cannot be simulated")
+        finishes.append(finish)
 
     p_points = {10: 0.10, 50: 0.50, 80: 0.80, 90: 0.90}
     percentiles = {f"p{p}": _percentile(finishes, q) for p, q in p_points.items()}
