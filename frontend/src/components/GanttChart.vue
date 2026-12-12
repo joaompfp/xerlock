@@ -116,121 +116,42 @@
         />
 
         <!-- Background layer: weekend shading + gridlines — sits BELOW bars -->
-        <svg
-          class="g-overlay g-overlay-bg"
-          :style="{ left: labelColWidth + 'px', top: winTop(pg) + 'px', width: totalWidth + 'px', height: winHeight(pg) + 'px' }"
+        <GanttBackLayer
+          :left="labelColWidth"
+          :top="winTop(pg)"
           :width="totalWidth"
           :height="winHeight(pg)"
-        >
-          <rect
-            v-for="r in weekendRects"
-            :key="'we' + r.x"
-            :x="r.x" y="0" :width="r.w" :height="winHeight(pg)"
-            class="g-weekend"
-          />
-          <line
-            v-for="t in detailTicks"
-            :key="'gl' + t.x"
-            :x1="t.x" :x2="t.x" y1="0" :y2="winHeight(pg)"
-            class="g-gridline"
-          />
-          <template v-if="markupShown">
-            <rect
-              v-for="p in markupPeriods"
-              :key="'mp' + p.id"
-              :x="p.x" y="0" :width="p.w" :height="winHeight(pg)"
-              class="g-mk-band"
-              :class="'mk-' + p.color"
-            />
-          </template>
-          <line
-            v-for="t in secondaryMonthGridlines"
-            :key="'glm' + t.x"
-            :x1="t.x" :x2="t.x" y1="0" :y2="winHeight(pg)"
-            class="g-gridline-month"
-          />
-        </svg>
+          :weekend-rects="weekendRects"
+          :detail-ticks="detailTicks"
+          :month-gridlines="secondaryMonthGridlines"
+          :periods="markupShown ? markupPeriods : []"
+        />
 
         <!-- Foreground layer: critical links + progress line — sits ABOVE bars, so a link never
              visually disappears behind an unrelated activity's bar. -->
-        <svg
-          class="g-overlay g-overlay-fg"
-          :style="{ left: labelColWidth + 'px', top: winTop(pg) + 'px', width: totalWidth + 'px', height: winHeight(pg) + 'px' }"
+        <GanttFrontLayer
+          :left="labelColWidth"
+          :top="winTop(pg)"
           :width="totalWidth"
           :height="winHeight(pg)"
-        >
-          <defs>
-            <marker id="gantt-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M0 0L8 4L0 8z" class="g-link-arrow" />
-            </marker>
-            <marker id="gantt-slip-late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
-              <path d="M0 0L8 4L0 8z" class="g-slip-head-late" />
-            </marker>
-            <marker id="gantt-slip-early" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
-              <path d="M0 0L8 4L0 8z" class="g-slip-head-early" />
-            </marker>
-            <marker id="gantt-arrow-chain" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M0 0L8 4L0 8z" class="g-link-arrow-chain" />
-            </marker>
-          </defs>
-          <g :transform="'translate(0,' + (-pg.from * ROW_HEIGHT) + ')'">
-          <path
-            v-for="l in linksIn(pg)"
-            :key="l.id"
-            :d="l.d"
-            class="g-link"
-            :class="{ 'g-link-chain': l.chain }"
-            :marker-end="l.chain ? 'url(#gantt-arrow-chain)' : 'url(#gantt-arrow)'"
-          />
-          <path v-if="progressLinePath" :d="progressLinePath" class="g-progress-line" />
-          <line
-            v-for="sa in slipArrowsOf(pg)"
-            :key="'sa' + sa.id"
-            :x1="sa.x1" :x2="sa.x2" :y1="sa.y" :y2="sa.y"
-            :class="sa.late ? 'g-slip-arrow-late' : 'g-slip-arrow-early'"
-            :marker-end="sa.late ? 'url(#gantt-slip-late)' : 'url(#gantt-slip-early)'"
-          />
-          <line
-            v-for="c in calloutsOf(pg)"
-            :key="'cl' + c.id"
-            :x1="c.ax" :y1="c.ay" :x2="c.ax + c.dx" :y2="c.ay + c.dy + 9"
-            class="g-callout-leader"
-          />
-          <circle
-            v-for="(p, i) in progressDotsIn(pg)"
-            :key="'pp' + i"
-            :cx="p.x" :cy="p.y" r="2.5"
-            class="g-progress-dot"
-          />
-          </g>
-        </svg>
+          :row-offset="pg.from * ROW_HEIGHT"
+          :links="linksIn(pg)"
+          :progress-line-path="progressLinePath"
+          :slip-arrows="slipArrowsOf(pg)"
+          :leaders="calloutsOf(pg)"
+          :progress-dots="progressDotsIn(pg)"
+        />
 
-        <!-- Today line (above everything but the frozen header/label) -->
-        <div
-          v-if="pg.screen && todayX !== null"
-          class="g-today-line"
-          :style="{ left: (labelColWidth + todayX) + 'px', top: HEADER_HEIGHT + 'px', height: pg.bodyHeight + 'px' }"
-        ><span class="g-today-flag">Today</span></div>
-
-        <!-- Data date line: the schedule's own status date — the anchor every
-             progress/forecast judgement should be made against, not "today". -->
-        <div
-          v-if="ddX(pg) !== null"
-          class="g-dd-line"
-          :style="{ left: (labelColWidth + ddX(pg)!) + 'px', top: HEADER_HEIGHT + 'px', height: pg.bodyHeight + 'px' }"
-          :title="'Data date: ' + formatDate(data.project.data_date)"
-        ></div>
-
-        <!-- Reviewer key dates: a thin line in the date's muted colour, labelled in the header. -->
-        <template v-if="markupShown">
-          <div
-            v-for="k in markupKeyDates"
-            :key="'mk' + k.id"
-            class="g-mk-line"
-            :class="'mk-' + k.color"
-            :style="{ left: (labelColWidth + k.x) + 'px', top: HEADER_HEIGHT + 'px', height: pg.bodyHeight + 'px' }"
-          ></div>
-        </template>
+        <GanttMarkerLines
+          :screen="pg.screen"
+          :today-x="todayX"
+          :data-date-x="ddX(pg)"
+          :data-date="data.project.data_date"
+          :label-col-width="labelColWidth"
+          :header-height="HEADER_HEIGHT"
+          :body-height="pg.bodyHeight"
+          :key-dates="markupShown ? markupKeyDates : []"
+        />
 
         <!-- Resize handle for the label column, tracked against horizontal scroll manually
              (position:sticky inside a CSS-grid item gets unreliable with explicit track spans,
@@ -314,18 +235,7 @@
       </div>
       </template>
 
-      <!-- On paper a note is a numbered marker on its bar, listed here in full: callouts
-           don't survive the change of scale, and a numbered list reads like a markup. -->
-      <section v-if="printing && printNotes.length" class="print-notes">
-        <div class="print-notes-title">Review notes</div>
-        <div v-for="n in printNotes" :key="n.num" class="print-note">
-          <span class="g-note-num">{{ n.num }}</span>
-          <span class="pn-code">{{ n.code }}</span>
-          <span class="pn-name">{{ n.name }}</span>
-          <span v-if="n.severity" class="pn-sev" :class="noteClass(n.severity, n.status)">{{ severityLabel(n.severity) }}</span>
-          <div class="pn-text">{{ n.note }}</div>
-        </div>
-      </section>
+      <GanttPrintNotes v-if="printing" :notes="printNotes" />
     </div>
 
 
@@ -366,6 +276,10 @@ import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
 import GanttFilterBar from './GanttFilterBar.vue'
 import GanttHeader from './GanttHeader.vue'
+import GanttBackLayer from './GanttBackLayer.vue'
+import GanttFrontLayer from './GanttFrontLayer.vue'
+import GanttMarkerLines from './GanttMarkerLines.vue'
+import GanttPrintNotes from './GanttPrintNotes.vue'
 import { keyAction, nextActivityId } from '../utils/ganttKeys'
 import {
   isExpanded as isBranchOpen, toggle as toggleBranch, expandAll as expandAllBranches, collapseAll as collapseAllBranches,
@@ -494,7 +408,7 @@ function saveView(view: SavedView): void {
 export default defineComponent({
   name: 'GanttChart',
   mixins: [fullscreenMixin],
-  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes, GanttRowLabel, GanttRowBar },
+  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes, GanttRowLabel, GanttRowBar, GanttBackLayer, GanttFrontLayer, GanttMarkerLines, GanttPrintNotes },
   directives: { focus: vFocus },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
@@ -1534,50 +1448,14 @@ export default defineComponent({
 .gantt-grid { display: grid; grid-template-rows: 56px; grid-auto-rows: 26px; position: relative; }
 
 
-.g-overlay { position: absolute; pointer-events: none; }
-.g-overlay-bg { z-index: 1; }
-.g-overlay-fg { z-index: 3; }
-.g-weekend { fill: var(--gray-150); }
-.g-gridline { stroke: var(--line-soft); stroke-width: 1; }
-.g-gridline-month { stroke: var(--line); stroke-width: 1; }
-.g-link { fill: none; stroke: var(--crit); stroke-width: 1.5; opacity: 0.75; }
-.g-link-arrow { fill: var(--crit); }
-.g-link.g-link-chain { stroke: var(--accent); stroke-width: 1.5; opacity: 0.85; }
-.g-slip-arrow-late, .g-slip-arrow-early { stroke-width: 1.25; opacity: 0.8; }
-.g-slip-arrow-late { stroke: var(--crit); }
-.g-slip-arrow-early { stroke: var(--ok); }
-.g-slip-head-late { fill: var(--crit); }
-.g-slip-head-early { fill: var(--ok); }
-.g-link-arrow-chain { fill: var(--accent); }
-.g-progress-line { fill: none; stroke: var(--milestone); stroke-width: 2; stroke-dasharray: 4 3; opacity: 0.9; }
-.g-progress-dot { fill: var(--milestone); }
 
-.g-today-line { position: absolute; width: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
 .hl-pick { margin-left: 6px; font: var(--text-small); padding: 3px 6px; }
 .isolation-save { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
-.g-mk-line { position: absolute; width: 0; border-left: 1.5px solid var(--mk); opacity: 0.7; z-index: 4; pointer-events: none; }
-.g-mk-band { fill: var(--mk); fill-opacity: var(--mk-band-opacity); }
-.g-dd-line { position: absolute; width: 0; border-left: 2px dashed var(--milestone); z-index: 4; pointer-events: none; }
-.g-dd-flag { position: absolute; top: 2px; left: 3px; font: var(--text-micro); font-weight: 700; color: var(--on-solid); background: var(--milestone); padding: 0 5px; border-radius: var(--radius-sm); white-space: nowrap; }
-.g-today-flag { position: absolute; top: -18px; left: 2px; font: var(--text-micro); font-weight: 700; color: var(--accent); white-space: nowrap; }
 
 .g-resize-handle { position: absolute; top: 0; width: 7px; margin-left: -3px; cursor: col-resize; z-index: 8; background: transparent; }
 .g-resize-handle:hover, .g-resize-handle.resizing { background: var(--accent-soft); }
 
 
-.print-notes { margin-top: 10px; break-inside: auto; }
-.print-notes-title { font: 600 12px/18px var(--font-ui); color: var(--ink); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.print-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); break-inside: avoid; font: 11px/15px var(--font-ui); color: var(--ink-soft); }
-.print-note .g-note-num { align-self: center; }
-.pn-code { font-family: var(--font-mono); color: var(--ink-3); }
-.pn-name { font-weight: 600; color: var(--ink); }
-.pn-sev { font: 700 10px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-500); }
-.pn-sev.sev-query { color: var(--active); }
-.pn-sev.sev-risk { color: var(--near); }
-.pn-sev.sev-logic { color: var(--crit); }
-.pn-sev.sev-closed { color: var(--ok); }
-.pn-text { flex-basis: 100%; padding-left: 22px; white-space: pre-wrap; color: var(--ink); }
-.g-callout-leader { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 2; }
 
 
 

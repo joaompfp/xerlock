@@ -1,0 +1,22 @@
+/* The two SVG layers of the Gantt grid (GanttBackLayer under the bars, GanttFrontLayer over them):
+   weekends, gridlines, markup bands, relationship lines, the progress line, slip arrows and note
+   leaders. One file because both layers share the base rule. */
+.g-overlay { position: absolute; pointer-events: none; }
+.g-overlay-bg { z-index: 1; }
+.g-overlay-fg { z-index: 3; }
+.g-weekend { fill: var(--gray-150); }
+.g-gridline { stroke: var(--line-soft); stroke-width: 1; }
+.g-gridline-month { stroke: var(--line); stroke-width: 1; }
+.g-link { fill: none; stroke: var(--crit); stroke-width: 1.5; opacity: 0.75; }
+.g-link-arrow { fill: var(--crit); }
+.g-link.g-link-chain { stroke: var(--accent); stroke-width: 1.5; opacity: 0.85; }
+.g-slip-arrow-late, .g-slip-arrow-early { stroke-width: 1.25; opacity: 0.8; }
+.g-slip-arrow-late { stroke: var(--crit); }
+.g-slip-arrow-early { stroke: var(--ok); }
+.g-slip-head-late { fill: var(--crit); }
+.g-slip-head-early { fill: var(--ok); }
+.g-link-arrow-chain { fill: var(--accent); }
+.g-progress-line { fill: none; stroke: var(--milestone); stroke-width: 2; stroke-dasharray: 4 3; opacity: 0.9; }
+.g-progress-dot { fill: var(--milestone); }
+.g-mk-band { fill: var(--mk); fill-opacity: var(--mk-band-opacity); }
+.g-callout-leader { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 2; }

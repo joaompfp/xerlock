@@ -4,6 +4,17 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.33] - 2026-12-12
+
+### Changed
+- **The Gantt grid's layers are components**: `GanttBackLayer` (weekends, gridlines, period bands),
+  `GanttFrontLayer` (relationship lines, progress line, slip arrows, note leaders), `GanttMarkerLines`
+  (today, the data date, key dates) and `GanttPrintNotes`, with their styles in `styles/ganttOverlays.css`
+  and their own scoped blocks. `GanttChart.vue` is 73 KB, from 80. No visible change: 19 of 20
+  screenshots are pixel-identical (the zoom-by-day state varies at one rounded corner from run to run of
+  the same build), and so is a full-page capture of the printout in print media, with notes, a key date
+  and a period, which this change had to be checked against and had no coverage before.
+
 ## [1.19.32] - 2026-12-12
 
 ### Changed
