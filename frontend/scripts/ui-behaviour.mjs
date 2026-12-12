@@ -115,6 +115,26 @@ ok('Shift+ArrowLeft pans back by more', (await p.evaluate(() => document.querySe
 await p.keyboard.press('Control+-'); 
 await p.keyboard.press('-'); await p.keyboard.press('-'); await p.waitForTimeout(200)
 
+// Saved views: keep the chart as it is, change it, keep that, then step and pick between them
+const scaleOf = () => p.locator('.seg[aria-label="Scale"] button.active').first().innerText().catch(() => '')
+const saveView = async name => { await p.locator('.vw-open').click(); await p.locator('.vw-panel .vw-row form, .vw-panel form').locator('.vw-name').fill(name); await p.locator('.vw-panel form button[type=submit]').click(); await p.waitForTimeout(250); await p.mouse.click(1250, 300); await p.waitForTimeout(150) }
+await p.locator('.seg[aria-label="Scale"] button', { hasText: /^Q$/ }).click(); await p.waitForTimeout(350)
+await saveView('Quarter view')
+await p.locator('.seg[aria-label="Scale"] button', { hasText: /^D$/ }).click(); await p.waitForTimeout(350)
+await saveView('Day view')
+ok('two views are saved and listed', (await p.locator('.vw-select option').count()) === 3)   // the heading and the two views
+await p.locator('.vw-select').selectOption({ label: '1. Quarter view' }); await p.waitForTimeout(500)
+ok('picking a view puts its scale back', (await scaleOf()) === 'Q')
+await p.getByRole('button', { name: 'Next view' }).click(); await p.waitForTimeout(500)
+ok('the next arrow steps to the following view', (await scaleOf()) === 'D')
+await p.getByRole('button', { name: 'Previous view' }).click(); await p.waitForTimeout(500)
+ok('the previous arrow steps back', (await scaleOf()) === 'Q')
+await p.locator('.vw-open').click(); await p.locator('.vw-panel .vw-row').nth(1).locator('.vw-name').fill('Quarters'); await p.keyboard.press('Tab'); await p.waitForTimeout(250)
+ok('a view can be renamed', (await p.locator('.vw-select option', { hasText: 'Quarters' }).count()) === 1)
+await p.locator('.vw-panel .vw-x').nth(1).click(); await p.waitForTimeout(250); await p.mouse.click(1250, 300); await p.waitForTimeout(150)
+ok('a view can be removed', (await p.locator('.vw-select option').count()) === 2)
+await p.locator('.seg[aria-label="Scale"] button', { hasText: /^M$/ }).click(); await p.waitForTimeout(300)
+
 // free text boxes on the Gantt: add, type, drag, recolour, edit again, remove, and an empty one vanishes
 await p.getByRole('button', { name: 'Add a text box to the chart' }).click(); await p.waitForTimeout(250)
 ok('adding a text box opens its editor, focused', await p.locator('.g-textbox-edit').evaluate(el => el === document.activeElement).catch(() => false))
