@@ -51,7 +51,7 @@
         <!-- Appropriate Legal Notices (AGPL-3.0 s.0 and s.13) and the author attribution
              that NOTICE's s.7(b) term requires derivatives to keep. -->
         <p class="legal-notice">
-          AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
+          XERlock <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">{{ appVersion }}</a> &middot; AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
           <a href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">source</a>
         </p>
       </div>
@@ -135,7 +135,7 @@
           <button class="sb-load" @click="closeFile">Load another file</button>
           <!-- Same notice as the upload screen, so it stays reachable while the app is in use. -->
           <p class="sb-legal">
-            AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
+            <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">v{{ appVersion }}</a> &middot; AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
             <a href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">source</a>
           </p>
         </div>
@@ -279,7 +279,7 @@
             <span class="wbs-head-name">WBS</span>
             <span class="wbs-m">Critical</span>
             <span class="wbs-m">Act.</span>
-            <span class="wbs-m wbs-date">Start</span>
+            <span class="wbs-m wbs-date wbs-start">Start</span>
             <span class="wbs-m wbs-date">Finish</span>
             <span class="wbs-prog-head">Progress</span>
           </div>
@@ -458,6 +458,7 @@ import type { Activity, ProjectInFile } from './types/schedule'
 import { parseSchedule, prepareParser, PARSER_MODE } from './utils/parseSchedule'
 import { ACCEPT, DROP_PROMPT, unsupportedFileMessage } from './utils/source'
 import { initialLoad, loadReducer, type LoadEvent } from './utils/loadMachine'
+import { APP_VERSION } from './utils/workingCopy'
 
 // Projects already opened in this browser (the first open starts on the review).
 const SEEN_KEY = 'schedule-app:seen-projects'
@@ -610,6 +611,9 @@ export default defineComponent({
     },
   },
   computed: {
+    appVersion(): string { return APP_VERSION },
+    // The release notes of the version running, so a reviewer can tie a figure to the code behind it.
+    releaseUrl(): string { return `https://github.com/joaompfp/xerlock/releases/tag/v${APP_VERSION}` },
     // Open review notes, ready to become P6 notebook topics in a working copy. Keyed by
     // activity code, since that is what survives a re-export.
     copyableNotes(): { task_id: number; code: string; text: string }[] {
@@ -1308,6 +1312,11 @@ th.num { text-align: right !important; }
 .data-table .code { color: var(--gray-700); }
 .data-table .name-cell { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
 .data-table .name-col { min-width: 200px; }
+/* Narrow: the table scrolls sideways, so the code stays put and a row is always identifiable. */
+@media (max-width: 900px) {
+  .data-table th:first-child, .data-table td:first-child { position: sticky; left: 0; z-index: 2; background: var(--white); }
+  .data-table thead th:first-child { z-index: 4; background: var(--gray-100); }
+}
 .act-name { font-weight: 500; }
 .annotation-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gray-500); margin-right: 5px; vertical-align: middle; }
 .annotation-dot.sev-query { background: var(--active); }
@@ -1356,6 +1365,13 @@ th.num { text-align: right !important; }
 .wbs-head .wbs-m:nth-of-type(3) { width: 36px; }
 .wbs-head .wbs-date { width: 62px; }
 .wbs-prog-head { flex: none; width: 100px; text-align: right; }
+/* Narrow: give the name the room. Activities and Start go (the Gantt and table have them), the
+   progress bar shrinks to a figure, so the WBS name is never hidden behind its code. */
+@media (max-width: 640px) {
+  .wbs-head .wbs-m:nth-of-type(3), .wbs-head .wbs-start, .wbs-act, .wbs-start { display: none; }
+  .wbs-prog-head { width: 58px; }
+  .wbs-head .wbs-head-name { min-width: 0; }
+}
 .wbs-tree { border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; }
 
 
