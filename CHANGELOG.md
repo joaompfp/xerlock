@@ -4,6 +4,13 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.17] - 2026-12-12
+
+### Changed
+- **One collapsible-section component** (`CollapsibleSection.vue`) replaces 29 copies of the same
+  head-and-body markup in the Health check (17) and Compare (12) views. No visible change: the
+  rendered HTML of both views, with every section open, is identical to the byte before and after.
+
 ## [1.19.16] - 2026-12-12
 
 ### Added

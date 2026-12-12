@@ -138,508 +138,423 @@
     </div>
 
     <!-- Open Ends -->
-    <section class="health-section" ref="sec-openEnds">
-      <button class="section-head" @click="toggle('openEnds')">
-        <span class="section-title">Open Ends <em :class="{ pass: openEnds.length === 0 }">({{ openEnds.length }})</em></span>
-        <span class="section-hint">Incomplete activities whose start or finish is not tied into the logic — they can move without moving anything (DCMA 01; dangling ends per GAO). The project start and finish milestones are exempt</span>
-        <span class="chevron" :class="{ open: expanded.openEnds }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.openEnds" class="section-body">
-        <div v-if="openEnds.length === 0" class="empty-state">✓ Every activity is tied into the network at both ends.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th>Issue</th><th>WBS</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in openEnds.slice(0, rowLimit('openEnds'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td><span class="issue-badge" :class="a.bothOpen ? 'issue-severe' : 'issue-warn'">{{ a.bothOpen ? 'Both ends open' : (a.openStart ? (a.dangling ? 'Dangling start (FF/SF only)' : 'No predecessor') : (a.dangling ? 'Dangling finish (SS/SF only)' : 'No successor')) }}</span></td>
-              <td class="wbs-cell">{{ a.wbs_path }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="openEnds.length > rowLimit('openEnds')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('openEnds')">Show all {{ openEnds.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <CollapsibleSection class="health-section" ref="sec-openEnds" :open="expanded.openEnds" @toggle="toggle('openEnds')">
+      <template #title>Open Ends <em :class="{ pass: openEnds.length === 0 }">({{ openEnds.length }})</em></template>
+      <template #hint>Incomplete activities whose start or finish is not tied into the logic — they can move without moving anything (DCMA 01; dangling ends per GAO). The project start and finish milestones are exempt</template>
+      <div v-if="openEnds.length === 0" class="empty-state">✓ Every activity is tied into the network at both ends.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th>Issue</th><th>WBS</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in openEnds.slice(0, rowLimit('openEnds'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td><span class="issue-badge" :class="a.bothOpen ? 'issue-severe' : 'issue-warn'">{{ a.bothOpen ? 'Both ends open' : (a.openStart ? (a.dangling ? 'Dangling start (FF/SF only)' : 'No predecessor') : (a.dangling ? 'Dangling finish (SS/SF only)' : 'No successor')) }}</span></td>
+            <td class="wbs-cell">{{ a.wbs_path }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="openEnds.length > rowLimit('openEnds')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('openEnds')">Show all {{ openEnds.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
 
     <!-- Relationship type mix & lag/lead audit -->
-    <section class="health-section" ref="sec-rel">
-      <button class="section-head" @click="toggle('rel')">
-        <span class="section-title">Relationship &amp; Lag Audit <em>({{ relationshipStats.leads.length + relationshipStats.bigLags.length }})</em></span>
-        <span class="section-hint">FS/SS/FF/SF mix, negative lags ("leads"), and lags{{ cfg.lags.param ? ' over ' + cfg.lags.param + ' working days' : '' }} — on links into incomplete work (DCMA 02–04)</span>
-        <span class="chevron" :class="{ open: expanded.rel }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.rel" class="section-body">
-        <div class="rel-mix">
-          <div v-for="t in relTypeOrder" :key="t" class="rel-mix-item">
-            <strong>{{ relationshipStats.counts[t] || 0 }}</strong>
-            <span>{{ relTypeLabels[t] }} ({{ relationshipStats.total ? Math.round(100 * (relationshipStats.counts[t] || 0) / relationshipStats.total) : 0 }}%)</span>
-          </div>
+    <CollapsibleSection class="health-section" ref="sec-rel" :open="expanded.rel" @toggle="toggle('rel')">
+      <template #title>Relationship &amp; Lag Audit <em>({{ relationshipStats.leads.length + relationshipStats.bigLags.length }})</em></template>
+      <template #hint>FS/SS/FF/SF mix, negative lags ("leads"), and lags{{ cfg.lags.param ? ' over ' + cfg.lags.param + ' working days' : '' }} — on links into incomplete work (DCMA 02–04)</template>
+      <div class="rel-mix">
+        <div v-for="t in relTypeOrder" :key="t" class="rel-mix-item">
+          <strong>{{ relationshipStats.counts[t] || 0 }}</strong>
+          <span>{{ relTypeLabels[t] }} ({{ relationshipStats.total ? Math.round(100 * (relationshipStats.counts[t] || 0) / relationshipStats.total) : 0 }}%)</span>
         </div>
-        <p class="section-note" v-if="relationshipStats.total">DCMA 04: &ge;90% of relationships should be Finish-to-Start. This schedule is {{ relationshipStats.pctFs }}% FS.</p>
-
-        <h4 v-if="relationshipStats.leads.length">Negative lag ("leads") — {{ relationshipStats.leads.length }}</h4>
-        <table v-if="relationshipStats.leads.length" class="health-table">
-          <thead><tr><th>Predecessor</th><th class="num">Finish</th><th class="num">Dur</th><th>Type</th><th class="num">Lag</th><th>Successor</th><th class="num">Start</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="(r, i) in relationshipStats.leads" :key="'lead' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
-              <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
-              <td class="num-cell">{{ predOf(r.predId) ? formatDate(displayEnd(predOf(r.predId)!)) : '—' }}</td>
-              <td class="num-cell">{{ predOf(r.predId) ? formatHours(predOf(r.predId)!.duration_hrs, predOf(r.predId)!.calendar_hrs_per_day) : '—' }}</td>
-              <td>{{ relTypeLabels[r.type] || r.type }}</td>
-              <td class="num-cell lag-neg">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
-              <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
-              <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
-              <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
-              <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
-            </tr>
-          </tbody>
-        </table>
-
-        <h4 v-if="relationshipStats.oddLags.length">Elapsed &amp; percentage lags — {{ relationshipStats.oddLags.length }}</h4>
-        <p v-if="relationshipStats.oddLags.length" class="section-note">An elapsed lag counts on the 24-hour clock, not the calendar; a percentage lag is a share of the predecessor's duration and moves when that duration changes. The lag column shows each as working hours.</p>
-        <table v-if="relationshipStats.oddLags.length" class="health-table">
-          <thead><tr><th>Predecessor</th><th>Type</th><th class="num">Lag</th><th>Kind</th><th>Successor</th><th class="num">Start</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="(r, i) in relationshipStats.oddLags" :key="'odd' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
-              <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
-              <td>{{ relTypeLabels[r.type] || r.type }}</td>
-              <td class="num-cell">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
-              <td><span class="issue-badge issue-warn">{{ r.pct != null ? r.pct + '% of predecessor' + (r.elapsed ? ', elapsed' : '') : 'Elapsed' }}</span></td>
-              <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
-              <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
-              <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
-            </tr>
-          </tbody>
-        </table>
-
-        <h4 v-if="relationshipStats.bigLags.length">Lags{{ cfg.lags.param ? ' over ' + cfg.lags.param + ' working days' : '' }} — {{ relationshipStats.bigLags.length }}</h4>
-        <table v-if="relationshipStats.bigLags.length" class="health-table">
-          <thead><tr><th>Predecessor</th><th class="num">Finish</th><th class="num">Dur</th><th>Type</th><th class="num">Lag</th><th>Successor</th><th class="num">Start</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="(r, i) in relationshipStats.bigLags" :key="'lag' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
-              <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
-              <td class="num-cell">{{ predOf(r.predId) ? formatDate(displayEnd(predOf(r.predId)!)) : '—' }}</td>
-              <td class="num-cell">{{ predOf(r.predId) ? formatHours(predOf(r.predId)!.duration_hrs, predOf(r.predId)!.calendar_hrs_per_day) : '—' }}</td>
-              <td>{{ relTypeLabels[r.type] || r.type }}</td>
-              <td class="num-cell ">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
-              <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
-              <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
-              <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
-              <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
-            </tr>
-          </tbody>
-        </table>
       </div>
-    </section>
+      <p class="section-note" v-if="relationshipStats.total">DCMA 04: &ge;90% of relationships should be Finish-to-Start. This schedule is {{ relationshipStats.pctFs }}% FS.</p>
+
+      <h4 v-if="relationshipStats.leads.length">Negative lag ("leads") — {{ relationshipStats.leads.length }}</h4>
+      <table v-if="relationshipStats.leads.length" class="health-table">
+        <thead><tr><th>Predecessor</th><th class="num">Finish</th><th class="num">Dur</th><th>Type</th><th class="num">Lag</th><th>Successor</th><th class="num">Start</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="(r, i) in relationshipStats.leads" :key="'lead' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
+            <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
+            <td class="num-cell">{{ predOf(r.predId) ? formatDate(displayEnd(predOf(r.predId)!)) : '—' }}</td>
+            <td class="num-cell">{{ predOf(r.predId) ? formatHours(predOf(r.predId)!.duration_hrs, predOf(r.predId)!.calendar_hrs_per_day) : '—' }}</td>
+            <td>{{ relTypeLabels[r.type] || r.type }}</td>
+            <td class="num-cell lag-neg">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
+            <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
+            <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
+            <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
+            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h4 v-if="relationshipStats.oddLags.length">Elapsed &amp; percentage lags — {{ relationshipStats.oddLags.length }}</h4>
+      <p v-if="relationshipStats.oddLags.length" class="section-note">An elapsed lag counts on the 24-hour clock, not the calendar; a percentage lag is a share of the predecessor's duration and moves when that duration changes. The lag column shows each as working hours.</p>
+      <table v-if="relationshipStats.oddLags.length" class="health-table">
+        <thead><tr><th>Predecessor</th><th>Type</th><th class="num">Lag</th><th>Kind</th><th>Successor</th><th class="num">Start</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="(r, i) in relationshipStats.oddLags" :key="'odd' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
+            <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
+            <td>{{ relTypeLabels[r.type] || r.type }}</td>
+            <td class="num-cell">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
+            <td><span class="issue-badge issue-warn">{{ r.pct != null ? r.pct + '% of predecessor' + (r.elapsed ? ', elapsed' : '') : 'Elapsed' }}</span></td>
+            <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
+            <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
+            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h4 v-if="relationshipStats.bigLags.length">Lags{{ cfg.lags.param ? ' over ' + cfg.lags.param + ' working days' : '' }} — {{ relationshipStats.bigLags.length }}</h4>
+      <table v-if="relationshipStats.bigLags.length" class="health-table">
+        <thead><tr><th>Predecessor</th><th class="num">Finish</th><th class="num">Dur</th><th>Type</th><th class="num">Lag</th><th>Successor</th><th class="num">Start</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="(r, i) in relationshipStats.bigLags" :key="'lag' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
+            <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
+            <td class="num-cell">{{ predOf(r.predId) ? formatDate(displayEnd(predOf(r.predId)!)) : '—' }}</td>
+            <td class="num-cell">{{ predOf(r.predId) ? formatHours(predOf(r.predId)!.duration_hrs, predOf(r.predId)!.calendar_hrs_per_day) : '—' }}</td>
+            <td>{{ relTypeLabels[r.type] || r.type }}</td>
+            <td class="num-cell ">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
+            <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
+            <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
+            <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
+            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
 
     <!-- Constraint register -->
-    <section class="health-section" ref="sec-constraints">
-      <button class="section-head" @click="toggle('constraints')">
-        <span class="section-title">Constraint Register <em>({{ constraintList.length }})</em></span>
-        <span class="section-hint">Imposed dates that can override network logic — hard constraints can produce negative float</span>
-        <span class="chevron" :class="{ open: expanded.constraints }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.constraints" class="section-body">
-        <div v-if="constraintList.length === 0" class="empty-state">✓ No imposed dates — the network logic alone drives every date.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th>Constraint</th><th class="num">Date</th><th>Severity</th><th>Note</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in constraintList.slice(0, rowLimit('constraintList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td>{{ cstrLabels[a.cstr_type ?? ''] || a.cstr_type }}</td>
-              <td class="num-cell">{{ formatDate(a.cstr_date) }}</td>
-              <td><span class="issue-badge" :class="a.hard ? 'issue-severe' : 'issue-warn'">{{ a.hard ? 'Hard' : 'Soft' }}</span></td>
-              <td class="section-note-cell">{{ a.criticalOnlyByConstraint ? 'Critical only due to this constraint, not network logic' : '' }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="constraintList.length > rowLimit('constraintList')" class="more-row"><td colspan="7"><button class="btn-tiny-light" @click.stop="showAllRows('constraintList')">Show all {{ constraintList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <CollapsibleSection class="health-section" ref="sec-constraints" :open="expanded.constraints" @toggle="toggle('constraints')">
+      <template #title>Constraint Register <em>({{ constraintList.length }})</em></template>
+      <template #hint>Imposed dates that can override network logic — hard constraints can produce negative float</template>
+      <div v-if="constraintList.length === 0" class="empty-state">✓ No imposed dates — the network logic alone drives every date.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th>Constraint</th><th class="num">Date</th><th>Severity</th><th>Note</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in constraintList.slice(0, rowLimit('constraintList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td>{{ cstrLabels[a.cstr_type ?? ''] || a.cstr_type }}</td>
+            <td class="num-cell">{{ formatDate(a.cstr_date) }}</td>
+            <td><span class="issue-badge" :class="a.hard ? 'issue-severe' : 'issue-warn'">{{ a.hard ? 'Hard' : 'Soft' }}</span></td>
+            <td class="section-note-cell">{{ a.criticalOnlyByConstraint ? 'Critical only due to this constraint, not network logic' : '' }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="constraintList.length > rowLimit('constraintList')" class="more-row"><td colspan="7"><button class="btn-tiny-light" @click.stop="showAllRows('constraintList')">Show all {{ constraintList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
 
     <!-- ALAP constraints -->
-    <section class="health-section" ref="sec-alap">
-      <button class="section-head" @click="toggle('alap')">
-        <span class="section-title">ALAP Constraints <em :class="{ pass: alapList.length === 0 }">({{ alapList.length }})</em></span>
-        <span class="section-hint">Scheduled As Late As Possible, against late dates — it consumes the activity's float, and on the critical path it may be the constraint driving criticality rather than the logic</span>
-        <span class="chevron" :class="{ open: expanded.alap }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.alap" class="section-body">
-        <div v-if="alapList.length === 0" class="empty-state">✓ No activity is scheduled As Late As Possible.</div>
+    <CollapsibleSection class="health-section" ref="sec-alap" :open="expanded.alap" @toggle="toggle('alap')">
+      <template #title>ALAP Constraints <em :class="{ pass: alapList.length === 0 }">({{ alapList.length }})</em></template>
+      <template #hint>Scheduled As Late As Possible, against late dates — it consumes the activity's float, and on the critical path it may be the constraint driving criticality rather than the logic</template>
+      <div v-if="alapList.length === 0" class="empty-state">✓ No activity is scheduled As Late As Possible.</div>
+      <template v-else>
+        <p class="section-note">
+          {{ alapOnCriticalPath.length }} of {{ alapList.length }} sit on the critical path.
+        </p>
+        <table class="health-table">
+          <thead><tr><th>Code</th><th>Activity</th><th>On critical path</th><th class="num">Float</th><th class="num">Finish</th><th>WBS</th></tr></thead>
+          <tbody>
+            <tr v-for="a in alapList.slice(0, rowLimit('alapList'))" :key="a.task_id" class="jump-row" title="Show in Gantt" @click="$emit('jump', a.task_id)">
+              <td class="code">{{ a.task_code }}</td>
+              <td class="name-cell">{{ a.task_name }}</td>
+              <td>
+                <span v-if="a.onCriticalPath" class="issue-badge issue-severe">On critical path</span>
+                <span v-else class="alap-off">—</span>
+              </td>
+              <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
+              <td class="wbs-cell">{{ a.wbs_path }}</td>
+            </tr>
+          <tr v-if="alapList.length > rowLimit('alapList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('alapList')">Show all {{ alapList.length }}</button></td></tr>
+          </tbody>
+        </table>
+      </template>
+    </CollapsibleSection>
+
+    <!-- Negative float -->
+    <CollapsibleSection class="health-section" ref="sec-negfloat" :open="expanded.negfloat" @toggle="toggle('negfloat')">
+      <template #title>Negative Float <em :class="{ pass: negativeFloatList.length === 0 }">({{ negativeFloatList.length }})</em></template>
+      <template #hint>Activities already behind an imposed date — the schedule is telling you it can't hit its own constraints</template>
+      <div v-if="negativeFloatList.length === 0" class="empty-state">✓ No activity is behind its constraints.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th class="num">Float</th><th class="num">Finish</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in negativeFloatList.slice(0, rowLimit('negativeFloatList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td class="num-cell lag-neg">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+            <td class="num-cell">{{ formatDate(a.early_end) }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="negativeFloatList.length > rowLimit('negativeFloatList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('negativeFloatList')">Show all {{ negativeFloatList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- High float -->
+    <CollapsibleSection class="health-section" ref="sec-highfloat" :open="expanded.highfloat" @toggle="toggle('highfloat')">
+      <template #title>High Float <em>({{ highFloatList.length }})</em></template>
+      <template #hint>Incomplete activities with more than {{ cfg.highfloat.param }} working days of float — usually missing logic, not genuine slack</template>
+      <div v-if="highFloatList.length === 0" class="empty-state">✓ No suspiciously slack activities.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th class="num">Float</th><th>WBS</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in highFloatList.slice(0, rowLimit('highFloatList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+            <td class="wbs-cell">{{ a.wbs_path }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="highFloatList.length > rowLimit('highFloatList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('highFloatList')">Show all {{ highFloatList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- Invalid dates -->
+    <CollapsibleSection class="health-section" v-if="availability.invdates" ref="sec-invdates" :open="expanded.invdates" @toggle="toggle('invdates')">
+      <template #title>Invalid Dates <em :class="{ pass: invalidDatesList.length === 0 }">({{ invalidDatesList.length }})</em></template>
+      <template #hint>Actual dates after the data date, or forecast dates before it — signs the schedule wasn't properly progressed</template>
+      <div v-if="invalidDatesList.length === 0" class="empty-state">✓ All actuals sit before the data date, all forecasts after it.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th>Issue</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in invalidDatesList.slice(0, rowLimit('invalidDatesList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td><span class="issue-badge issue-warn">{{ a.issues.join(' · ') }}</span></td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="invalidDatesList.length > rowLimit('invalidDatesList')" class="more-row"><td colspan="4"><button class="btn-tiny-light" @click.stop="showAllRows('invalidDatesList')">Show all {{ invalidDatesList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- Missed tasks -->
+    <CollapsibleSection class="health-section" v-if="availability.missed" ref="sec-missed" :open="expanded.missed" @toggle="toggle('missed')">
+      <template #title>Missed Tasks <em>({{ missedTasksList.length }})</em></template>
+      <template #hint>Planned to finish by the data date but still open, or finished late (DCMA 11). {{ isProjectFile ? "Measured against the file's Baseline 0 finish" : "Measured against P6's Planned Finish, not a baseline — a single .xer carries none" }}</template>
+      <div v-if="missedTasksList.length === 0" class="empty-state">✓ Everything planned to be finished by the data date is finished.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th class="num">Planned finish</th><th class="num">Forecast finish</th><th>Status</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in missedTasksList.slice(0, rowLimit('missedTasksList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td class="num-cell">{{ formatDate(a.target_end) }}</td>
+            <td class="num-cell">{{ formatDate(a.act_end || a.early_end) }}</td>
+            <td>{{ a.status === 'TK_Complete' ? 'Finished late' : a.status === 'TK_Active' ? 'In progress' : 'Not started' }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="missedTasksList.length > rowLimit('missedTasksList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('missedTasksList')">Show all {{ missedTasksList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- High duration -->
+    <CollapsibleSection class="health-section" ref="sec-highdur" :open="expanded.highdur" @toggle="toggle('highdur')">
+      <template #title>High Duration <em>({{ highDurationList.length }})</em></template>
+      <template #hint>Task activities over {{ cfg.highdur.param }} working days — usually should be broken into smaller steps for meaningful progress tracking</template>
+      <div v-if="highDurationList.length === 0" class="empty-state">✓ No task runs long enough to need breaking down.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th class="num">Duration</th><th class="num">Start</th><th class="num">Finish</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in highDurationList.slice(0, rowLimit('highDurationList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td class="num-cell">{{ formatHours(a.duration_hrs, a.calendar_hrs_per_day) }}</td>
+            <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
+            <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
+            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td>
+          </tr>
+          <tr v-if="highDurationList.length > rowLimit('highDurationList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('highDurationList')">Show all {{ highDurationList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- LOE on critical path -->
+    <CollapsibleSection class="health-section" ref="sec-loe" :open="expanded.loe" @toggle="toggle('loe')">
+      <template #title>LOE on Critical Path <em>({{ loeOnCriticalList.length }})</em></template>
+      <template #hint>Level-of-Effort/hammock activities shouldn't normally drive the critical path — usually a sign of inverted logic</template>
+      <div v-if="loeOnCriticalList.length === 0" class="empty-state">✓ No level-of-effort activity drives the critical path.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th class="num">Start</th><th class="num">Finish</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in loeOnCriticalList.slice(0, rowLimit('loeOnCriticalList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
+            <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
+            <td class="num-cell">{{ formatHours(a.duration_hrs, a.calendar_hrs_per_day) }}</td>
+            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td>
+          </tr>
+          <tr v-if="loeOnCriticalList.length > rowLimit('loeOnCriticalList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('loeOnCriticalList')">Show all {{ loeOnCriticalList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- Microsoft Project: manually scheduled tasks -->
+    <CollapsibleSection class="health-section" v-if="availability.manual" ref="sec-manual" :open="expanded.manual" @toggle="toggle('manual')">
+      <template #title>Manually Scheduled Tasks <em :class="{ pass: manualList.length === 0 }">({{ manualList.length }})</em></template>
+      <template #hint>Incomplete tasks in Manual task mode: Project keeps their typed dates and does not move them for their predecessors, so logic through them is not a calculation and their float is not a measure</template>
+      <div v-if="manualList.length === 0" class="empty-state">✓ Every incomplete task is auto-scheduled.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th class="num">Start</th><th class="num">Finish</th><th class="num">Float</th><th>WBS</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in manualList.slice(0, rowLimit('manualList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
+            <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
+            <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+            <td class="wbs-cell">{{ a.wbs_path }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="manualList.length > rowLimit('manualList')" class="more-row"><td colspan="7"><button class="btn-tiny-light" @click.stop="showAllRows('manualList')">Show all {{ manualList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- Microsoft Project: relationships on summary tasks -->
+    <CollapsibleSection class="health-section" v-if="availability.summarylogic" ref="sec-summarylogic" :open="expanded.summarylogic" @toggle="toggle('summarylogic')">
+      <template #title>Logic on Summary Tasks <em :class="{ pass: summaryLinkList.length === 0 }">({{ summaryLinkList.length }})</em></template>
+      <template #hint>Relationships with a summary task at either end. Project allows them; they move every task under the summary at once, unseen in the task logic, and are left out of the network shown here</template>
+      <div v-if="summaryLinkList.length === 0" class="empty-state">✓ Every relationship joins two tasks.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Predecessor</th><th>Type</th><th class="num">Lag</th><th>Successor</th></tr></thead>
+        <tbody>
+          <tr v-for="(l, i) in summaryLinkList" :key="'sl' + i">
+            <td><span class="issue-badge" :class="l.pred_is_summary ? 'issue-severe' : 'issue-warn'">{{ l.pred_is_summary ? 'Summary' : 'Task' }}</span> <span class="tbl-name">{{ l.pred_name }}</span></td>
+            <td>{{ relTypeLabels[l.type] || l.type }}</td>
+            <td class="num-cell">{{ formatLag(l.lag_hrs, data.activities[0]?.calendar_hrs_per_day || 8) }}</td>
+            <td><span class="issue-badge" :class="l.succ_is_summary ? 'issue-severe' : 'issue-warn'">{{ l.succ_is_summary ? 'Summary' : 'Task' }}</span> <span class="tbl-name">{{ l.succ_name }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- Driving path cross-check -->
+    <CollapsibleSection class="health-section" v-if="drivingPathAvailable" ref="sec-driving" :open="expanded.driving" @toggle="toggle('driving')">
+      <template #title>Driving Path Cross-Check <em>({{ drivingMismatchList.length }})</em></template>
+      <template #hint>Where P6's stored Longest Path flag disagrees with the path recomputed from the file's own dates — a sign the schedule was not recalculated after its last edit</template>
+      <div v-if="drivingMismatchList.length === 0" class="empty-state">✓ The recomputed Longest Path matches P6's own flag on every activity.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th>P6 driving?</th><th>App longest path?</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in drivingMismatchList.slice(0, rowLimit('drivingMismatchList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+            <td>{{ a.driving_path_flag ? 'Yes' : 'No' }}</td>
+            <td>{{ a.is_longest_path ? 'Yes' : 'No' }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="drivingMismatchList.length > rowLimit('drivingMismatchList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('drivingMismatchList')">Show all {{ drivingMismatchList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
+
+    <!-- Recalculation: the CPM engine's reproduction of the file's dates and float -->
+    <CollapsibleSection class="health-section" v-if="recalculation" ref="sec-recalc" :open="expanded.recalc" @toggle="toggle('recalc')">
+      <template #title>Recalculation <em v-if="recalculation.supported" :class="{ pass: recalcDifferences.length === 0 }">({{ recalculation.differing }})</em><em v-else>(—)</em></template>
+      <template #hint>The schedule rescheduled in memory from its own logic, durations, calendars, constraints, progress and options, against the dates and float {{ toolName }} stored — a difference means an edit without a reschedule, or a feature the engine does not model</template>
+      <p v-if="!recalculation.supported" class="section-note">Not recalculated: {{ recalculation.reason }}. The Critical Path Test is withheld.</p>
+      <template v-else>
+        <p v-if="isProjectFile" class="section-note">
+          {{ recalculation.compared }} tasks compared on Start and Finish, late dates, total and free slack{{ recalculation.excluded.wbs_summary ? ' (' + recalculation.excluded.wbs_summary + ' summary task' + (recalculation.excluded.wbs_summary === 1 ? ' rolls' : 's roll') + ' up and ' + (recalculation.excluded.wbs_summary === 1 ? 'is' : 'are') + ' not compared)' : '' }}.
+          Engine settings from the file: scheduled from the {{ recalculation.options.schedule_from || 'start' }} date, lag on the successor's calendar, constraint dates honoured over links{{ recalculation.options.critical_slack_limit_days ? ', critical at slack ≤ ' + recalculation.options.critical_slack_limit_days + ' days' : '' }}.
+        </p>
+        <p v-else class="section-note">
+          {{ recalculation.compared }} activities compared on early and late dates, total and free float
+          ({{ recalculation.excluded.complete }} completed{{ recalculation.excluded.wbs_summary ? ', ' + recalculation.excluded.wbs_summary + ' WBS summaries' : '' }} excluded: {{ toolName }} computes no remaining dates or float for them).
+          Engine settings from the file: {{ progressModeLabel }}, {{ floatTypeLabel }}, lag on the {{ lagCalendarLabel }} calendar.
+        </p>
+        <p v-if="recalculation.uncovered?.length" class="section-note">
+          This file rests on rules the oracle corpus has not validated: {{ recalculation.uncovered.join(', ') }}.
+          The comparison below still holds for this file; the Critical Path Test, which applies those rules to a schedule the file never stored, is withheld.
+        </p>
+        <div v-if="recalcDifferences.length === 0" class="empty-state">✓ Every recalculated date and float matches {{ toolName }}'s stored value to the minute.</div>
         <template v-else>
-          <p class="section-note">
-            {{ alapOnCriticalPath.length }} of {{ alapList.length }} sit on the critical path.
-          </p>
+          <div class="rel-mix">
+            <div v-for="f in recalcFieldOrder" :key="f" class="rel-mix-item">
+              <strong>{{ recalculation.by_field[f] || 0 }}</strong>
+              <span>{{ recalcFieldLabels[f] }}</span>
+            </div>
+          </div>
+          <p v-if="recalculation.truncated" class="section-note">Showing the first {{ recalcDifferences.length }} differences.</p>
           <table class="health-table">
-            <thead><tr><th>Code</th><th>Activity</th><th>On critical path</th><th class="num">Float</th><th class="num">Finish</th><th>WBS</th></tr></thead>
+            <thead><tr><th>Code</th><th>Activity</th><th>Field</th><th class="num">Recalculated</th><th class="num">{{ toolName }} stored</th><th class="num">Δ</th><th class="tg-th"></th></tr></thead>
             <tbody>
-              <tr v-for="a in alapList.slice(0, rowLimit('alapList'))" :key="a.task_id" class="jump-row" title="Show in Gantt" @click="$emit('jump', a.task_id)">
-                <td class="code">{{ a.task_code }}</td>
-                <td class="name-cell">{{ a.task_name }}</td>
-                <td>
-                  <span v-if="a.onCriticalPath" class="issue-badge issue-severe">On critical path</span>
-                  <span v-else class="alap-off">—</span>
-                </td>
-                <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
-                <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
-                <td class="wbs-cell">{{ a.wbs_path }}</td>
+              <tr v-for="(d, i) in recalcDifferences" :key="i" class="jump-row" title="Show details" @click="openDetail(d.activity.task_id)">
+                <td class="code">{{ d.activity.task_code }}</td>
+                <td class="name-cell">{{ d.activity.task_name }}</td>
+                <td>{{ recalcFieldLabels[d.field] || d.field }}</td>
+                <td class="num-cell">{{ formatRecalcValue(d.field, d.computed, d.activity) }}</td>
+                <td class="num-cell">{{ formatRecalcValue(d.field, d.stored, d.activity) }}</td>
+                <td class="num-cell" :title="isDateField(d.field) ? 'Clock hours' : 'Working hours'">{{ d.delta_hrs == null ? '—' : (d.delta_hrs > 0 ? '+' : '') + d.delta_hrs + 'h' }}</td>
+                <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', d.activity.task_id)">↗</button></td>
               </tr>
-            <tr v-if="alapList.length > rowLimit('alapList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('alapList')">Show all {{ alapList.length }}</button></td></tr>
             </tbody>
           </table>
         </template>
-      </div>
-    </section>
-
-    <!-- Negative float -->
-    <section class="health-section" ref="sec-negfloat">
-      <button class="section-head" @click="toggle('negfloat')">
-        <span class="section-title">Negative Float <em :class="{ pass: negativeFloatList.length === 0 }">({{ negativeFloatList.length }})</em></span>
-        <span class="section-hint">Activities already behind an imposed date — the schedule is telling you it can't hit its own constraints</span>
-        <span class="chevron" :class="{ open: expanded.negfloat }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.negfloat" class="section-body">
-        <div v-if="negativeFloatList.length === 0" class="empty-state">✓ No activity is behind its constraints.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Float</th><th class="num">Finish</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in negativeFloatList.slice(0, rowLimit('negativeFloatList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td class="num-cell lag-neg">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
-              <td class="num-cell">{{ formatDate(a.early_end) }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="negativeFloatList.length > rowLimit('negativeFloatList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('negativeFloatList')">Show all {{ negativeFloatList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- High float -->
-    <section class="health-section" ref="sec-highfloat">
-      <button class="section-head" @click="toggle('highfloat')">
-        <span class="section-title">High Float <em>({{ highFloatList.length }})</em></span>
-        <span class="section-hint">Incomplete activities with more than {{ cfg.highfloat.param }} working days of float — usually missing logic, not genuine slack</span>
-        <span class="chevron" :class="{ open: expanded.highfloat }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.highfloat" class="section-body">
-        <div v-if="highFloatList.length === 0" class="empty-state">✓ No suspiciously slack activities.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Float</th><th>WBS</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in highFloatList.slice(0, rowLimit('highFloatList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
-              <td class="wbs-cell">{{ a.wbs_path }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="highFloatList.length > rowLimit('highFloatList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('highFloatList')">Show all {{ highFloatList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Invalid dates -->
-    <section class="health-section" v-if="availability.invdates" ref="sec-invdates">
-      <button class="section-head" @click="toggle('invdates')">
-        <span class="section-title">Invalid Dates <em :class="{ pass: invalidDatesList.length === 0 }">({{ invalidDatesList.length }})</em></span>
-        <span class="section-hint">Actual dates after the data date, or forecast dates before it — signs the schedule wasn't properly progressed</span>
-        <span class="chevron" :class="{ open: expanded.invdates }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.invdates" class="section-body">
-        <div v-if="invalidDatesList.length === 0" class="empty-state">✓ All actuals sit before the data date, all forecasts after it.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th>Issue</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in invalidDatesList.slice(0, rowLimit('invalidDatesList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td><span class="issue-badge issue-warn">{{ a.issues.join(' · ') }}</span></td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="invalidDatesList.length > rowLimit('invalidDatesList')" class="more-row"><td colspan="4"><button class="btn-tiny-light" @click.stop="showAllRows('invalidDatesList')">Show all {{ invalidDatesList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Missed tasks -->
-    <section class="health-section" v-if="availability.missed" ref="sec-missed">
-      <button class="section-head" @click="toggle('missed')">
-        <span class="section-title">Missed Tasks <em>({{ missedTasksList.length }})</em></span>
-        <span class="section-hint">Planned to finish by the data date but still open, or finished late (DCMA 11). {{ isProjectFile ? "Measured against the file's Baseline 0 finish" : "Measured against P6's Planned Finish, not a baseline — a single .xer carries none" }}</span>
-        <span class="chevron" :class="{ open: expanded.missed }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.missed" class="section-body">
-        <div v-if="missedTasksList.length === 0" class="empty-state">✓ Everything planned to be finished by the data date is finished.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Planned finish</th><th class="num">Forecast finish</th><th>Status</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in missedTasksList.slice(0, rowLimit('missedTasksList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td class="num-cell">{{ formatDate(a.target_end) }}</td>
-              <td class="num-cell">{{ formatDate(a.act_end || a.early_end) }}</td>
-              <td>{{ a.status === 'TK_Complete' ? 'Finished late' : a.status === 'TK_Active' ? 'In progress' : 'Not started' }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="missedTasksList.length > rowLimit('missedTasksList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('missedTasksList')">Show all {{ missedTasksList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- High duration -->
-    <section class="health-section" ref="sec-highdur">
-      <button class="section-head" @click="toggle('highdur')">
-        <span class="section-title">High Duration <em>({{ highDurationList.length }})</em></span>
-        <span class="section-hint">Task activities over {{ cfg.highdur.param }} working days — usually should be broken into smaller steps for meaningful progress tracking</span>
-        <span class="chevron" :class="{ open: expanded.highdur }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.highdur" class="section-body">
-        <div v-if="highDurationList.length === 0" class="empty-state">✓ No task runs long enough to need breaking down.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Duration</th><th class="num">Start</th><th class="num">Finish</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in highDurationList.slice(0, rowLimit('highDurationList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td class="num-cell">{{ formatHours(a.duration_hrs, a.calendar_hrs_per_day) }}</td>
-              <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
-              <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
-              <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td>
-            </tr>
-            <tr v-if="highDurationList.length > rowLimit('highDurationList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('highDurationList')">Show all {{ highDurationList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- LOE on critical path -->
-    <section class="health-section" ref="sec-loe">
-      <button class="section-head" @click="toggle('loe')">
-        <span class="section-title">LOE on Critical Path <em>({{ loeOnCriticalList.length }})</em></span>
-        <span class="section-hint">Level-of-Effort/hammock activities shouldn't normally drive the critical path — usually a sign of inverted logic</span>
-        <span class="chevron" :class="{ open: expanded.loe }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.loe" class="section-body">
-        <div v-if="loeOnCriticalList.length === 0" class="empty-state">✓ No level-of-effort activity drives the critical path.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Start</th><th class="num">Finish</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in loeOnCriticalList.slice(0, rowLimit('loeOnCriticalList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
-              <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
-              <td class="num-cell">{{ formatHours(a.duration_hrs, a.calendar_hrs_per_day) }}</td>
-              <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td>
-            </tr>
-            <tr v-if="loeOnCriticalList.length > rowLimit('loeOnCriticalList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('loeOnCriticalList')">Show all {{ loeOnCriticalList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Microsoft Project: manually scheduled tasks -->
-    <section class="health-section" v-if="availability.manual" ref="sec-manual">
-      <button class="section-head" @click="toggle('manual')">
-        <span class="section-title">Manually Scheduled Tasks <em :class="{ pass: manualList.length === 0 }">({{ manualList.length }})</em></span>
-        <span class="section-hint">Incomplete tasks in Manual task mode: Project keeps their typed dates and does not move them for their predecessors, so logic through them is not a calculation and their float is not a measure</span>
-        <span class="chevron" :class="{ open: expanded.manual }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.manual" class="section-body">
-        <div v-if="manualList.length === 0" class="empty-state">✓ Every incomplete task is auto-scheduled.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Start</th><th class="num">Finish</th><th class="num">Float</th><th>WBS</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in manualList.slice(0, rowLimit('manualList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
-              <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
-              <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
-              <td class="wbs-cell">{{ a.wbs_path }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="manualList.length > rowLimit('manualList')" class="more-row"><td colspan="7"><button class="btn-tiny-light" @click.stop="showAllRows('manualList')">Show all {{ manualList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Microsoft Project: relationships on summary tasks -->
-    <section class="health-section" v-if="availability.summarylogic" ref="sec-summarylogic">
-      <button class="section-head" @click="toggle('summarylogic')">
-        <span class="section-title">Logic on Summary Tasks <em :class="{ pass: summaryLinkList.length === 0 }">({{ summaryLinkList.length }})</em></span>
-        <span class="section-hint">Relationships with a summary task at either end. Project allows them; they move every task under the summary at once, unseen in the task logic, and are left out of the network shown here</span>
-        <span class="chevron" :class="{ open: expanded.summarylogic }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.summarylogic" class="section-body">
-        <div v-if="summaryLinkList.length === 0" class="empty-state">✓ Every relationship joins two tasks.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Predecessor</th><th>Type</th><th class="num">Lag</th><th>Successor</th></tr></thead>
-          <tbody>
-            <tr v-for="(l, i) in summaryLinkList" :key="'sl' + i">
-              <td><span class="issue-badge" :class="l.pred_is_summary ? 'issue-severe' : 'issue-warn'">{{ l.pred_is_summary ? 'Summary' : 'Task' }}</span> <span class="tbl-name">{{ l.pred_name }}</span></td>
-              <td>{{ relTypeLabels[l.type] || l.type }}</td>
-              <td class="num-cell">{{ formatLag(l.lag_hrs, data.activities[0]?.calendar_hrs_per_day || 8) }}</td>
-              <td><span class="issue-badge" :class="l.succ_is_summary ? 'issue-severe' : 'issue-warn'">{{ l.succ_is_summary ? 'Summary' : 'Task' }}</span> <span class="tbl-name">{{ l.succ_name }}</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Driving path cross-check -->
-    <section class="health-section" v-if="drivingPathAvailable" ref="sec-driving">
-      <button class="section-head" @click="toggle('driving')">
-        <span class="section-title">Driving Path Cross-Check <em>({{ drivingMismatchList.length }})</em></span>
-        <span class="section-hint">Where P6's stored Longest Path flag disagrees with the path recomputed from the file's own dates — a sign the schedule was not recalculated after its last edit</span>
-        <span class="chevron" :class="{ open: expanded.driving }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.driving" class="section-body">
-        <div v-if="drivingMismatchList.length === 0" class="empty-state">✓ The recomputed Longest Path matches P6's own flag on every activity.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th>P6 driving?</th><th>App longest path?</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in drivingMismatchList.slice(0, rowLimit('drivingMismatchList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-              <td>{{ a.driving_path_flag ? 'Yes' : 'No' }}</td>
-              <td>{{ a.is_longest_path ? 'Yes' : 'No' }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="drivingMismatchList.length > rowLimit('drivingMismatchList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('drivingMismatchList')">Show all {{ drivingMismatchList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Recalculation: the CPM engine's reproduction of the file's dates and float -->
-    <section class="health-section" v-if="recalculation" ref="sec-recalc">
-      <button class="section-head" @click="toggle('recalc')">
-        <span class="section-title">Recalculation <em v-if="recalculation.supported" :class="{ pass: recalcDifferences.length === 0 }">({{ recalculation.differing }})</em><em v-else>(—)</em></span>
-        <span class="section-hint">The schedule rescheduled in memory from its own logic, durations, calendars, constraints, progress and options, against the dates and float {{ toolName }} stored — a difference means an edit without a reschedule, or a feature the engine does not model</span>
-        <span class="chevron" :class="{ open: expanded.recalc }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.recalc" class="section-body">
-        <p v-if="!recalculation.supported" class="section-note">Not recalculated: {{ recalculation.reason }}. The Critical Path Test is withheld.</p>
-        <template v-else>
-          <p v-if="isProjectFile" class="section-note">
-            {{ recalculation.compared }} tasks compared on Start and Finish, late dates, total and free slack{{ recalculation.excluded.wbs_summary ? ' (' + recalculation.excluded.wbs_summary + ' summary task' + (recalculation.excluded.wbs_summary === 1 ? ' rolls' : 's roll') + ' up and ' + (recalculation.excluded.wbs_summary === 1 ? 'is' : 'are') + ' not compared)' : '' }}.
-            Engine settings from the file: scheduled from the {{ recalculation.options.schedule_from || 'start' }} date, lag on the successor's calendar, constraint dates honoured over links{{ recalculation.options.critical_slack_limit_days ? ', critical at slack ≤ ' + recalculation.options.critical_slack_limit_days + ' days' : '' }}.
-          </p>
-          <p v-else class="section-note">
-            {{ recalculation.compared }} activities compared on early and late dates, total and free float
-            ({{ recalculation.excluded.complete }} completed{{ recalculation.excluded.wbs_summary ? ', ' + recalculation.excluded.wbs_summary + ' WBS summaries' : '' }} excluded: {{ toolName }} computes no remaining dates or float for them).
-            Engine settings from the file: {{ progressModeLabel }}, {{ floatTypeLabel }}, lag on the {{ lagCalendarLabel }} calendar.
-          </p>
-          <p v-if="recalculation.uncovered?.length" class="section-note">
-            This file rests on rules the oracle corpus has not validated: {{ recalculation.uncovered.join(', ') }}.
-            The comparison below still holds for this file; the Critical Path Test, which applies those rules to a schedule the file never stored, is withheld.
-          </p>
-          <div v-if="recalcDifferences.length === 0" class="empty-state">✓ Every recalculated date and float matches {{ toolName }}'s stored value to the minute.</div>
-          <template v-else>
-            <div class="rel-mix">
-              <div v-for="f in recalcFieldOrder" :key="f" class="rel-mix-item">
-                <strong>{{ recalculation.by_field[f] || 0 }}</strong>
-                <span>{{ recalcFieldLabels[f] }}</span>
-              </div>
-            </div>
-            <p v-if="recalculation.truncated" class="section-note">Showing the first {{ recalcDifferences.length }} differences.</p>
-            <table class="health-table">
-              <thead><tr><th>Code</th><th>Activity</th><th>Field</th><th class="num">Recalculated</th><th class="num">{{ toolName }} stored</th><th class="num">Δ</th><th class="tg-th"></th></tr></thead>
-              <tbody>
-                <tr v-for="(d, i) in recalcDifferences" :key="i" class="jump-row" title="Show details" @click="openDetail(d.activity.task_id)">
-                  <td class="code">{{ d.activity.task_code }}</td>
-                  <td class="name-cell">{{ d.activity.task_name }}</td>
-                  <td>{{ recalcFieldLabels[d.field] || d.field }}</td>
-                  <td class="num-cell">{{ formatRecalcValue(d.field, d.computed, d.activity) }}</td>
-                  <td class="num-cell">{{ formatRecalcValue(d.field, d.stored, d.activity) }}</td>
-                  <td class="num-cell" :title="isDateField(d.field) ? 'Clock hours' : 'Working hours'">{{ d.delta_hrs == null ? '—' : (d.delta_hrs > 0 ? '+' : '') + d.delta_hrs + 'h' }}</td>
-                  <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', d.activity.task_id)">↗</button></td>
-                </tr>
-              </tbody>
-            </table>
-          </template>
-        </template>
-      </div>
-    </section>
+      </template>
+    </CollapsibleSection>
 
     <!-- DCMA 12: Critical Path Test, only on a file the recalculation reproduces -->
-    <section class="health-section" v-if="criticalPathTest" ref="sec-cpt">
-      <button class="section-head" @click="toggle('cpt')">
-        <span class="section-title">Critical Path Test <em :class="{ pass: criticalPathTest.passed }">({{ criticalPathTest.passed ? 'pass' : 'fail' }})</em></span>
-        <span class="section-hint">{{ criticalPathTest.delay_days }} working days added to the first Longest Path activity with work left, then rescheduled: the project finish should move by the same amount (DCMA 12)</span>
-        <span class="chevron" :class="{ open: expanded.cpt }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.cpt" class="section-body">
-        <div class="cpt-card" :class="criticalPathTest.passed ? 'cpt-pass' : 'cpt-fail'">
-          <div class="cpt-verdict">{{ criticalPathTest.passed ? 'PASS' : 'FAIL' }}</div>
-          <dl class="cpt-facts">
-            <dt>Delayed</dt>
-            <dd><span class="code jump-code" @click="openDetail(criticalPathTest.delayed_task_id)">{{ codeOf(criticalPathTest.delayed_task_id) }}</span> {{ predOf(criticalPathTest.delayed_task_id)?.task_name }} — +{{ criticalPathTest.delay_days }} working days on its calendar</dd>
-            <dt>Project finish</dt>
-            <dd><span class="code jump-code" @click="openDetail(criticalPathTest.finish_task_id)">{{ codeOf(criticalPathTest.finish_task_id) }}</span> {{ predOf(criticalPathTest.finish_task_id)?.task_name }}: {{ formatDate(criticalPathTest.finish_before) }} → {{ formatDate(criticalPathTest.finish_after) }}</dd>
-            <dt>Finish moved</dt>
-            <dd>
-              {{ cptDays(criticalPathTest.finish_delta_hrs) }} working days, expected {{ cptDays(criticalPathTest.expected_delta_hrs) }}
-              <span v-if="criticalPathTest.exact"> — exact</span>
-              <span v-else-if="!criticalPathTest.calendars_uniform"> — calendars differ along the path, so up to {{ cptDays(criticalPathTest.tolerance_hrs) }} days of calendar re-reading is allowed</span>
-            </dd>
-            <template v-if="!criticalPathTest.passed && criticalPathTest.absorbed_by_task_id != null">
-              <dt>Absorbed at</dt>
-              <dd><span class="code jump-code" @click="openDetail(criticalPathTest.absorbed_by_task_id)">{{ codeOf(criticalPathTest.absorbed_by_task_id) }}</span> {{ predOf(criticalPathTest.absorbed_by_task_id)?.task_name }} — the first activity along the path whose own finish moved less than the delay: look for a constraint, or a successor tied only by an SS link</dd>
-            </template>
-          </dl>
-        </div>
+    <CollapsibleSection class="health-section" v-if="criticalPathTest" ref="sec-cpt" :open="expanded.cpt" @toggle="toggle('cpt')">
+      <template #title>Critical Path Test <em :class="{ pass: criticalPathTest.passed }">({{ criticalPathTest.passed ? 'pass' : 'fail' }})</em></template>
+      <template #hint>{{ criticalPathTest.delay_days }} working days added to the first Longest Path activity with work left, then rescheduled: the project finish should move by the same amount (DCMA 12)</template>
+      <div class="cpt-card" :class="criticalPathTest.passed ? 'cpt-pass' : 'cpt-fail'">
+        <div class="cpt-verdict">{{ criticalPathTest.passed ? 'PASS' : 'FAIL' }}</div>
+        <dl class="cpt-facts">
+          <dt>Delayed</dt>
+          <dd><span class="code jump-code" @click="openDetail(criticalPathTest.delayed_task_id)">{{ codeOf(criticalPathTest.delayed_task_id) }}</span> {{ predOf(criticalPathTest.delayed_task_id)?.task_name }} — +{{ criticalPathTest.delay_days }} working days on its calendar</dd>
+          <dt>Project finish</dt>
+          <dd><span class="code jump-code" @click="openDetail(criticalPathTest.finish_task_id)">{{ codeOf(criticalPathTest.finish_task_id) }}</span> {{ predOf(criticalPathTest.finish_task_id)?.task_name }}: {{ formatDate(criticalPathTest.finish_before) }} → {{ formatDate(criticalPathTest.finish_after) }}</dd>
+          <dt>Finish moved</dt>
+          <dd>
+            {{ cptDays(criticalPathTest.finish_delta_hrs) }} working days, expected {{ cptDays(criticalPathTest.expected_delta_hrs) }}
+            <span v-if="criticalPathTest.exact"> — exact</span>
+            <span v-else-if="!criticalPathTest.calendars_uniform"> — calendars differ along the path, so up to {{ cptDays(criticalPathTest.tolerance_hrs) }} days of calendar re-reading is allowed</span>
+          </dd>
+          <template v-if="!criticalPathTest.passed && criticalPathTest.absorbed_by_task_id != null">
+            <dt>Absorbed at</dt>
+            <dd><span class="code jump-code" @click="openDetail(criticalPathTest.absorbed_by_task_id)">{{ codeOf(criticalPathTest.absorbed_by_task_id) }}</span> {{ predOf(criticalPathTest.absorbed_by_task_id)?.task_name }} — the first activity along the path whose own finish moved less than the delay: look for a constraint, or a successor tied only by an SS link</dd>
+          </template>
+        </dl>
       </div>
-    </section>
+    </CollapsibleSection>
 
     <!-- Out-of-sequence progress -->
-    <section class="health-section" ref="sec-oos">
-      <button class="section-head" @click="toggle('oos')">
-        <span class="section-title">Out-of-Sequence Progress <em>({{ outOfSequenceList.length }})</em></span>
-        <span class="section-hint">Progress the logic says could not have happened yet: started before an FS predecessor finished or an SS predecessor started, or finished before an FF predecessor finished</span>
-        <span class="chevron" :class="{ open: expanded.oos }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.oos" class="section-body">
-        <div v-if="outOfSequenceList.length === 0" class="empty-state">✓ All recorded progress respects the network logic.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Activity</th><th>Link</th><th>What happened</th><th>Predecessor</th><th class="num">Predecessor date</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="(r, i) in outOfSequenceList" :key="i" class="jump-row" title="Show details" @click="openDetail(r.activity.task_id)">
-              <td><span class="code">{{ r.activity.task_code }}</span><span class="tbl-name">{{ r.activity.task_name }}</span></td>
-              <td>{{ relTypeLabels[r.type] }}</td>
-              <td>{{ r.what }}</td>
-              <td><span class="code">{{ r.predecessor.task_code }}</span><span class="tbl-name">{{ r.predecessor.task_name }}</span></td>
-              <td class="num-cell">{{ r.predDate ? formatDate(r.predDate) : 'Not yet' }}</td>
-              <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.activity.task_id)">↗</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <CollapsibleSection class="health-section" ref="sec-oos" :open="expanded.oos" @toggle="toggle('oos')">
+      <template #title>Out-of-Sequence Progress <em>({{ outOfSequenceList.length }})</em></template>
+      <template #hint>Progress the logic says could not have happened yet: started before an FS predecessor finished or an SS predecessor started, or finished before an FF predecessor finished</template>
+      <div v-if="outOfSequenceList.length === 0" class="empty-state">✓ All recorded progress respects the network logic.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Activity</th><th>Link</th><th>What happened</th><th>Predecessor</th><th class="num">Predecessor date</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="(r, i) in outOfSequenceList" :key="i" class="jump-row" title="Show details" @click="openDetail(r.activity.task_id)">
+            <td><span class="code">{{ r.activity.task_code }}</span><span class="tbl-name">{{ r.activity.task_name }}</span></td>
+            <td>{{ relTypeLabels[r.type] }}</td>
+            <td>{{ r.what }}</td>
+            <td><span class="code">{{ r.predecessor.task_code }}</span><span class="tbl-name">{{ r.predecessor.task_name }}</span></td>
+            <td class="num-cell">{{ r.predDate ? formatDate(r.predDate) : 'Not yet' }}</td>
+            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.activity.task_id)">↗</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
 
     <!-- Resource coverage -->
-    <section class="health-section" v-if="data.project.has_resources" ref="sec-resources">
-      <button class="section-head" @click="toggle('resources')">
-        <span class="section-title">Missing Resources <em>({{ noResourceList.length }})</em></span>
-        <span class="section-hint">Incomplete task activities with no resource assigned</span>
-        <span class="chevron" :class="{ open: expanded.resources }">&rsaquo;</span>
-      </button>
-      <div v-if="expanded.resources" class="section-body">
-        <div v-if="noResourceList.length === 0" class="empty-state">Every incomplete activity has a resource assigned.</div>
-        <table v-else class="health-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="tg-th"></th></tr></thead>
-          <tbody>
-            <tr v-for="a in noResourceList.slice(0, rowLimit('noResourceList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-              <td class="code">{{ a.task_code }}</td>
-              <td class="name-cell">{{ a.task_name }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-            <tr v-if="noResourceList.length > rowLimit('noResourceList')" class="more-row"><td colspan="3"><button class="btn-tiny-light" @click.stop="showAllRows('noResourceList')">Show all {{ noResourceList.length }}</button></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <CollapsibleSection class="health-section" v-if="data.project.has_resources" ref="sec-resources" :open="expanded.resources" @toggle="toggle('resources')">
+      <template #title>Missing Resources <em>({{ noResourceList.length }})</em></template>
+      <template #hint>Incomplete task activities with no resource assigned</template>
+      <div v-if="noResourceList.length === 0" class="empty-state">Every incomplete activity has a resource assigned.</div>
+      <table v-else class="health-table">
+        <thead><tr><th>Code</th><th>Activity</th><th class="tg-th"></th></tr></thead>
+        <tbody>
+          <tr v-for="a in noResourceList.slice(0, rowLimit('noResourceList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
+            <td class="code">{{ a.task_code }}</td>
+            <td class="name-cell">{{ a.task_name }}</td>
+          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <tr v-if="noResourceList.length > rowLimit('noResourceList')" class="more-row"><td colspan="3"><button class="btn-tiny-light" @click.stop="showAllRows('noResourceList')">Show all {{ noResourceList.length }}</button></td></tr>
+        </tbody>
+      </table>
+    </CollapsibleSection>
 
     <!-- Shared drawer: audit an activity without leaving this tab; the ↗ controls
          (row icon or drawer button) are the intentional jump to the Gantt. -->
@@ -667,6 +582,7 @@ import type { CheckDef, CheckKey, CheckResult } from '../utils/healthChecks'
 import { SEVERITY_OPTIONS, buildProfileFile, normaliseCriteria, parseProfileFile, severityWeight, type CriteriaProfileMeta, type CriterionEntry, type CriterionSeverity } from '../utils/criteria'
 import { downloadJson } from '../utils/export'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
+import CollapsibleSection from './CollapsibleSection.vue'
 import rowLimitMixin from '../mixins/rowLimit'
 import type { Activity, MspOptions, Schedule, ScheduleOptions } from '../types/schedule'
 import type { Annotations } from '../utils/annotations'
@@ -699,7 +615,7 @@ interface ScorecardItem {
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { ActivityDetailDrawer },
+  components: { ActivityDetailDrawer, CollapsibleSection },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
@@ -982,7 +898,9 @@ export default defineComponent({
     openSection(key: SectionKey) {
       this.expanded[key] = true
       this.$nextTick(() => {
-        (this.$refs['sec-' + key] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        // The ref is the section component; its root element is what scrolls.
+        const section = this.$refs['sec-' + key] as { $el: HTMLElement } | undefined
+        section?.$el.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
     },
     resetConfig() {
