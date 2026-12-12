@@ -27,7 +27,12 @@
       </p>
 
       <div v-if="running" class="risk-running">
-        <span class="spinner"></span>{{ stage || 'Running the simulation…' }}
+        <span class="spinner"></span>
+        <div class="risk-running-body">
+          <span>{{ stage || 'Running the simulation…' }}</span>
+          <div class="risk-bar" role="progressbar" aria-label="Simulation progress (estimated)" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="runPct"><i :style="{ width: runPct + '%' }"></i></div>
+          <span class="risk-elapsed">{{ elapsed }} s elapsed · about {{ estimate }} s expected · the browser may pause while it works</span>
+        </div>
       </div>
       <p v-if="error" class="risk-error">{{ error }}</p>
 
@@ -143,15 +148,21 @@ export default defineComponent({
       high: 1.3,
       running: false,
       stage: '',
+      elapsed: 0,
+      timer: 0,
       error: null as string | null,
       result: null as QsraResult | null,
     }
   },
+  beforeUnmount() { window.clearInterval(this.timer) },
   computed: {
     support(): { ok: boolean; reason: string | null } { return scenarioSupport(this.data) },
     sampledEstimate(): number {
       return this.data.activities.filter(a => a.status !== 'TK_Complete' && a.task_type !== 'TT_LOE' && a.task_type !== 'TT_WBS' && a.remain_duration_hrs > 0).length
     },
+    // The run is one blocking call in the browser, so there is no true progress to report: the bar
+    // is elapsed time against the estimate, held below 100% until the result lands.
+    runPct(): number { return Math.min(95, Math.round((100 * this.elapsed) / Math.max(1, this.estimate))) },
     estimate(): number { return estimateSeconds(this.data.activities.length, this.iterations) },
     probabilityClass(): string {
       const p = this.result?.target.probability
@@ -206,11 +217,15 @@ export default defineComponent({
         return
       }
       this.running = true
+      this.elapsed = 0
+      const t0 = Date.now()
+      this.timer = window.setInterval(() => { this.elapsed = Math.round((Date.now() - t0) / 1000) }, 500)
       try {
         this.result = await runQsra(this.data, { iterations, seed, low, mode, high }, s => { this.stage = s })
       } catch (e) {
         this.error = (e as Error).message
       } finally {
+        window.clearInterval(this.timer)
         this.running = false
         this.stage = ''
       }
@@ -230,7 +245,12 @@ export default defineComponent({
 .risk-intro { font: var(--text-small); color: var(--ink-2); max-width: 78ch; }
 .risk-notice { margin: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--near); background: var(--near-soft, var(--near-tint)); border-radius: var(--radius-sm); font: var(--text-small); color: var(--ink); }
 .risk-running { display: flex; align-items: center; gap: var(--space-2); font: var(--text-small); color: var(--ink-2); padding: var(--space-4) 0; }
-.spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+.risk-running { align-items: flex-start; }
+.risk-running-body { display: flex; flex-direction: column; gap: 6px; flex: 1; max-width: 460px; }
+.risk-bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; }
+.risk-bar i { display: block; height: 100%; background: var(--accent); transition: width 0.5s linear; }
+.risk-elapsed { font: var(--text-micro); color: var(--ink-3); }
+.spinner { flex: none; margin-top: 2px; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .risk-error { margin: var(--space-3) 0; padding: 8px 12px; border: 1px solid var(--crit); background: var(--crit-tint); border-radius: var(--radius-sm); font: var(--text-small); color: var(--crit); }
 .risk-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }

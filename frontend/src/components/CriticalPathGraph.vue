@@ -930,7 +930,7 @@ export default defineComponent({
 
 /* Link type and lag stated on the edge, so the logic reads without hovering. */
 .edge-label-bg { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
-.edge-label { font-family: var(--font-mono); font-size: 9px; font-weight: 600; fill: var(--ink-2); }
+.edge-label { font-family: var(--font-mono); font-size: 10px; font-weight: 600; fill: var(--ink-2); }
 .edge-labels .dimmed { opacity: 0.25; }
 
 .scope-group { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 2px; }

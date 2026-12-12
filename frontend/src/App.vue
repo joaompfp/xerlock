@@ -67,7 +67,7 @@
             <XerlockMark :size="22" surface="var(--nav)" />
             <span>XERlock</span>
           </a>
-          <span class="sb-readonly" title="Reviews never change the file you loaded and nothing is stored. A working copy is a separate, derived file that you ask for.">source untouched</span>
+          <span class="sb-readonly" title="Reviews never change the file you loaded and nothing is stored. A working copy is a separate, derived file that you ask for.">read-only</span>
           <button class="sb-collapse" title="Hide the sidebar" aria-label="Hide the sidebar" @click="sidebarCollapsed = true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/></svg>
           </button>
@@ -1243,7 +1243,7 @@ th.num { text-align: right !important; }
 
 /* Metrics strip — one band with dividers, not seven separate cards */
 .project-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); background: var(--panel); border: 1px solid var(--gray-300); border-radius: var(--radius-md); font: var(--text-small); }
-.project-switch__label { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
+.project-switch__label { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
 .project-switch .btn-tiny-light.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 700; opacity: 1; }
 .project-switch__n { font-family: var(--font-mono); color: var(--ink-3); }
 .project-switch__hint { color: var(--ink-3); }
@@ -1352,8 +1352,8 @@ th.num { text-align: right !important; }
 .wbs-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--panel-2); border-bottom: 2px solid var(--line); font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); }
 .wbs-head-name { flex: 1; }
 .wbs-head .wbs-m { flex: none; text-align: right; }
-.wbs-head .wbs-m:nth-of-type(1) { width: 42px; }
-.wbs-head .wbs-m:nth-of-type(2) { width: 42px; }
+.wbs-head .wbs-m:nth-of-type(2) { width: 68px; } /* Critical: the name label is the 1st span */
+.wbs-head .wbs-m:nth-of-type(3) { width: 36px; }
 .wbs-head .wbs-date { width: 62px; }
 .wbs-prog-head { flex: none; width: 100px; text-align: right; }
 .wbs-tree { border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; }
@@ -1391,7 +1391,7 @@ th.num { text-align: right !important; }
    ACTVTYPE table — the tag says so at a glance, the tooltip spells it out. */
 .code-filter-group { position: relative; display: inline-flex; }
 .la-group { gap: 4px; }
-.code-filter-src { position: absolute; top: -5px; left: 7px; padding: 0 3px; font-family: var(--font-mono); font-size: 8px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gray-500); background: var(--white); line-height: 1; pointer-events: none; z-index: 1; max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.code-filter-src { position: absolute; top: -5px; left: 7px; padding: 0 3px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gray-500); background: var(--white); line-height: 1; pointer-events: none; z-index: 1; max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Small screens ────────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
@@ -1425,14 +1425,14 @@ th.num { text-align: right !important; }
 .sb-brand { display: flex; align-items: center; gap: 6px; padding: 14px 12px var(--space-3) var(--space-4); }
 .sb-logo { display: flex; align-items: center; gap: var(--space-2); color: var(--nav-ink); text-decoration: none; font-size: 16px; font-weight: 700; flex: none; }
 .sb-logo svg { color: var(--nav-ink); flex: none; }
-.sb-readonly { margin-left: auto; font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nav-ink-3); border: 1px solid var(--nav-line); border-radius: 4px; padding: 2px 4px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sb-readonly { margin-left: auto; font-family: var(--font-mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nav-ink-3); border: 1px solid var(--nav-line); border-radius: 4px; padding: 2px 4px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .sb-project { padding: 0 var(--space-4) var(--space-3); border-bottom: 1px solid var(--nav-line); }
 .sb-proj-name { font-size: 13px; font-weight: 600; color: var(--nav-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-proj-meta { font-family: var(--font-mono); font-size: 11px; color: var(--nav-ink-2); margin-top: 2px; }
 .sb-datadate { display: flex; align-items: center; gap: 6px; margin-top: var(--space-2); background: var(--nav-2); border-radius: var(--radius-sm); padding: 5px 8px; }
 .sb-datadate i { width: 6px; height: 6px; border-radius: 50%; background: var(--ms); flex: none; }
-.sb-datadate span { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.1em; color: var(--nav-ink-3); }
+.sb-datadate span { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--nav-ink-3); }
 .sb-datadate b { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--nav-ink); font-weight: 500; }
 
 .sb-collapse { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: var(--radius-sm); background: none; color: var(--nav-ink-3); cursor: pointer; padding: 0; }
@@ -1450,7 +1450,7 @@ th.num { text-align: right !important; }
 .sb-rail { position: fixed; left: 0; top: 0; bottom: 0; width: 28px; z-index: 30; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px; border: none; background: var(--nav); color: var(--nav-ink-2); cursor: pointer; }
 .sb-rail:hover { color: var(--nav-ink); background: var(--nav-2); }
 .sb-nav { flex: 1; padding: var(--space-2) var(--space-2); }
-.sb-group { font-family: var(--font-mono); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--nav-ink-3); padding: 10px var(--space-2) 4px; }
+.sb-group { font-family: var(--font-mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--nav-ink-3); padding: 10px var(--space-2) 4px; }
 .sb-item { display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left; background: none; border: none; border-radius: var(--radius-sm); padding: 6px 8px; cursor: pointer; font-size: 13px; color: var(--nav-ink-2); }
 .sb-item:hover { background: var(--nav-2); color: var(--nav-ink); }
 /* Active state is background + weight, not a left rail — one highlight convention. */
