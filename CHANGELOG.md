@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.37] - 2026-12-12
+
+### Added
+- **A developer-only way to load two test programmes from the server's disk.** Where
+  `XERLOCK_DEV_PROGRAMMES` names a local JSON file (outside the repository) with a `current` and a
+  `baseline` path, the "·" between the version and the licence, on the upload page and in the sidebar,
+  becomes a button that loads the current programme, loads the baseline into Compare and opens it. It is
+  inert everywhere else: the public site and the Docker image set no such variable, report "not
+  available", serve nothing, and the page is byte-identical. The endpoint serves only those two files (the
+  URL names a role, never a path), says `no-store`, and lists names, never paths. Tests: the endpoint
+  (off by default, only the two roles, a config that does not check out leaves it off, never cached),
+  the client, and a CI check that runs a second server with it on and one without.
+
+### Fixed
+- **A response can choose its own cache policy.** The server stamped `Cache-Control: no-cache` on every
+  response that was not a build asset, whatever it had set; it now keeps one already set.
+
 ## [1.19.36] - 2026-12-12
 
 ### Changed

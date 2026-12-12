@@ -49,7 +49,7 @@
       <!-- Appropriate Legal Notices (AGPL-3.0 s.0 and s.13) and the author attribution
            that NOTICE's s.7(b) term requires derivatives to keep. -->
       <p class="legal-notice">
-        XERlock <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">{{ appVersion }}</a> &middot; AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
+        XERlock <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">{{ appVersion }}</a> <DevDot :available="devAvailable" @load="$emit('dev-load')" /> AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
         <a href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">source</a>
       </p>
     </div>
@@ -59,6 +59,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import XerlockMark from './XerlockMark.vue'
+import DevDot from './DevDot.vue'
 import { timeAgo } from '../utils/format'
 
 /** The page before a file is open: the drop zone, the last file to reopen, the sample, the
@@ -66,7 +67,7 @@ import { timeAgo } from '../utils/format'
  *  it is handed (`file`), so the same rules apply to a pick and a drop. */
 export default defineComponent({
   name: 'UploadScreen',
-  components: { XerlockMark },
+  components: { XerlockMark, DevDot },
   props: {
     lastFile: { type: Object as PropType<{ filename: string; savedAt: number } | null>, default: null },
     loading: { type: Boolean, default: false },
@@ -77,6 +78,8 @@ export default defineComponent({
     appVersion: { type: String, required: true },
     releaseUrl: { type: String, required: true },
     /** 'hybrid' sends a .mpp to the server; 'local' never uploads anything. The privacy note says which. */
+    /** The server offers the developer-only test programmes: the dot after the version becomes a button. */
+    devAvailable: { type: Boolean, default: false },
     parserMode: { type: String as PropType<'hybrid' | 'local'>, required: true },
     /** False when this browser could not keep the last file (a private window, storage blocked). */
     lastFileKept: { type: Boolean, default: true },
@@ -86,6 +89,7 @@ export default defineComponent({
     sample: (_kind?: 'xml') => true,
     reopen: () => true,
     forget: () => true,
+    'dev-load': () => true,
   },
   data() {
     return { dragOver: false }

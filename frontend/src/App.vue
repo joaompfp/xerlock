@@ -12,7 +12,9 @@
       :release-url="releaseUrl"
       :parser-mode="parserMode"
       :last-file-kept="lastFileKept"
+      :dev-available="!!devProgrammes"
       @file="uploadFile"
+      @dev-load="loadDevProgrammes"
       @sample="loadSample"
       @reopen="reopenLastFile"
       @forget="forgetLastFile"
@@ -39,6 +41,8 @@
         :theme-options="themeOptions"
         :release-url="releaseUrl"
         :app-version="appVersion"
+        :dev-available="!!devProgrammes"
+        @dev-load="loadDevProgrammes"
         @collapse="sidebarCollapsed = true"
         @select="id => { selectTab(id); navOpen = false }"
         @export="runExport"
@@ -366,6 +370,7 @@ import { parseSchedule, prepareParser, PARSER_MODE } from './utils/parseSchedule
 import { ACCEPT, DROP_PROMPT, unsupportedFileMessage } from './utils/source'
 import { initialLoad, loadReducer, type LoadEvent } from './utils/loadMachine'
 import { APP_VERSION } from './utils/workingCopy'
+import { fetchDevProgrammes, loadDevProgrammes, type DevProgrammes } from './utils/devProgrammes'
 
 // Projects already opened in this browser (the first open starts on the review).
 const SEEN_KEY = 'schedule-app:seen-projects'
@@ -457,6 +462,7 @@ export default defineComponent({
       // The Health check view's score once it is open (it follows edits to targets and weights).
       liveHealthScore: null as number | null,
       exportState: 'idle' as 'idle' | 'working' | 'done',
+      devProgrammes: null as DevProgrammes | null,
       themeOptions: { light: 'Light', dark: 'Dark' } as Record<Theme, string>,
       compareDragOver: false,
     }
@@ -465,6 +471,8 @@ export default defineComponent({
   mounted() {
     // Standalone build: start loading Python now, while the user picks a file.
     prepareParser()
+    // The developer-only test programmes, when this server offers them (it does not, publicly).
+    fetchDevProgrammes().then(d => { this.devProgrammes = d })
     document.addEventListener('mousedown', this.onShellDocClick)
     window.addEventListener('keydown', this.onShellKey)
   },
@@ -640,23 +648,26 @@ export default defineComponent({
         this.dispatchCompare({ type: 'fail', run, message: 'Failed to parse: ' + (e as Error).message })
       }
     },
-    async uploadFile(file: File, project?: number) {
+    /** True when this file is now the open programme: false when it was refused, failed to read, or a later file replaced it. */
+    async uploadFile(file: File, project?: number): Promise<boolean> {
       const refused = unsupportedFileMessage(file.name)
-      if (refused) return this.failLoad(refused)
+      if (refused) { this.failLoad(refused); return false }
       const run = this.dispatchLoad({ type: 'start' })
       const stageTimer = setInterval(() => this.dispatchLoad({ type: 'tick', run }), 800)
       try {
         const parsed = await parseSchedule(file, text => this.dispatchLoad({ type: 'note', run, text }), project)
         // Another file was dropped while this one parsed: last drop wins, this result is stale.
-        if (this.load.run !== run) return
+        if (this.load.run !== run) return false
         this.activateData(parsed, file.name)
         this.currentFile = file
         const kept = await saveLastFile(file.name, parsed)
         this.lastFileKept = !!kept
         if (kept) this.lastFile = kept
         this.dispatchLoad({ type: 'succeed', run })
+        return true
       } catch (e) {
         this.dispatchLoad({ type: 'fail', run, message: `${(e as Error).message} — check the file is a P6 .xer export or a Microsoft Project XML or .mpp file, or try the sample project below.` })
+        return false
       } finally {
         clearInterval(stageTimer)
       }
@@ -676,6 +687,20 @@ export default defineComponent({
     },
     // A failure that happens before any parsing starts still goes through the machine,
     // so there is one place errors are shown.
+    // Developer-only: the current programme and its baseline from the server's disk, loaded the way a
+    // file the user picked is, and the comparison opened. See backend/devprogrammes.py.
+    async loadDevProgrammes() {
+      if (!this.devProgrammes) return
+      try {
+        const both = await loadDevProgrammes(this.devProgrammes, {
+          loadCurrent: file => this.uploadFile(file),
+          loadBaseline: file => this.uploadCompareFile(file),
+        })
+        if (both) this.selectTab('compare')
+      } catch (e) {
+        this.failLoad((e as Error).message)
+      }
+    },
     failLoad(message: string) {
       const run = this.dispatchLoad({ type: 'start' })
       this.dispatchLoad({ type: 'fail', run, message })
