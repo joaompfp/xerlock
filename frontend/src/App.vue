@@ -146,7 +146,7 @@
       </button>
 
       <div class="main">
-        <header class="topbar">
+        <header class="topbar" :class="{ 'topbar--canvas': CANVAS_TABS.includes(tab) }">
           <button class="nav-toggle" @click="navOpen = !navOpen" aria-controls="app-sidebar" :aria-expanded="navOpen ? 'true' : 'false'" aria-label="Navigation">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
           </button>
@@ -535,6 +535,7 @@ export default defineComponent({
       dismissedWarnings: [] as string[],
       theme: normaliseTheme(localStorage.getItem('schedule-app:theme')),
       jumpOrigin: null as string | null,
+      CANVAS_TABS: ['gantt', 'story'],
       tabLabels: { review: 'Review', gantt: 'Gantt chart', story: 'Critical path', table: 'Activity table', wbs: 'WBS tree', progress: 'Progress', health: 'Health check', risk: 'Risk simulation', whatif: 'What-if', workingcopy: 'Working copy', calendars: 'Calendars', tables: 'Raw tables', compare: 'Compare' } as Record<string, string>,
       // Three jobs, not one row of nine: the programme, the analysis of it, and the
       // audit of the file it came from.
@@ -1486,10 +1487,11 @@ th.num { text-align: right !important; }
 .views .section-full { width: auto; position: static; left: auto; right: auto; margin-left: 0; margin-right: 0; padding: 0; }
 .views .section-full:has(> .gantt-wrap) { margin-bottom: 0; }
 
-/* Wide screens have no top bar: the page is named by the highlighted sidebar item, and
-   the figures and exports live in the sidebar. Narrow screens keep it for the menu. */
+/* Wide screens name every page with its top bar except the two canvases (Gantt, critical
+   path), which need the height and are already named by the highlighted sidebar item.
+   Narrow screens keep it everywhere, for the menu button. */
 @media (min-width: 1101px) {
-  .topbar { display: none; }
+  .topbar--canvas { display: none; }
   .app-shell.sb-collapsed .sidebar { transform: translateX(-100%); }
   .app-shell.sb-collapsed .main { margin-left: 28px; }
 }

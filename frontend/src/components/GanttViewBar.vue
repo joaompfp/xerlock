@@ -9,7 +9,7 @@
       <button aria-label="Next view" class="vw-step" title="Next view" :disabled="!canStep(1)" @click="$emit('step', 1)">&rsaquo;</button>
     </template>
     <div class="vw-pop">
-      <button class="vw-open" :class="{ active: open }" :title="views.length ? 'Save or manage views' : 'Save this chart as a view'" @click="open = !open"><Icon name="bookmark" :size="14" /><span v-if="!views.length">Save view</span></button>
+      <button class="vw-open" :class="{ active: open }" :title="views.length ? 'Save or manage views' : 'Save this chart as a view'" :aria-label="views.length ? 'Save or manage views' : 'Save this chart as a view'" @click="open = !open"><Icon name="bookmark" :size="14" /></button>
       <div v-if="open" class="vw-panel popover popover-below popover-end">
         <form class="vw-row" @submit.prevent="save">
           <input v-model="draft" class="vw-name" placeholder="Name the current chart, e.g. Roof delay" maxlength="50" />
