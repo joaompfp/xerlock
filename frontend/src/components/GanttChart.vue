@@ -238,7 +238,6 @@
       <GanttPrintNotes v-if="printing" :notes="printNotes" />
     </div>
 
-
     <ActivityDetailDrawer
       :activity="selectedActivity"
       :lookup="actLookup"
@@ -270,7 +269,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import type { Activity, Schedule } from '../types/schedule'
-import { loadMarkup, saveMarkup, markupSpan, highlightColors, toggleMember, newMarkId, nextColor, MARK_COLORS, type Markup, type MarkColor, type TextBox } from '../utils/markup'
+import { loadMarkup, markupSpan, highlightColors, nextColor, type Markup, type MarkColor, } from '../utils/markup'
 import GanttToolbar, { type WbsAction } from './GanttToolbar.vue'
 import GanttLegend from './GanttLegend.vue'
 import GanttViewBar from './GanttViewBar.vue'
@@ -280,7 +279,6 @@ import GanttBackLayer from './GanttBackLayer.vue'
 import GanttFrontLayer from './GanttFrontLayer.vue'
 import GanttMarkerLines from './GanttMarkerLines.vue'
 import GanttPrintNotes from './GanttPrintNotes.vue'
-import { keyAction, nextActivityId } from '../utils/ganttKeys'
 import {
   isExpanded as isBranchOpen, toggle as toggleBranch, expandAll as expandAllBranches, collapseAll as collapseAllBranches,
   expandOneLevel as expandLevel, collapseOneLevel as collapseLevel,
@@ -289,20 +287,27 @@ import {
 import GanttTextBoxes from './GanttTextBoxes.vue'
 import GanttRowLabel from './GanttRowLabel.vue'
 import GanttRowBar from './GanttRowBar.vue'
-import { NO_SLIP, slipCellOf, type SlipCell } from '../utils/ganttSlip'
+import { activitySlip, wbsSlip, type SlipCell } from '../utils/ganttSlip'
+import { barTitle, milestoneTitle } from '../utils/ganttTitles'
 import { vFocus } from '../utils/directives'
-import { loadViews, saveViews, completeState, stepView, filterToView, filterFromView, loadProjectZoom, saveProjectZoom, type SavedView as NamedView, type ViewState } from '../utils/views'
-import { DEFAULT_CALLOUT, SEVERITY_LABELS, noteClass, visibleNotes, type Annotations, type CalloutOffset, type NoteStatus, type Severity } from '../utils/annotations'
+import viewsMixin from '../mixins/gantt/views'
+import { drag } from '../mixins/gantt/dragState'
+import zoomPanMixin from '../mixins/gantt/zoomPan'
+import selectionMixin from '../mixins/gantt/selection'
+import calloutsMixin from '../mixins/gantt/callouts'
+import printMixin from '../mixins/gantt/print'
+import markupMixin from '../mixins/gantt/markup'
+import { loadViews, loadProjectZoom, type SavedView as NamedView, } from '../utils/views'
+import { SEVERITY_LABELS, noteClass, visibleNotes, type Annotations, type NoteStatus, type Severity } from '../utils/annotations'
 import { emptyFilter, isFilterSet, matchesFilter, filterChips, emptyFilterHint, type GanttFilter } from '../utils/ganttFilter'
 import { formatDate, formatDateShort, formatHours, formatFloat, formatLag, statusLabel, isMilestone } from '../utils/format'
 
 import fullscreenMixin from '../mixins/fullscreen'
 import { relTypeLabel, cstrLabel, displayStart, displayEnd } from '../utils/p6'
-import { dateSlipDays, finishSlipDays } from '../utils/compareChecks'
-import { paperOrDefault, usableWidthPx, usableHeightPx } from '../utils/paper'
+import { usableHeightPx } from '../utils/paper'
 import {
   type Zoom,
-  timelineRange, unionRange, dayWidthFor, clampDayWidth, totalWidth,
+  timelineRange, unionRange, dayWidthFor, totalWidth,
   dateToX, yearTicks, monthTicks, monthBandTicks, weekTicks, dayTicks, weekendRects,
   rowsPerPrintPage, printPageRanges, zoomForDayWidth,
   type Tick,
@@ -312,102 +317,23 @@ import {
   activitiesByWbs, computeRollups, wbsParentMap, initialExpanded,
   isBasisCritical, classifyActivity, floatClass, buildActivityRow, buildRows, rowIndexByTaskId, buildLinks, progressPoints, type Link,
 } from '../utils/ganttRows'
-import { trackDrag } from '../utils/drag'
+import { } from '../utils/drag'
 import { visibleRowRange } from '../utils/virtual'
 import {
-  keyDateMarks, periodBands, layoutHeaderLabels, labelWidth, calloutAnchorX, slipArrows, callouts,
-  type KeyDateMark, type PeriodBand, type SlipArrow, type Callout, type CalloutDrag,
+  keyDateMarks, periodBands, layoutHeaderLabels, labelWidth, calloutAnchorX, 
+  type KeyDateMark, type PeriodBand, type CalloutDrag,
 } from '../utils/ganttOverlays'
 import IconChevron from './IconChevron.vue'
+import {
+  LABEL_COL_WIDTH_DEFAULT, isNarrow, labelColMax, HEADER_BASE, LANE_HEIGHT, ROW_HEIGHT, DD_CHIP_WIDTH,
+  PRINT_BUFFER_PX, PRINT_TITLE_HEIGHT, loadSavedView, 
+  type LinksScope, type GridPage,
+} from '../utils/ganttLayout'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
-
-const LABEL_COL_WIDTH_DEFAULT = 428
-// On a phone the activity column holds code and name only (the date and float cells are
-// hidden), at about two fifths of the width, so the timeline beside it is visible.
-const NARROW_MAX = 700
-const isNarrow = () => window.innerWidth <= NARROW_MAX
-const LABEL_COL_MIN = 200
-const labelColMin = () => (isNarrow() ? 110 : LABEL_COL_MIN)
-// Long activity names need room; the cap leaves a fifth of the window for the bars.
-const labelColMax = () => Math.max(700, Math.floor(window.innerWidth * 0.8))
-const HEADER_BASE = 56
-const LANE_HEIGHT = 17
-const ROW_HEIGHT = 26
-// The data-date badge in the header ("02 Mar · data date"): its width, to keep month labels clear of it.
-const DD_CHIP_WIDTH = 124
-// 15px safety buffer: tuned against this chart's printed output (see utils/paper.ts).
-const PRINT_BUFFER_PX = 15
-// The title line above each printed sheet's grid: its height plus margin (see .print-title).
-const PRINT_TITLE_HEIGHT = 24
-function paperUsableWidthPx(key: string): number {
-  return usableWidthPx(key, PRINT_BUFFER_PX)
-}
-const VIEW_STORAGE_KEY = 'schedule-app:gantt-view'
-
-type LinksScope = 'critical' | 'all'
-
-/** View settings persisted to localStorage. */
-interface SavedView {
-  zoom?: Zoom
-  criticalBasis?: CriticalBasis
-  showLinks?: boolean
-  linksScope?: LinksScope
-  showProgressLine?: boolean
-  showMarkup?: boolean
-  showSlipArrows?: boolean
-  labelColWidth?: number
-  dayWidthOverride?: number | null
-  printPaperSize?: string
-}
-
-interface GridPage {
-  screen: boolean
-  /** Index of the page's first row in `rows`: row positions on the page count from it. */
-  start: number
-  /** The rows drawn, `rows[from..to)`: the sheet's rows when printing; on screen, those
-   *  in view plus a margin, so a long schedule draws a few dozen rows, not thousands. */
-  from: number
-  to: number
-  rows: Row[]
-  bodyHeight: number
-  /** Where the frozen header and label column sit (the scroll offsets on screen). */
-  top: number
-  left: number
-}
-
-/** Drag bookkeeping kept off the reactive state (Vue does not proxy `_`-prefixed data). */
-interface DragState {
-  _onDocMousedown: (e: MouseEvent) => void
-  /** Ends the drag in progress, if any (see utils/drag). */
-  _stopDrag: (() => void) | null
-  _resizeObserver: ResizeObserver | null
-  _fittedDayWidth?: number
-  _fillViewport: () => void
-}
-function drag(vm: object): DragState {
-  return vm as DragState
-}
-
-function loadSavedView(): SavedView {
-  try {
-    const raw = localStorage.getItem(VIEW_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
-
-function saveView(view: SavedView): void {
-  try {
-    localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(view))
-  } catch {
-    // localStorage unavailable (private browsing, quota) — view just won't persist.
-  }
-}
 
 export default defineComponent({
   name: 'GanttChart',
-  mixins: [fullscreenMixin],
+  mixins: [fullscreenMixin, viewsMixin, zoomPanMixin, selectionMixin, calloutsMixin, printMixin, markupMixin],
   components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes, GanttRowLabel, GanttRowBar, GanttBackLayer, GanttFrontLayer, GanttMarkerLines, GanttPrintNotes },
   directives: { focus: vFocus },
   props: {
@@ -484,7 +410,7 @@ export default defineComponent({
     }
   },
   mounted() {
-    window.addEventListener('keydown', this.onKeydown)
+    window.addEventListener('keydown', this.onKeydown as (e: KeyboardEvent) => void)
     const scrollEl = this.$refs.scrollEl as HTMLElement
     this.viewportH = scrollEl.clientHeight || this.viewportH
     // The viewport fills the window below the controls: measured, not a guessed
@@ -530,7 +456,7 @@ export default defineComponent({
   beforeUnmount() {
     window.removeEventListener('resize', drag(this)._fillViewport)
     document.removeEventListener('mousedown', drag(this)._onDocMousedown)
-    window.removeEventListener('keydown', this.onKeydown)
+    window.removeEventListener('keydown', this.onKeydown as (e: KeyboardEvent) => void)
     drag(this)._stopDrag?.()
     drag(this)._resizeObserver?.disconnect()
   },
@@ -909,19 +835,10 @@ export default defineComponent({
     ddX(pg: GridPage): number | null {
       return pg.screen ? this.dataDateX : this.printDataDateX
     },
-    slipCell(a: Activity): SlipCell {
-      const b = this.baselineByCode?.get(a.task_code)
-      if (!b) return { text: 'new', cls: 'slip-new', title: 'Not in the compared schedule' }
-      const d = finishSlipDays(a, b)
-      return d === null ? NO_SLIP : slipCellOf(d, formatDateShort(displayEnd(b)), 'Finish')
-    },
     // A WBS row's finish is the latest finish under it, as shown in its Finish cell; it is
     // measured against the latest compared finish of the same activities.
-    wbsSlipCell(row: WbsRow): SlipCell {
-      if (!row.finish) return NO_SLIP
-      if (!row.baseFinish) return { text: 'new', cls: 'slip-new', title: 'None of these activities is in the compared schedule' }
-      return slipCellOf(dateSlipDays(row.finish, row.baseFinish), formatDateShort(row.baseFinish.toISOString()), 'Latest finish')
-    },
+    slipCell(a: Activity): SlipCell { return activitySlip(a, this.baselineByCode) },
+    wbsSlipCell(row: WbsRow): SlipCell { return wbsSlip(row) },
     ghostFor(a: Activity): { x: number | null; w: number; label: string } | null {
       if (!this.showBaseline || !this.baselineByCode) return null
       const b = this.baselineByCode.get(a.task_code)
@@ -953,280 +870,13 @@ export default defineComponent({
       else if (action === 'expand-level') this.expandOneLevel()
       else this.expandAll()
     },
-    selectActivity(a: Activity) {
-      const wasSelected = this.selectedTaskId === a.task_id
-      this.selectedTaskId = wasSelected ? null : a.task_id
-      if (!wasSelected) {
-        this.$nextTick(() => this.scrollToActivity(a.task_id))
-      }
-    },
-    // Defers a scrollTo past two animation frames. Chromium can leave
-    // position:sticky elements mis-computed if scrollLeft/scrollTop are set
-    // right alongside a reactive DOM mutation (e.g. the .selected class toggle
-    // that triggers this scroll) — two rAFs guarantee a real layout+paint has
-    // settled first. Cheap enough that it's used for every programmatic scroll.
-    deferredScrollTo(el: HTMLElement, opts: ScrollToOptions) {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          el.scrollTo(opts)
-        })
-      })
-    },
-    scrollToActivity(taskId: number | null) {
-      const idx = taskId == null ? undefined : this.rowIndexByTaskId.get(taskId)
-      const el = this.$refs.scrollEl as HTMLElement | undefined
-      if (idx === undefined || !el) return
-      const row = this.rows[idx]
-      const top = Math.max(0, idx * ROW_HEIGHT - el.clientHeight / 2)
-      let left = el.scrollLeft
-      if (row && row.type === 'activity') {
-        left = Math.max(0, row.x - el.clientWidth / 2 + this.labelColWidth)
-      }
-      this.deferredScrollTo(el, { top, left, behavior: 'smooth' })
-    },
-    // What a key means is utils/ganttKeys; this carries the action out.
-    onKeydown(e: KeyboardEvent) {
-      // Only when this tab is actually on screen (tabs stay mounted via v-show).
-      if (!this.$el || this.$el.offsetParent === null) return
-      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')
-      const action = keyAction(e, { typing, hasSelection: this.selectedTaskId != null, isolating: this.isolationActive })
-      if (!action) return
-      // Escape only gives way to the chart's own state; every other key is the chart's, so the page
-      // must not also act on it (scroll, type a slash, zoom the browser).
-      if (action.type !== 'deselect' && action.type !== 'exit-isolation') e.preventDefault()
-      switch (action.type) {
-        case 'deselect': this.selectedTaskId = null; break
-        case 'exit-isolation': this.exitIsolation(); break
-        case 'focus-filter': (this.$el.querySelector('.filter-input') as HTMLElement | null)?.focus(); break
-        case 'move': this.moveSelection(action.dir); break
-        case 'pan': {
-          const el = this.$refs.scrollEl as HTMLElement | undefined
-          if (el) el.scrollLeft += action.fraction * el.clientWidth
-          break
-        }
-        case 'zoom': action.dir > 0 ? this.zoomIn() : this.zoomOut(); break
-      }
-    },
-    // ↑/↓ walk the visible activity rows (skipping WBS headers); the drawer follows.
-    moveSelection(dir: number) {
-      const next = nextActivityId(this.rows, this.selectedTaskId, dir)
-      if (next === null) return
-      this.selectedTaskId = next
-      this.$nextTick(() => this.scrollToActivity(next))
-    },
-    clearFilters() {
-      this.filterCollapsed = new Set()
-      // Reseeds one '' entry per code category — an undefined v-model renders the select blank.
-      this.filter = emptyFilter(this.data.project.activity_code_types)
-      this.isolatedIds = null
-    },
-    isolateSelected() {
-      if (this.selectedTaskId == null) return
-      this.isolatedIds = new Set([this.selectedTaskId])
-      this.$nextTick(() => this.scrollToActivity(this.selectedTaskId))
-    },
-    exitIsolation() {
-      const keep = this.selectedTaskId
-      this.isolatedIds = null
-      // Re-reveal the activity we were parked on so the exit doesn't strand the
-      // selection under a collapsed WBS branch.
-      if (keep != null) this.revealAndSelect(keep)
-    },
-    scrollToToday() {
-      const el = this.$refs.scrollEl as HTMLElement | undefined
-      if (this.todayX === null || !el) return
-      this.deferredScrollTo(el, { left: Math.max(0, this.todayX - el.clientWidth / 2), behavior: 'smooth' })
-    },
-    printGantt() {
-      // Auto-fit width: rather than visually shrinking the rendered canvas (tried and
-      // reverted — CSS transform doesn't reliably interact with this app's absolutely-
-      // positioned rows/links under print pagination, see the print CSS comment below),
-      // temporarily set an EXACT continuous day-width (the same dayWidthOverride
-      // mechanism ctrl+scroll zoom already uses) so the timeline fills the selected
-      // paper's usable width precisely — no clipping, no wasted margin, no new
-      // rendering path to distrust.
-      const days = Math.max(1, (this.rangeEnd.getTime() - this.rangeStart.getTime()) / 86400000)
-      const target = paperUsableWidthPx(this.printPaperSize) - this.labelColWidth
-      const fitDayWidth = clampDayWidth(target / days)
-      const prevOverride = this.dayWidthOverride
-      this.dayWidthOverride = fitDayWidth
-      this.printing = true
-      const pageCss = paperOrDefault(this.printPaperSize).pageCss
-      const styleTag = document.createElement('style')
-      styleTag.textContent = `@page { size: ${pageCss} landscape; margin: 10mm; }`
-      document.head.appendChild(styleTag)
-      const restore = () => {
-        this.printing = false
-        this.dayWidthOverride = prevOverride
-        styleTag.remove()
-      }
-      window.addEventListener('afterprint', restore, { once: true })
-      // Wait for Vue to re-render at the fitted width (and the browser to lay it out)
-      // before the print dialog captures the page.
-      this.$nextTick(() => requestAnimationFrame(() => window.print()))
-    },
-    hlClass(row: Row): string | string[] {
-      if (!this.hlColors.size) return ''
-      if (row.type === 'wbs') return 'hl-dim'
-      const c = this.hlColors.get(row.activity.task_code)
-      return c ? ['hl', 'mk-' + c] : 'hl-dim'
-    },
-    newGroup(label: string, codes: string[]) {
-      // Teal first: rose sits too close to the critical red to lead.
-      const color = MARK_COLORS[(this.markup.groups.length + 1) % MARK_COLORS.length]
-      this.showMarkup = true
-      this.setMarkup({ ...this.markup, groups: [...this.markup.groups, { id: newMarkId(), label, color, on: true, codes }] })
-    },
-    onHighlightPick(e: Event) {
-      const sel = e.target as HTMLSelectElement
-      const a = this.selectedActivity
-      if (a && sel.value === '__new') this.newGroup(`Highlight ${this.markup.groups.length + 1}`, [a.task_code])
-      else if (a && sel.value) {
-        this.setMarkup({ ...this.markup, groups: this.markup.groups.map(g => (g.id === sel.value ? toggleMember(g, a.task_code) : g)) })
-      }
-      sel.value = ''
-    },
-    saveTraceAsGroup() {
-      if (!this.isolatedIds) return
-      const codes = [...this.isolatedIds].map(id => this.actLookup.get(id)?.task_code).filter((c): c is string => !!c)
-      this.newGroup(`Chain ${this.markup.groups.length + 1}`, codes)
-    },
-    // ── Saved views ──────────────────────────────────────────────────────
-    captureView(): ViewState {
-      const el = this.$refs.scrollEl as HTMLElement | undefined
-      const left = el ? el.scrollLeft : 0
-      const leftDay = new Date(this.rangeStart.getTime() + (left / this.dayWidth) * 86400000)
-      const top = el ? Math.floor(el.scrollTop / ROW_HEIGHT) : 0
-      const codeOf = (id: number) => this.actLookup.get(id)?.task_code
-      return {
-        zoom: this.zoom, dayWidthOverride: this.dayWidthOverride, criticalBasis: this.criticalBasis,
-        showLinks: this.showLinks, linksScope: this.linksScope, showProgressLine: this.showProgressLine,
-        showBaseline: this.showBaseline, showMarkup: this.showMarkup, showSlipArrows: this.showSlipArrows,
-        ...filterToView(this.filter),
-        isolatedCodes: this.isolatedIds ? [...this.isolatedIds].map(codeOf).filter((c): c is string => !!c) : null,
-        expandedWbs: [...this.expandedWbs], filterCollapsed: [...this.filterCollapsed],
-        groupsOn: this.markup.groups.filter(g => g.on).map(g => g.id),
-        leftDate: leftDay.toISOString(),
-        topRowKey: this.rows[top]?.key ?? null,
-      }
-    },
-    applyView(id: string) {
-      const v = this.views.find(x => x.id === id)
-      if (!v) return
-      const s = completeState(v.state, this.captureView())
-      this.zoom = s.zoom as Zoom
-      this.dayWidthOverride = s.dayWidthOverride
-      this.criticalBasis = s.criticalBasis as CriticalBasis
-      this.showLinks = s.showLinks
-      this.linksScope = s.linksScope as LinksScope
-      this.showProgressLine = s.showProgressLine
-      this.showBaseline = s.showBaseline
-      this.showMarkup = s.showMarkup
-      this.showSlipArrows = s.showSlipArrows
-      this.filter = filterFromView(s, this.data.project.activity_code_types)
-      if (s.isolatedCodes) {
-        const want = new Set(s.isolatedCodes)
-        this.isolatedIds = new Set(this.data.activities.filter(a => want.has(a.task_code)).map(a => a.task_id))
-      } else {
-        this.isolatedIds = null
-      }
-      this.expandedWbs = new Set(s.expandedWbs)
-      this.filterCollapsed = new Set(s.filterCollapsed)
-      if (this.markup.groups.some(g => g.on !== s.groupsOn.includes(g.id))) {
-        this.setMarkup({ ...this.markup, groups: this.markup.groups.map(g => ({ ...g, on: s.groupsOn.includes(g.id) })) })
-      }
-      this.currentViewId = id
-      // Scroll once the new zoom and rows have rendered.
-      this.$nextTick(() => requestAnimationFrame(() => {
-        const el = this.$refs.scrollEl as HTMLElement | undefined
-        if (!el) return
-        const x = s.leftDate ? this.dateToX(s.leftDate) : null
-        if (x !== null) el.scrollLeft = Math.max(0, x)
-        const i = s.topRowKey ? this.rows.findIndex(r => r.key === s.topRowKey) : -1
-        el.scrollTop = i > 0 ? i * ROW_HEIGHT : 0
-      }))
-    },
-    stepViews(dir: 1 | -1) {
-      const v = stepView(this.views, this.currentViewId, dir)
-      if (v) this.applyView(v.id)
-    },
-    setViews(views: NamedView[]) {
-      this.views = views
-      saveViews(this.data.project.proj_short_name, views)
-    },
-    saveNamedView(name: string) {
-      const v: NamedView = { id: newMarkId(), name, savedAt: Date.now(), state: this.captureView() }
-      this.setViews([...this.views, v])
-      this.currentViewId = v.id
-    },
-    updateView(id: string) {
-      this.setViews(this.views.map(v => (v.id === id ? { ...v, savedAt: Date.now(), state: this.captureView() } : v)))
-      this.currentViewId = id
-    },
-    renameView(id: string, name: string) {
-      if (!name.trim()) return
-      this.setViews(this.views.map(v => (v.id === id ? { ...v, name: name.trim() } : v)))
-    },
-    removeView(id: string) {
-      this.setViews(this.views.filter(v => v.id !== id))
-      if (this.currentViewId === id) this.currentViewId = null
-    },
-    // ── Free text boxes ──────────────────────────────────────────────────
-    addTextBox() {
-      const el = this.$refs.scrollEl as HTMLElement | undefined
-      const x = (el ? el.scrollLeft + (el.clientWidth - this.labelColWidth) / 3 : 0)
-      const y = (el ? el.scrollTop : 0) + 2 * ROW_HEIGHT
-      const t: TextBox = { id: newMarkId(), at: this.xToIso(x), y, text: '', color: 'slate' }
-      this.showMarkup = true
-      this.setMarkup({ ...this.markup, texts: [...this.markup.texts, t] })
-      this.editingTextId = t.id
-    },
-    xToIso(x: number): string {
-      return new Date(this.rangeStart.getTime() + (x / this.dayWidth) * 86400000).toISOString()
-    },
-    patchText(id: string, patch: Partial<TextBox>) {
-      this.setMarkup({ ...this.markup, texts: this.markup.texts.map(t => (t.id === id ? { ...t, ...patch } : t)) })
-    },
-    removeText(id: string) {
-      this.setMarkup({ ...this.markup, texts: this.markup.texts.filter(t => t.id !== id) })
-    },
     nextColor,
-    setMarkup(m: Markup) {
-      // Adding a key date or period while the layer is hidden would look like nothing happened.
-      const count = (x: Markup) => x.keyDates.length + x.periods.length
-      if (count(m) > count(this.markup)) this.showMarkup = true
-      this.markup = m
-      saveMarkup(this.data.project.proj_short_name, m)
-    },
-    persistView() {
-      if (!this.printing) {
-        saveProjectZoom(this.data.project.proj_short_name, { zoom: this.zoom, dayWidthOverride: this.dayWidthOverride })
-      }
-      saveView({
-        zoom: this.zoom,
-        criticalBasis: this.criticalBasis,
-        showLinks: this.showLinks,
-        linksScope: this.linksScope,
-        showProgressLine: this.showProgressLine,
-        showMarkup: this.showMarkup,
-        showSlipArrows: this.showSlipArrows,
-        // The phone width is the screen's, not a preference: keep the one saved before.
-        labelColWidth: isNarrow() ? loadSavedView().labelColWidth : this.labelColWidth,
-        dayWidthOverride: this.dayWidthOverride,
-        printPaperSize: this.printPaperSize,
-      })
-    },
-    barTitle(a: Activity): string {
-      return `${a.task_code} — ${a.task_name}\n${formatDate(displayStart(a))} → ${formatDate(displayEnd(a))}\n` +
-        `Duration: ${formatHours(a.duration_hrs, a.calendar_hrs_per_day)} · Float: ${formatFloat(a.total_float_hrs, a.calendar_hrs_per_day)} · ${a.pct_complete}% complete`
-    },
-    milestoneTitle(a: Activity): string {
-      return `${a.task_code} — ${a.task_name}\n${formatDate(displayStart(a))}\nFloat: ${formatFloat(a.total_float_hrs, a.calendar_hrs_per_day)}`
-    },
     // Same 0h / negative / ≤80h(10d) severity bands used everywhere else in the app,
     // applied to the whole stat tile so float is legible without reading the number.
     formatDate,
     formatDateShort,
+    barTitle,
+    milestoneTitle,
     formatLag,
     formatHours,
     formatFloat,
@@ -1236,171 +886,11 @@ export default defineComponent({
     displayStart,
     displayEnd,
     severityLabel(s: Severity): string { return SEVERITY_LABELS[s] },
-    // Selects a predecessor/successor from the detail panel: expands every WBS
-    // ancestor so the row actually renders (it may be tucked under a collapsed
-    // branch, or hidden by an active filter), then scrolls to it.
-    revealAndSelect(taskId: number) {
-      const a = this.actLookup.get(taskId)
-      if (!a) return
-      if (this.isolationActive) {
-        // Chain tracing: clicking a predecessor/successor ADDS it to the traced set and
-        // walks the selection onto it, growing the chain one link at a time.
-        const next = new Set(this.isolatedIds)
-        next.add(taskId)
-        this.isolatedIds = next
-        this.selectedTaskId = taskId
-        this.$nextTick(() => this.scrollToActivity(taskId))
-        return
-      }
-      if (this.isFilterActive) this.clearFilters()
-      const toExpand = new Set(this.expandedWbs)
-      let cur: number | null = a.wbs_id
-      while (cur != null) {
-        toExpand.add(cur)
-        cur = this.wbsParentOf.get(cur) ?? null
-      }
-      this.expandedWbs = toExpand
-      this.selectedTaskId = taskId
-      this.$nextTick(() => this.scrollToActivity(taskId))
-    },
 
-    // ── Zoom (presets + continuous) ──────────────────────────────────────
-    selectZoomPreset(z: Zoom) {
-      this.zoom = z
-      this.dayWidthOverride = null
-    },
-    setDayWidth(v: number) {
-      this.dayWidthOverride = clampDayWidth(v)
-    },
-    zoomIn() {
-      this.setDayWidth(this.dayWidth * 1.3)
-    },
-    zoomOut() {
-      this.setDayWidth(this.dayWidth / 1.3)
-    },
-    fitToWidth() {
-      const el = this.$refs.scrollEl as HTMLElement | undefined
-      // Hidden (another tab is open): no width to fit to.
-      if (!el || !el.clientWidth) return
-      const availableWidth = Math.max(100, el.clientWidth - this.labelColWidth)
-      const totalDays = Math.max(1, (this.rangeEnd.getTime() - this.rangeStart.getTime()) / 86400000)
-      this.setDayWidth(availableWidth / totalDays)
-      drag(this)._fittedDayWidth = this.dayWidth
-    },
-    onWheel(e: WheelEvent) {
-      if (!e.ctrlKey && !e.metaKey) return
-      e.preventDefault()
-      const el = this.$refs.scrollEl as HTMLElement | undefined
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      const viewportX = e.clientX - rect.left
-      const contentXOld = el.scrollLeft + viewportX - this.labelColWidth
-      const dateDays = contentXOld / this.dayWidth
-      const factor = Math.exp(-e.deltaY * 0.0015)
-      this.setDayWidth(this.dayWidth * factor)
-      // Chromium can leave position:sticky elements mis-computed if scrollLeft is
-      // reassigned in the same tick as the content-width change that just happened
-      // (grid-template-columns resize from the new dayWidth). Deferring past two
-      // animation frames guarantees a real layout+paint has settled first.
-      this.$nextTick(() => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            const contentXNew = dateDays * this.dayWidth
-            el.scrollLeft = Math.max(0, contentXNew - viewportX + this.labelColWidth)
-          })
-        })
-      })
-    },
-
-    // ── Pan (drag on the timeline; native scrollbars still work too) ────
-    onScroll(e: Event) {
-      const target = e.target as HTMLElement
-      this.scrollLeftPx = target.scrollLeft
-      this.scrollTopPx = target.scrollTop
-    },
     // ── Note callouts ────────────────────────────────────────────────────
     calloutAnchorX,
-    slipArrowsOf(pg: GridPage): SlipArrow[] {
-      if (!this.showSlip || !this.showSlipArrows || !this.baselineByCode) return []
-      return slipArrows(pg.rows, this.baselineByCode, this.dateToX, ROW_HEIGHT)
-    },
-    // Callouts are screen-only: on paper a note is a numbered marker (printNotes).
-    calloutsOf(pg: GridPage): Callout[] {
-      return pg.screen ? callouts(pg.rows, this.shownNotes, this.calloutDrag, ROW_HEIGHT) : []
-    },
-    toggleCallout(taskId: number) {
-      const open = !!this.annotations[taskId]?.callout
-      this.$emit('callout', taskId, open ? null : { ...DEFAULT_CALLOUT })
-    },
-    onCalloutDragStart(e: MouseEvent, c: Callout) {
-      if (e.button !== 0) return
-      e.preventDefault()
-      this.calloutDrag = { id: c.id, dx0: c.dx, dy0: c.dy, dx: c.dx, dy: c.dy }
-      const d = this.calloutDrag
-      this.startDrag(e, (mx, my) => {
-        d.dx = d.dx0 + mx
-        d.dy = d.dy0 + my
-      }, () => {
-        if (d.dx !== d.dx0 || d.dy !== d.dy0) {
-          const moved: CalloutOffset = { dx: d.dx, dy: d.dy }
-          this.$emit('callout', d.id, moved)
-        }
-        this.calloutDrag = null
-      })
-    },
 
-    // One drag at a time, followed on the window until release (utils/drag).
-    startDrag(e: MouseEvent, onMove: (dx: number, dy: number) => void, onEnd: () => void) {
-      drag(this)._stopDrag?.()
-      drag(this)._stopDrag = trackDrag(e, onMove, () => {
-        drag(this)._stopDrag = null
-        onEnd()
-      })
-    },
 
-    onPanStart(e: MouseEvent) {
-      if (e.button !== 0) return
-      const target = e.target as Element
-      if (target.closest('.g-label') || target.closest('.g-resize-handle')) return
-      this.panning = true
-      // The handler is bound on the scroll element itself, so the ref is mounted.
-      const el = this.$refs.scrollEl as HTMLElement
-      const left0 = el.scrollLeft
-      const top0 = el.scrollTop
-      this.startDrag(e, (dx, dy) => {
-        el.scrollLeft = left0 - dx
-        el.scrollTop = top0 - dy
-      }, () => { this.panning = false })
-    },
-
-    // ── Resizable label column ───────────────────────────────────────────
-    onResizeStart(e: MouseEvent) {
-      e.preventDefault()
-      this.resizing = true
-      const w0 = this.labelColWidth
-      this.startDrag(e, dx => {
-        this.labelColWidth = Math.min(labelColMax(), Math.max(labelColMin(), w0 + dx))
-      }, () => {
-        this.resizing = false
-        this.persistView()
-      })
-    },
-    // Double-click on the column edge: widen (or narrow) it to the longest name on screen.
-    fitLabelColumn() {
-      const names = (this.$el as HTMLElement).querySelectorAll<HTMLElement>('.g-label .g-act-name, .g-label .g-wbs-name')
-      if (!names.length) return
-      // Measure the text itself: an element that already fits reports no overflow, and the
-      // fit must be able to narrow the column as well as widen it.
-      const ctx = document.createElement('canvas').getContext('2d')
-      if (!ctx) return
-      let slack = -Infinity
-      for (const n of names) {
-        ctx.font = getComputedStyle(n).font
-        slack = Math.max(slack, Math.ceil(ctx.measureText(n.textContent || '').width) - n.clientWidth)
-      }
-      this.labelColWidth = Math.min(labelColMax(), Math.max(labelColMin(), this.labelColWidth + slack + 2))
-      this.persistView()
-    },
   },
 })
 </script>
@@ -1409,7 +899,6 @@ export default defineComponent({
 .gantt-wrap { border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; background: var(--white); margin-bottom: 0; box-shadow: 0 1px 3px rgba(28,25,23,0.06); font-family: var(--font-ui); }
 .gantt-wrap.is-fullscreen { border-radius: 0; display: flex; flex-direction: column; height: 100vh; }
 .gantt-wrap.is-fullscreen .gantt-body { flex: 1; min-height: 0; display: flex; }
-
 
 .gantt-wrap.is-fullscreen .gantt-scroll { flex: 1; height: auto !important; max-height: none; }
 
@@ -1448,7 +937,6 @@ export default defineComponent({
 .gantt-grid { display: grid; grid-template-rows: 56px; grid-auto-rows: 26px; position: relative; }
 
 
-
 .hl-pick { margin-left: 6px; font: var(--text-small); padding: 3px 6px; }
 .isolation-save { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
 
@@ -1457,12 +945,9 @@ export default defineComponent({
 
 
 
-
-
 .g-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); z-index: 6; background: var(--white); }
 .g-empty-title { font: var(--text-h3); color: var(--ink); margin: 0; }
 .g-empty-sub { font: var(--text-small); color: var(--gray-700); margin: 0; }
-
 
 
 
@@ -1473,7 +958,6 @@ export default defineComponent({
 
 /* Duration/float lead the grid — the two numbers a reviewer needs first, sized to read
    at a glance instead of buried in an inline sentence. */
-
 
 .print-title { display: none; }
 

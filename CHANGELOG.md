@@ -4,6 +4,20 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.34] - 2026-12-12
+
+### Changed
+- **`GanttChart.vue` is 49 KB, from 100 KB this morning.** What the chart does is now in six mixins under
+  `mixins/gantt/`, one per responsibility: `views` (capturing, applying, naming and stepping saved views),
+  `zoomPan` (scale, fit, wheel, drag to pan, resize the label column), `selection` (selecting, revealing,
+  keyboard), `markup` (highlight groups and text boxes), `callouts` (note callouts and slip arrows) and
+  `print`. Each declares in a typed `Host` interface what it needs from the chart, which TypeScript
+  checks the chart satisfies. The sizes, saved preferences and page type moved to `utils/ganttLayout.ts`,
+  the slip cells and hover texts became pure functions (`ganttSlip`, `ganttTitles`, 7 new tests).
+  No visible change: 18 of 20 screenshots are pixel-identical in two runs (the zoom-by-day state differs by
+  a few pixels at one corner between runs of the same build), the printout in print media is identical,
+  and the behaviour check now drives saved views (save two, pick one, step both ways, rename, remove).
+
 ## [1.19.33] - 2026-12-12
 
 ### Changed
