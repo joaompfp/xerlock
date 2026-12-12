@@ -14,6 +14,7 @@ import './styles/ganttColumns.css'
 import './styles/ganttCallouts.css'
 import './styles/ganttRows.css'
 import './styles/healthTables.css'
+import './styles/compareTables.css'
 import './styles/popover.css'
 import App from './App.vue'
 

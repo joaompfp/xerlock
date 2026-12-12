@@ -4,6 +4,20 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.32] - 2026-12-12
+
+### Changed
+- **Compare is built from small parts.** The lists it shows (which activities were added or removed, which
+  finishes moved, durations edited, float lost, links gained and lost, the milestones on one axis, the
+  biggest movers) are pure functions in `utils/compareChanges.ts` with 12 tests of their own; the seven
+  lists of matched activities share one table component (`CompareTable`); the headline (`CompareVerdict`)
+  and the row of counts (`CompareScorecard`) are components. `CompareView.vue` is 31 KB, from 43.
+  No visible change: the rendered HTML and 14 screenshots (light, dark and phone width, against an earlier
+  file that differs in every way Compare reports) are identical before and after. Writing the
+  screenshot comparison caught one regression of this change, a note style used by two components that
+  had moved into only one. The behaviour check now loads an earlier file with an edited duration, in
+  memory, and follows the change from the scorecard to its row to the Gantt.
+
 ## [1.19.31] - 2026-12-12
 
 ### Fixed
