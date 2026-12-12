@@ -4,6 +4,16 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.11] - 2026-12-12
+
+### Changed
+- **A file that will not read says where it is broken.** A bad date or number in an activity used to
+  surface as "month must be in 1..12" or "could not convert string to float". It now names the table,
+  the row, the activity code, the field and the value found, e.g. `TASK row 3 (task_code A1010): field
+  target_start_date is '2026-13-45 08:00', which is not a date`.
+- **Relationships that cannot be read are reported.** A TASKPRED row whose ids are not numbers was
+  dropped without a word, leaving the logic around it incomplete. It is now listed in the persistent
+  warnings with its row, field and value.
 ## [1.19.10] - 2026-12-12
 
 ### Changed
