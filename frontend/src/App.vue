@@ -20,87 +20,30 @@
 
     <!-- Dashboard -->
     <div v-else class="app-shell" :class="{ 'sb-collapsed': sidebarCollapsed }">
-      <!-- Sidebar: grouped navigation. Replaces a flat row of nine tabs, which gave the
-           programme views, the analysis views and the file-audit views equal billing. -->
-      <aside class="sidebar" :class="{ open: navOpen }" id="app-sidebar">
-        <div class="sb-brand">
-          <a class="sb-logo" href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener" title="XERlock on GitHub">
-            <XerlockMark :size="22" surface="var(--nav)" />
-            <span>XERlock</span>
-          </a>
-          <span class="sb-readonly" title="Reviews never change the file you loaded and nothing is stored. A working copy is a separate, derived file that you ask for.">read-only</span>
-          <button class="sb-collapse" title="Hide the sidebar" aria-label="Hide the sidebar" @click="sidebarCollapsed = true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/></svg>
-          </button>
-        </div>
-
-        <div class="sb-project">
-          <div class="sb-proj-name" :title="data.project.proj_short_name">{{ data.project.proj_short_name }}</div>
-          <div class="sb-proj-meta">{{ data.project.total_activities }} activities &middot; {{ data.project.total_wbs }} WBS</div>
-          <div v-if="data.project.data_date" class="sb-datadate">
-            <i></i><span>DATA DATE</span><b>{{ formatDate(data.project.data_date) }}</b>
-          </div>
-          <!-- The headline figures, read once per file: they sit with the project, not
-               in a strip above every view. -->
-          <div class="sb-metrics">
-            <!-- The longest path leads: it is what drives the finish. TF ≤ 0 is the
-                 health signal, with what inflates it in its tooltip. -->
-            <div class="sb-metric sb-metric-wide" title="Activities on the longest path: the chain that drives the project finish"><b :class="data.project.total_longest_path > 0 ? 'is-crit' : ''">{{ data.project.total_longest_path }}</b><span>Longest path</span></div>
-            <div class="sb-metric" :title="criticalTip"><b>{{ data.project.total_critical }}</b><span>TF ≤ 0</span></div>
-            <div class="sb-metric"><b>{{ data.project.total_milestones }}</b><span>Milestones</span></div>
-            <div class="sb-metric sb-metric-wide" v-if="data.project.total_negative_float > 0"><b class="is-crit">{{ data.project.total_negative_float }}</b><span>Neg. float</span></div>
-            <div class="sb-metric sb-metric-pct" :title="`${completeCount} of ${data.activities.length} activities have status Complete. A count of activities, not weighted by duration; the Progress view's earned figure is weighted by duration.`">
-              <b>{{ completeCount }}/{{ data.activities.length }}</b><span>Complete</span>
-              <i class="tb-bar"><u :style="{ width: data.project.pct_complete + '%' }"></u></i>
-            </div>
-          </div>
-        </div>
-
-        <nav class="sb-nav">
-          <template v-for="g in navGroups" :key="g.label">
-            <div class="sb-group">{{ g.label }}</div>
-            <button
-              v-for="it in g.items"
-              :key="it.id"
-              class="sb-item"
-              :class="{ active: tab === it.id }"
-              @click="selectTab(it.id); navOpen = false"
-            >
-              <span class="sb-item-label">{{ it.label }}</span>
-              <span v-if="it.id === 'health' && healthScore !== null" class="sb-score" :class="healthScoreClass">{{ healthScore }}%</span>
-              <span v-else-if="it.id === 'compare' && compareData" class="sb-dot" title="An earlier file is loaded for comparison"></span>
-            </button>
-          </template>
-        </nav>
-
-        <div class="sb-footer">
-          <!-- The open view's legend, when it has one (the Gantt teleports its own here). -->
-          <div id="sb-legend"></div>
-          <div class="sb-actions">
-            <button v-if="annotationCount > 0" class="sb-load" :disabled="exporting" @click="doExport(() => exportReviewReport(data!, annotations, unmatched))" title="Download the annotated Review Report (.xlsx)">
-              {{ exportLabel('Review notes (' + annotationCount + ')') }}
-            </button>
-            <div class="tb-export">
-              <button class="sb-load" :disabled="exporting" @click="exportMenuOpen = !exportMenuOpen" :aria-expanded="exportMenuOpen ? 'true' : 'false'">{{ exportLabel('Export') }} &#9662;</button>
-              <div v-if="exportMenuOpen" class="popover popover-menu popover-above popover-stretch">
-                <button @click="exportMenuOpen = false; doExport(() => exportWorkbook(data!))">Schedule workbook (.xlsx)</button>
-                <button :disabled="annotationCount === 0" @click="exportMenuOpen = false; doExport(() => exportReviewReport(data!, annotations, unmatched))">Review report (.xlsx)</button>
-                <button @click="exportMenuOpen = false; doExport(exportAssessmentReport)" title="Deterministic Word report: assessment, checks, programme, notes, method">Assessment report (.docx)</button>
-                <button @click="exportMenuOpen = false; doExport(exportReviewJson)" title="The same assessment as a versioned JSON document, for integrations">Review document (.json)</button>
-              </div>
-            </div>
-          </div>
-          <div class="sb-theme" role="group" aria-label="Colour theme">
-            <button v-for="(label, key) in themeOptions" :key="key" :class="{ active: theme === key }" @click="theme = key">{{ label }}</button>
-          </div>
-          <button class="sb-load" @click="closeFile">Load another file</button>
-          <!-- Same notice as the upload screen, so it stays reachable while the app is in use. -->
-          <p class="sb-legal">
-            <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">v{{ appVersion }}</a> &middot; AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
-            <a href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">source</a>
-          </p>
-        </div>
-      </aside>
+      <AppSidebar
+        :open="navOpen"
+        :project="data.project"
+        :activity-count="data.activities.length"
+        :complete-count="completeCount"
+        :critical-tip="criticalTip"
+        :groups="navGroups"
+        :tab="tab"
+        :health-score="healthScore"
+        :health-score-class="healthScoreClass"
+        :compare-loaded="!!compareData"
+        :annotation-count="annotationCount"
+        v-model:export-menu-open="exportMenuOpen"
+        :exporting="exporting"
+        :export-state="exportState"
+        v-model:theme="theme"
+        :theme-options="themeOptions"
+        :release-url="releaseUrl"
+        :app-version="appVersion"
+        @collapse="sidebarCollapsed = true"
+        @select="id => { selectTab(id); navOpen = false }"
+        @export="runExport"
+        @close-file="closeFile"
+      />
       <div v-if="navOpen" class="sb-backdrop" @click="navOpen = false"></div>
       <button v-if="sidebarCollapsed" class="sb-rail" title="Show the sidebar" aria-label="Show the sidebar" @click="sidebarCollapsed = false">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7l5 5-5 5M13 7l5 5-5 5"/></svg>
@@ -392,8 +335,10 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import WBSNode from './components/WBSNode.vue'
-import XerlockMark from './components/XerlockMark.vue'
 import UploadScreen from './components/UploadScreen.vue'
+import AppSidebar from './components/AppSidebar.vue'
+import type { ExportKind } from './components/ExportMenu.vue'
+import { NAV_GROUPS, TAB_LABELS, CANVAS_TABS } from './utils/navigation'
 import CriticalPathGraph from './components/CriticalPathGraph.vue'
 import GanttChart from './components/GanttChart.vue'
 import HealthCheck from './components/HealthCheck.vue'
@@ -462,7 +407,7 @@ function applyTheme(theme: Theme): void {
 
 export default defineComponent({
   name: 'App',
-  components: { UploadScreen, WBSNode, XerlockMark, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  components: { UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
   data() {
     return {
       data: null as StoredSchedule | null,
@@ -497,31 +442,9 @@ export default defineComponent({
       dismissedWarnings: [] as string[],
       theme: normaliseTheme(localStorage.getItem('schedule-app:theme')),
       jumpOrigin: null as string | null,
-      CANVAS_TABS: ['gantt', 'story'],
-      tabLabels: { review: 'Review', gantt: 'Gantt chart', story: 'Critical path', table: 'Activity table', wbs: 'WBS tree', progress: 'Progress', health: 'Health check', risk: 'Risk simulation', whatif: 'What-if', workingcopy: 'Working copy', calendars: 'Calendars', tables: 'Raw tables', compare: 'Compare' } as Record<string, string>,
-      // Three jobs, not one row of nine: the programme, the analysis of it, and the
-      // audit of the file it came from.
-      navGroups: [
-        { label: 'Programme', items: [
-          { id: 'review', label: 'Review' },
-          { id: 'gantt', label: 'Gantt chart' },
-          { id: 'story', label: 'Critical path' },
-          { id: 'progress', label: 'Progress' },
-        ] },
-        { label: 'Analysis', items: [
-          { id: 'health', label: 'Health check' },
-          { id: 'risk', label: 'Risk simulation' },
-          { id: 'whatif', label: 'What-if' },
-          { id: 'workingcopy', label: 'Working copy' },
-          { id: 'compare', label: 'Compare' },
-        ] },
-        { label: 'Audit', items: [
-          { id: 'table', label: 'Activity table' },
-          { id: 'wbs', label: 'WBS tree' },
-          { id: 'calendars', label: 'Calendars' },
-          { id: 'tables', label: 'Raw tables' },
-        ] },
-      ],
+      CANVAS_TABS,
+      tabLabels: TAB_LABELS,
+      navGroups: NAV_GROUPS,
       navOpen: false,
       // Wide screens: the sidebar can be put away for more chart; remembered.
       sidebarCollapsed: (() => { try { return localStorage.getItem('schedule-app:sidebar-collapsed') === '1' } catch { return false } })(),
@@ -533,7 +456,7 @@ export default defineComponent({
       opened: ['gantt'] as string[],
       // The Health check view's score once it is open (it follows edits to targets and weights).
       liveHealthScore: null as number | null,
-      exportState: '',
+      exportState: 'idle' as 'idle' | 'working' | 'done',
       themeOptions: { light: 'Light', dark: 'Dark' } as Record<Theme, string>,
       compareDragOver: false,
     }
@@ -848,16 +771,23 @@ export default defineComponent({
         this.jumpOrigin = null
       }
     },
-    exportLabel(idle: string) {
-      if (this.exportState === 'working') return 'Generating…'
-      if (this.exportState === 'done') return 'Saved ✓'
-      return idle
-    },
     slugName() {
       return (this.data!.project.proj_short_name || 'schedule')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '')
+    },
+    // What each export button means: the sidebar says which was asked for, this does it.
+    runExport(kind: ExportKind) {
+      const data = this.data!
+      const jobs: Record<ExportKind, () => unknown> = {
+        'review-notes': () => exportReviewReport(data, this.annotations, this.unmatched),
+        'review-report': () => exportReviewReport(data, this.annotations, this.unmatched),
+        workbook: () => exportWorkbook(data),
+        assessment: this.exportAssessmentReport,
+        json: this.exportReviewJson,
+      }
+      return this.doExport(jobs[kind])
     },
     async doExport(fn: () => unknown) {
       if (this.exporting) return
@@ -866,9 +796,9 @@ export default defineComponent({
       try {
         await fn()
         this.exportState = 'done'
-        setTimeout(() => { this.exportState = '' }, 2000)
+        setTimeout(() => { this.exportState = 'idle' }, 2000)
       } catch (e) {
-        this.exportState = ''
+        this.exportState = 'idle'
         // The .xlsx export lazy-loads ExcelJS as a separate chunk; if the page has been
         // open across a deploy, that chunk's content-hashed filename no longer exists on
         // the server (the old build was replaced) and the dynamic import 404s. A plain

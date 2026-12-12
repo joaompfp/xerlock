@@ -86,3 +86,5 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://localhost:8000/api/health && exit 0; sleep 1; done; exit 1
       - run: npm run audit:ui -- http://localhost:8000/
         working-directory: frontend
+      - run: npm run check:ui-behaviour -- http://localhost:8000/
+        working-directory: frontend
