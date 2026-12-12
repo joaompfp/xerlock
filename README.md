@@ -32,7 +32,7 @@ sources: every calculation is documented against the standard it follows in
 your `.xer` never leaves your computer: it is parsed on your own machine, not uploaded. One
 click loads a sample data-centre fit-out.
 
-Built for project controls professionals: the checks follow 13 of the 14 points of the DCMA 14-Point Assessment (BEI, point 14, needs a baseline and is not computed), the
+Built for project controls professionals: the checks follow the DCMA 14-Point Assessment (the Baseline Execution Index, point 14, needs a baseline, so it is computed in Compare against the earlier file), the
 critical path follows P6's own definitions (AACE 49R-06), and every computed figure is either
 P6's own value read from the file or recomputed in working time and cross-checked against it.
 A CPM engine reschedules the whole programme in memory from its own logic, calendars,
@@ -89,7 +89,7 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   sequence; link type and lag are labelled on each edge (`FS`, `SS +5d`)
 - Pan/zoom canvas with the same docked detail panel and jump navigation
 
-**Health Check** - 13 of the 14 DCMA points (not BEI), plus checks of XERlock's own
+**Health Check** - 13 of the 14 DCMA points (BEI is in Compare), plus checks of XERlock's own
 ![Health check](docs/screenshots/health-check.png)
 - DCMA 01-11 and 13 to their published definitions and populations (incomplete work,
   excluding level-of-effort and WBS summaries): logic and dangling ends, leads, lags,

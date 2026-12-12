@@ -40,6 +40,7 @@
       <div class="score-item" title="Activity codes only in the current file"><div class="score-count">{{ added.length }}</div><div class="score-label">Added</div></div>
       <div class="score-item" title="Activity codes only in the earlier file"><div class="score-count">{{ removed.length }}</div><div class="score-label">Removed</div></div>
       <div class="score-item" :class="stabilityClass" :title="`Of the ${stability.baseCount} activities on the earlier file's longest path, ${stability.retained} are on the current one (both computed the same way, from each file's own flags)`"><div class="score-count">{{ stability.retained }}<small>/{{ stability.baseCount }}</small></div><div class="score-label">Longest path kept</div></div>
+      <div v-if="execIndex" class="score-item" :class="beiClass" :title="beiTitle"><div class="score-count">{{ execIndex.bei.toFixed(2) }}</div><div class="score-label">BEI vs earlier file</div></div>
       <div class="score-item" title="Matched activities whose original duration was edited"><div class="score-count">{{ durationChanges.length }}</div><div class="score-label">Duration edits</div></div>
       <div class="score-item" title="Matched activities whose total float fell by one working day or more (on the activity's own calendar)"><div class="score-count">{{ floatErosion.length }}</div><div class="score-label">Float down ≥ 1d</div></div>
       <div class="score-item" :title="`Matched activities whose predecessor links changed: ${linkTotals.added} links added, ${linkTotals.removed} removed`"><div class="score-count">{{ logicChanges.length }}</div><div class="score-label">Logic edited <span class="score-sub">+{{ linkTotals.added }} / −{{ linkTotals.removed }} links</span></div></div>
@@ -49,6 +50,35 @@
       {{ stability.newlyCritical }} joined it &middot; {{ stability.dropped }} left it
       <span v-if="stability.driverChanged"> &middot; the activity driving the finish changed</span>
     </p>
+
+    <!-- DCMA 14, with the earlier file as the baseline. -->
+    <section class="compare-section" v-if="execIndex">
+      <button class="section-head" @click="toggle('bei')">
+        <span class="section-title">Baseline Execution Index <em>({{ execIndex.bei.toFixed(2) }})</em></span>
+        <span class="section-hint">{{ execIndex.completed }} of {{ execIndex.planned }} activities the earlier file had finishing by the data date are complete (DCMA 14: 0.95 or more)</span>
+        <span class="chevron" :class="{ open: expanded.bei }">&rsaquo;</span>
+      </button>
+      <div v-if="expanded.bei" class="section-body">
+        <p class="stability-note">
+          The earlier file stands in for the baseline, so this measures delivery against what that submission
+          forecast, not against a contractual baseline. Level-of-effort and WBS summary activities are left out<span v-if="execIndex.absent">;
+          {{ execIndex.absent }} not in the current file {{ execIndex.absent === 1 ? 'is' : 'are' }} counted as not done</span>.
+        </p>
+        <div v-if="execIndex.notDone.length === 0" class="empty-state">Everything the earlier file had due by the data date is complete.</div>
+        <table v-else class="compare-table">
+          <thead><tr><th>Code</th><th>Activity</th><th class="num">Earlier finish</th><th class="num">Now</th></tr></thead>
+          <tbody>
+            <tr v-for="a in execIndex.notDone.slice(0, 200)" :key="a.task_id" class="jump-row" title="Show in Gantt" @click="curByCode.get(a.task_code) && $emit('jump', curByCode.get(a.task_code)!.task_id)">
+              <td class="code">{{ a.task_code }}</td>
+              <td class="name-cell">{{ a.task_name }}</td>
+              <td class="num-cell">{{ formatDate(a.act_end || a.early_end) }}</td>
+              <td class="num-cell">{{ curByCode.get(a.task_code) ? (curByCode.get(a.task_code)!.status === 'TK_Active' ? 'in progress' : 'not started') : 'not in file' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="execIndex.notDone.length > 200" class="stability-note">First 200 of {{ execIndex.notDone.length }} shown.</p>
+      </div>
+    </section>
 
     <!-- What drives the finish now, against the earlier file: the longest path with
          what changed on each activity, and what left it. Indicative, not forensic. -->
@@ -373,10 +403,10 @@ import { defineComponent, type PropType } from 'vue'
 import rowLimitMixin from '../mixins/rowLimit'
 import { formatDate, formatFloat, formatHours, formatLag } from '../utils/format'
 import { REL_TYPE_LABELS, cstrLabel, displayStart, displayEnd } from '../utils/p6'
-import { actualDateChanges, constraintChanges, finishSlipDays, finishVerdict, finishDrivers, longestPathStability, type ActualChange, type FinishDrivers, type PathChange, type FinishVerdict, type MatchedPair, type Stability } from '../utils/compareChecks'
+import { actualDateChanges, baselineExecutionIndex, constraintChanges, finishSlipDays, finishVerdict, finishDrivers, longestPathStability, type ActualChange, type ExecutionIndex, type FinishDrivers, type PathChange, type FinishVerdict, type MatchedPair, type Stability } from '../utils/compareChecks'
 import type { Activity, Schedule } from '../types/schedule'
 
-type SectionKey = 'drivers' | 'milestones' | 'tornado' | 'dates' | 'durations' | 'actuals' | 'constraints' | 'float' | 'critical' | 'logic' | 'addrem'
+type SectionKey = 'drivers' | 'milestones' | 'tornado' | 'dates' | 'durations' | 'actuals' | 'constraints' | 'float' | 'critical' | 'logic' | 'addrem' | 'bei'
 type Delta = MatchedPair & { deltaDays: number }
 interface MilestoneMove extends MatchedPair {
   curDate: string | null
@@ -401,7 +431,7 @@ export default defineComponent({
   data() {
     return {
       showUnchanged: false,
-      expanded: { drivers: true, milestones: true, tornado: true, dates: false, durations: true, actuals: true, constraints: true, float: true, critical: true, logic: false, addrem: false } as Record<SectionKey, boolean>,
+      expanded: { drivers: true, milestones: true, tornado: true, dates: false, durations: true, actuals: true, constraints: true, float: true, critical: true, logic: false, addrem: false, bei: true } as Record<SectionKey, boolean>,
     }
   },
   computed: {
@@ -575,6 +605,17 @@ export default defineComponent({
     },
     stability(): Stability {
       return longestPathStability(this.baseline, this.current)
+    },
+    execIndex(): ExecutionIndex | null {
+      return baselineExecutionIndex(this.baseline, this.current)
+    },
+    beiClass(): string {
+      const e = this.execIndex
+      return !e ? '' : e.bei >= 0.95 ? 'pass' : e.bei >= 0.8 ? 'warn' : 'fail'
+    },
+    beiTitle(): string {
+      const e = this.execIndex
+      return e ? `Baseline Execution Index (DCMA 14): ${e.completed} of the ${e.planned} activities the earlier file had finishing by the current data date are complete. The earlier file stands in for the baseline.` : ''
     },
   },
   methods: {

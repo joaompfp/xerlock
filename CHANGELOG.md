@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.15] - 2026-12-12
+
+### Added
+- **Baseline Execution Index (DCMA 14) in Compare.** The last DCMA point the review could not show. A
+  single file has no baseline, so the earlier file stands in for it: of the activities it had finishing by
+  the current data date, how many are complete now. It appears as a card and a section listing what was
+  due and is not finished, and says plainly that it measures delivery against the earlier submission's
+  forecast, not a contractual baseline. The methodology has a section on it.
+
 ## [1.19.14] - 2026-12-12
 
 ### Changed

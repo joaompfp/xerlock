@@ -190,3 +190,42 @@ export function finishDrivers(baseline: Schedule, current: Schedule): FinishDriv
 function displayStartOf(a: Activity): string | null {
   return a.act_start || a.early_start
 }
+
+export interface ExecutionIndex {
+  /** Activities finished, over activities the earlier file had finishing by the current data date. */
+  bei: number
+  planned: number
+  completed: number
+  /** Due by the data date in the earlier file and not finished now, in the earlier file's finish order. */
+  notDone: Activity[]
+  /** Of `planned`, how many are not in the current file at all (counted as not done). */
+  absent: number
+}
+
+/** DCMA 14, the Baseline Execution Index, with the earlier file standing in for the baseline.
+ *  A single .xer carries no baseline, so this is only available in Compare, and what it
+ *  measures is delivery against what the earlier submission forecast, not against a
+ *  contractual baseline: say so wherever it is shown. Planned = the earlier file's
+ *  activities (not LOE, not WBS summaries) whose finish, actual or forecast, falls on or
+ *  before the current data date. Completed = those complete in the current file. Null
+ *  when the current file has no data date or nothing was due. */
+export function baselineExecutionIndex(baseline: Schedule, current: Schedule): ExecutionIndex | null {
+  const dd = current.project.data_date
+  if (!dd) return null
+  const cutoff = new Date(dd).getTime()
+  const now = new Map(current.activities.map(a => [a.task_code, a]))
+  const due = baseline.activities
+    .filter(a => a.task_type !== 'TT_LOE' && a.task_type !== 'TT_WBS')
+    .filter(a => { const e = displayEnd(a); return !!e && new Date(e).getTime() <= cutoff })
+    .sort((a, b) => new Date(displayEnd(a)!).getTime() - new Date(displayEnd(b)!).getTime())
+  if (!due.length) return null
+  const notDone = due.filter(a => now.get(a.task_code)?.status !== 'TK_Complete')
+  const completed = due.length - notDone.length
+  return {
+    bei: completed / due.length,
+    planned: due.length,
+    completed,
+    notDone,
+    absent: due.filter(a => !now.has(a.task_code)).length,
+  }
+}
