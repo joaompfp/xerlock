@@ -1,0 +1,54 @@
+/* ── Dashboard ── */
+.dashboard { max-width: 1200px; margin: 0 auto; padding: var(--space-6); }
+.dashboard.header-collapsed { padding-top: 10px; }
+
+/* Header */
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); padding-bottom: var(--space-4); border-bottom: 2px solid var(--ink); }
+.header h1 { font: var(--text-h1); color: var(--ink); }
+.header-meta { font: var(--text-small); color: var(--gray-700); }
+.btn-outline { padding: 6px 16px; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); background: var(--white); cursor: pointer; font: var(--text-small); color: var(--gray-700); transition: background 0.15s, border-color 0.15s; }
+.btn-outline:hover { background: var(--gray-100); border-color: var(--gray-500); }
+.header-right { display: flex; gap: var(--space-2); align-items: center; }
+
+/* Metrics strip — one band with dividers, not seven separate cards */
+.project-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); background: var(--panel); border: 1px solid var(--gray-300); border-radius: var(--radius-md); font: var(--text-small); }
+.project-switch__label { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
+.project-switch .btn-tiny-light.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 700; opacity: 1; }
+.project-switch__n { font-family: var(--font-mono); color: var(--ink-3); }
+.project-switch__hint { color: var(--ink-3); }
+.compare-in-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-5); }
+.compare-in-file h3 { width: 100%; margin: 0; }
+.compare-in-file .compare-upload__note { width: 100%; margin: 0 0 var(--space-1); }
+.parse-warnings { margin-bottom: var(--space-4); display: flex; flex-direction: column; gap: 6px; }
+.parse-warning { display: flex; align-items: baseline; gap: var(--space-3); background: var(--near-tint); border: 1px solid var(--near); border-radius: var(--radius-sm); padding: 8px 12px; font: var(--text-small); color: var(--ink-soft); }
+.parse-warning span { flex: 1; }
+.warning-dismiss { border: none; background: none; color: var(--near); font-size: 17px; line-height: 1; cursor: pointer; padding: 0 4px; }
+
+.metrics-strip { display: flex; background: var(--gray-100); border: 1px solid var(--gray-300); border-radius: var(--radius-md); margin-bottom: var(--space-6); overflow: hidden; }
+.metric { flex: 1; min-width: 100px; padding: var(--space-3) var(--space-4); text-align: center; border-right: 1px solid var(--gray-300); }
+.metric:last-child { border-right: none; }
+.metric strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 23px; font-weight: 700; color: var(--ink); }
+.metric strong.is-crit { color: var(--crit); }
+.metric strong.is-ok { color: var(--ok); }
+.metric span { font: var(--text-micro); color: var(--gray-700); text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* Tabs */
+.tabs { display: flex; align-items: center; gap: var(--space-1); margin-bottom: var(--space-6); border-bottom: 1px solid var(--gray-300); }
+.theme-select { margin-left: auto; margin-bottom: 4px; padding: 5px 8px; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); font: var(--text-small); color: var(--gray-700); background: var(--white); cursor: pointer; }
+.header-collapsed .tabs { margin-bottom: var(--space-3); }
+.tabs button { padding: var(--space-2) var(--space-4); border: none; background: none; cursor: pointer; font: var(--text-small); color: var(--gray-700); border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color 0.15s, border-color 0.2s; }
+.tabs button:hover { color: var(--ink); }
+.tabs button.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
+.tabs .btn-collapse { margin-left: var(--space-2); padding: 6px 14px; font: var(--text-small); color: var(--gray-500); border: 1px solid var(--gray-300); border-radius: var(--radius-sm); margin-bottom: 4px; background: none; cursor: pointer; }
+.tabs .btn-collapse:hover { color: var(--gray-700); background: var(--gray-100); }
+
+/* Section */
+.section { margin-bottom: var(--space-8); }
+/* Break a section out of the dashboard's max-width so it gets the full viewport
+   width to work with — used by the Gantt and Critical Path canvases. */
+.section-full { width: 100vw; position: relative; left: 50%; right: 50%; margin-left: -50vw; margin-right: -50vw; padding: 0 var(--space-6); box-sizing: border-box; }
+
+/* Insight card */
+.insight-card { background: var(--gray-100); border: 1px solid var(--gray-300); border-radius: var(--radius-md); padding: var(--space-4); margin-bottom: var(--space-4); }
+.insight-card h3 { font: var(--text-h2); color: var(--ink); margin-bottom: 2px; }
+.insight-card .subtitle { font: var(--text-small); color: var(--gray-700); margin-bottom: var(--space-3); }

@@ -1,0 +1,29 @@
+/* table-layout: fixed so the file column can be given a share of the width and
+   truncate, instead of collapsing to a few characters wide and breaking a long
+   P6 export name down the page one letter per line. */
+.snap-table { width: 100%; table-layout: fixed; border-collapse: collapse; font: var(--text-small); margin-top: var(--space-3); }
+.snap-table col.c-proj { width: 20%; }
+.snap-table col.c-file { width: 30%; }
+.snap-table col.c-date { width: 15%; }
+.snap-table col.c-acts { width: 9%; }
+.snap-table col.c-saved { width: 16%; }
+.snap-table col.c-act { width: 10%; }
+.snap-table th { text-align: left; font: var(--text-micro); text-transform: uppercase; color: var(--gray-700); border-bottom: 2px solid var(--gray-300); padding: var(--space-1) var(--space-2); }
+.snap-table th.num { text-align: right; }
+.snap-table td { padding: 6px var(--space-2); border-bottom: 1px solid var(--gray-150); }
+.snap-table .code { font-family: var(--font-mono); font-weight: 600; color: var(--accent); white-space: nowrap; }
+.snap-table .code { overflow: hidden; text-overflow: ellipsis; }
+.snap-file { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snap-table .num-cell { font-family: var(--font-mono); text-align: right; white-space: nowrap; }
+.snap-other-proj td { opacity: 0.55; }
+/* the flex container is an inner div: a <td> set to display:flex drops out of the
+   table's column model and its buttons escape the table box. */
+.snap-actions-cell { padding-right: 0 !important; }
+.snap-actions { display: flex; gap: var(--space-2); justify-content: flex-end; align-items: center; }
+.snap-actions .btn-outline { white-space: nowrap; padding: 3px 10px; font: var(--text-micro); }
+
+/* Code-filter provenance eyebrow: these dropdowns are generated from the file's own
+   ACTVTYPE table — the tag says so at a glance, the tooltip spells it out. */
+.code-filter-group { position: relative; display: inline-flex; }
+.la-group { gap: 4px; }
+.code-filter-src { position: absolute; top: -5px; left: 7px; padding: 0 3px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gray-500); background: var(--white); line-height: 1; pointer-events: none; z-index: 1; max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

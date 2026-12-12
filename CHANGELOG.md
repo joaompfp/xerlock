@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.23] - 2026-12-12
+
+### Changed
+- **`App.vue` no longer carries 650 lines of stylesheet.** Its global CSS moved, in the same order, to
+  twelve files under `styles/` named for what they style (tokens, themes, base, upload, dashboard,
+  tables, WBS tree, snapshots and filters, small screens, shell, buttons, detail drawer) and is loaded
+  with `<style src>`. `App.vue` went from 96 KB to 51 KB. No visible change: 38 screenshots (every view
+  in light and dark, the upload page in both, and five views at phone width) are pixel-identical.
+
 ## [1.19.22] - 2026-12-12
 
 ### Changed
