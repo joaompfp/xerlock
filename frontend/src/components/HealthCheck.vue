@@ -971,13 +971,6 @@ export default defineComponent({
 .rel-mix-item strong { font-family: var(--font-mono); font-size: 19px; color: var(--ink); }
 .rel-mix-item span { font: var(--text-micro); color: var(--gray-700); }
 
-.health-table { width: 100%; border-collapse: collapse; font: var(--text-small); }
-.health-table th { text-align: left; font: var(--text-micro); text-transform: uppercase; color: var(--gray-700); background: var(--gray-100); border-bottom: 2px solid var(--gray-300); padding: var(--space-2) var(--space-3); }
-.health-table td { padding: 6px var(--space-3); border-bottom: 1px solid var(--gray-150); }
-.jump-row { cursor: pointer; }
-.jump-row:hover td { background: var(--accent-soft); }
-.code { font-family: var(--font-mono); font-weight: 600; color: var(--accent); white-space: nowrap; }
-.name-cell { color: var(--ink-soft); }
 .wbs-cell { color: var(--gray-700); font: var(--text-micro); font-family: var(--font-mono); }
 .num-cell { font-family: var(--font-mono); text-align: right; white-space: nowrap; }
 .section-note-cell { color: var(--near); font: var(--text-micro); font-style: italic; }
@@ -985,10 +978,6 @@ export default defineComponent({
 .lag-neg { color: var(--crit); font-weight: 700; }
 
 .tbl-name { display: block; color: var(--ink-soft); font: var(--text-micro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
-.tg-th { width: 30px; }
-.tg-cell { text-align: center; width: 30px; }
-.to-gantt { border: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); border-radius: var(--radius-sm); width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 12px; padding: 0; }
-.to-gantt:hover { background: var(--active-soft); color: var(--active); border-color: var(--active); }
 .issue-badge { font: var(--text-micro); padding: 1px 7px; border-radius: var(--radius-sm); font-weight: 600; }
 .issue-severe { background: var(--crit); color: var(--on-solid); }
 .issue-warn { background: var(--near-tint); color: var(--near); }

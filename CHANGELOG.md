@@ -10,9 +10,13 @@ snapshots rely on, is a major version.
 - **The Health check's activity lists share one table component** (`ActivityListTable`): code, name,
   the columns that section is about (slots), the arrow to the Gantt, and "Show all N". Eight of the
   nineteen lists used the same 14 lines of markup each; they now say only what is theirs.
-  No visible change: the rendered view is identical to the byte on the sample `.xer`, the sample `.xml`
-  and a 6,000-activity file (which exercises "Show all"), and a check drives it: a row opens the
+  No visible change: the rendered HTML is identical to the byte on the sample `.xer`, the sample `.xml`
+  and a 6,000-activity file (which exercises "Show all"), 22 screenshots of the view (light and dark, the
+  sample and the large file, down the page) are pixel-identical, and a check drives it: a row opens the
   activity panel, its arrow jumps to the Gantt, and "Show all" draws all 1,123 rows of a long list.
+  Codex caught that the table styles, scoped to the view, did not reach the component's own cells (HTML
+  snapshots cannot see CSS); they are now `styles/healthTables.css`, and the screenshot comparison, which
+  does see it, was shown to fail on the unfixed version.
 
 ## [1.19.28] - 2026-12-12
 
