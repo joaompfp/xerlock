@@ -25,3 +25,19 @@ export async function fetchDevFile(role: keyof DevProgrammes, name: string, fetc
   if (!r.ok) throw new Error(`The ${role} programme could not be read (${r.status}).`)
   return new File([await r.blob()], name)
 }
+
+export interface DevLoaders {
+  /** Loads the file as the open programme; true only if it is now the open programme. */
+  loadCurrent: (file: File) => Promise<boolean>
+  /** Loads the file into Compare. */
+  loadBaseline: (file: File) => Promise<void>
+}
+
+/** The current programme, then its baseline, in that order and only if the first took: when the current
+ *  one fails to load, whatever was open before must not be compared against the baseline. True when both are in. */
+export async function loadDevProgrammes(info: DevProgrammes, loaders: DevLoaders, fetcher: typeof fetch = fetch): Promise<boolean> {
+  const [current, baseline] = await Promise.all([fetchDevFile('current', info.current.name, fetcher), fetchDevFile('baseline', info.baseline.name, fetcher)])
+  if (!(await loaders.loadCurrent(current))) return false
+  await loaders.loadBaseline(baseline)
+  return true
+}

@@ -370,7 +370,7 @@ import { parseSchedule, prepareParser, PARSER_MODE } from './utils/parseSchedule
 import { ACCEPT, DROP_PROMPT, unsupportedFileMessage } from './utils/source'
 import { initialLoad, loadReducer, type LoadEvent } from './utils/loadMachine'
 import { APP_VERSION } from './utils/workingCopy'
-import { fetchDevFile, fetchDevProgrammes, type DevProgrammes } from './utils/devProgrammes'
+import { fetchDevProgrammes, loadDevProgrammes, type DevProgrammes } from './utils/devProgrammes'
 
 // Projects already opened in this browser (the first open starts on the review).
 const SEEN_KEY = 'schedule-app:seen-projects'
@@ -648,23 +648,26 @@ export default defineComponent({
         this.dispatchCompare({ type: 'fail', run, message: 'Failed to parse: ' + (e as Error).message })
       }
     },
-    async uploadFile(file: File, project?: number) {
+    /** True when this file is now the open programme: false when it was refused, failed to read, or a later file replaced it. */
+    async uploadFile(file: File, project?: number): Promise<boolean> {
       const refused = unsupportedFileMessage(file.name)
-      if (refused) return this.failLoad(refused)
+      if (refused) { this.failLoad(refused); return false }
       const run = this.dispatchLoad({ type: 'start' })
       const stageTimer = setInterval(() => this.dispatchLoad({ type: 'tick', run }), 800)
       try {
         const parsed = await parseSchedule(file, text => this.dispatchLoad({ type: 'note', run, text }), project)
         // Another file was dropped while this one parsed: last drop wins, this result is stale.
-        if (this.load.run !== run) return
+        if (this.load.run !== run) return false
         this.activateData(parsed, file.name)
         this.currentFile = file
         const kept = await saveLastFile(file.name, parsed)
         this.lastFileKept = !!kept
         if (kept) this.lastFile = kept
         this.dispatchLoad({ type: 'succeed', run })
+        return true
       } catch (e) {
         this.dispatchLoad({ type: 'fail', run, message: `${(e as Error).message} — check the file is a P6 .xer export or a Microsoft Project XML or .mpp file, or try the sample project below.` })
+        return false
       } finally {
         clearInterval(stageTimer)
       }
@@ -687,14 +690,13 @@ export default defineComponent({
     // Developer-only: the current programme and its baseline from the server's disk, loaded the way a
     // file the user picked is, and the comparison opened. See backend/devprogrammes.py.
     async loadDevProgrammes() {
-      const d = this.devProgrammes
-      if (!d) return
+      if (!this.devProgrammes) return
       try {
-        const [current, baseline] = await Promise.all([fetchDevFile('current', d.current.name), fetchDevFile('baseline', d.baseline.name)])
-        await this.uploadFile(current)
-        if (!this.data) return   // the current one did not load: its own message is showing
-        await this.uploadCompareFile(baseline)
-        this.selectTab('compare')
+        const both = await loadDevProgrammes(this.devProgrammes, {
+          loadCurrent: file => this.uploadFile(file),
+          loadBaseline: file => this.uploadCompareFile(file),
+        })
+        if (both) this.selectTab('compare')
       } catch (e) {
         this.failLoad((e as Error).message)
       }
