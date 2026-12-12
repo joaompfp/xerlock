@@ -15,41 +15,34 @@
       these look like different projects, so the comparison below says little.
     </div>
 
-    <!-- Neutral words for the move; green only when the finish came in AND the logic that
-         drove it largely survived. When the programme was re-sequenced, an earlier finish
-         is a re-plan, not recovered time, and the banner says so beside the number. -->
-    <div v-if="finishDelta !== null" class="cmp-verdict" :class="verdictClass">
-      <div class="verdict-main">
-        <span class="verdict-label">Project finish</span>
-        <span class="verdict-dates">{{ formatDate(baseline.project.latest_end) }} <span class="verdict-arrow">→</span> {{ formatDate(current.project.latest_end) }}</span>
-        <span class="verdict-delta">{{ finishDelta > 0 ? '+' : '' }}{{ finishDelta }}d</span>
-        <span class="verdict-word">{{ finishDelta > 0 ? 'later' : finishDelta < 0 ? 'earlier' : 'unchanged' }}</span>
-        <span v-for="c in replanChips" :key="c" class="verdict-chip">{{ c }}</span>
-      </div>
-      <div class="verdict-sub">
-        <template v-if="ddAdvance === 0">Data date unchanged ({{ formatDate(current.project.data_date) }}) &middot; </template>
-        <template v-else-if="ddAdvance !== null">Data date {{ ddAdvance > 0 ? 'advanced' : 'moved back' }} {{ Math.abs(ddAdvance) }}d ({{ formatDate(baseline.project.data_date) }} → {{ formatDate(current.project.data_date) }}) &middot; </template>
-        {{ dateChanges.length }} finish date{{ dateChanges.length === 1 ? '' : 's' }} moved &middot; {{ durationChanges.length }} duration edit{{ durationChanges.length === 1 ? '' : 's' }}
-      </div>
-    </div>
+    <CompareVerdict
+      v-if="finishDelta !== null"
+      :finish-delta="finishDelta"
+      :verdict-class="verdictClass"
+      :chips="replanChips"
+      :base-finish="baseline.project.latest_end"
+      :cur-finish="current.project.latest_end"
+      :base-data-date="baseline.project.data_date"
+      :cur-data-date="current.project.data_date"
+      :dd-advance="ddAdvance"
+      :dates-moved="dateChanges.length"
+      :duration-edits="durationChanges.length"
+    />
 
-    <!-- Counts read in a neutral ink; only the longest-path figure carries colour, so the
-         alarm, when there is one, has one place to point. Each card states its rule. -->
-    <div class="scorecard">
-      <div class="score-item" title="Activities present in both files, by activity code"><div class="score-count">{{ matched.length }}</div><div class="score-label">Matched</div></div>
-      <div class="score-item" title="Activity codes only in the current file"><div class="score-count">{{ added.length }}</div><div class="score-label">Added</div></div>
-      <div class="score-item" title="Activity codes only in the earlier file"><div class="score-count">{{ removed.length }}</div><div class="score-label">Removed</div></div>
-      <div class="score-item" :class="stabilityClass" :title="`Of the ${stability.baseCount} activities on the earlier file's longest path, ${stability.retained} are on the current one (both computed the same way, from each file's own flags)`"><div class="score-count">{{ stability.retained }}<small>/{{ stability.baseCount }}</small></div><div class="score-label">Longest path kept</div></div>
-      <div v-if="execIndex" class="score-item" :class="beiClass" :title="beiTitle"><div class="score-count">{{ execIndex.bei.toFixed(2) }}</div><div class="score-label">BEI vs earlier file</div></div>
-      <div class="score-item" title="Matched activities whose original duration was edited"><div class="score-count">{{ durationChanges.length }}</div><div class="score-label">Duration edits</div></div>
-      <div class="score-item" title="Matched activities whose total float fell by one working day or more (on the activity's own calendar)"><div class="score-count">{{ floatErosion.length }}</div><div class="score-label">Float down ≥ 1d</div></div>
-      <div class="score-item" :title="`Matched activities whose predecessor links changed: ${linkTotals.added} links added, ${linkTotals.removed} removed`"><div class="score-count">{{ logicChanges.length }}</div><div class="score-label">Logic edited <span class="score-sub">+{{ linkTotals.added }} / −{{ linkTotals.removed }} links</span></div></div>
-    </div>
-    <p class="stability-note">
-      {{ stability.retained }} of the {{ stability.baseCount }} activities on the earlier file's longest path are still on it ({{ stability.pct }}%) &middot;
-      {{ stability.newlyCritical }} joined it &middot; {{ stability.dropped }} left it
-      <span v-if="stability.driverChanged"> &middot; the activity driving the finish changed</span>
-    </p>
+    <CompareScorecard
+      :matched="matched.length"
+      :added="added.length"
+      :removed="removed.length"
+      :stability="stability"
+      :stability-class="stabilityClass"
+      :exec-index="execIndex"
+      :bei-class="beiClass"
+      :bei-title="beiTitle"
+      :duration-edits="durationChanges.length"
+      :float-erosion="floatErosion.length"
+      :logic-edits="logicChanges.length"
+      :link-totals="linkTotals"
+    />
 
     <!-- DCMA 14, with the earlier file as the baseline. -->
     <CollapsibleSection class="compare-section" v-if="execIndex" :open="expanded.bei" @toggle="toggle('bei')">
@@ -163,18 +156,14 @@
       <template #title>Date Changes <em>({{ dateChanges.length }})</em></template>
       <template #hint>Activities whose finish date moved since the earlier file</template>
       <div v-if="dateChanges.length === 0" class="empty-state">No finish-date changes.</div>
-      <table v-else class="compare-table">
-        <thead><tr><th>Code</th><th>Activity</th><th class="num">Earlier Finish</th><th class="num">Current Finish</th><th class="num">Change</th></tr></thead>
-        <tbody>
-          <tr v-for="d in dateChanges" :key="d.code" class="jump-row" title="Show in Gantt" @click="$emit('jump', d.cur.task_id)">
-            <td class="code">{{ d.code }}</td>
-            <td class="name-cell">{{ d.cur.task_name }}</td>
+      <CompareTable v-else :rows="dateChanges" @jump="id => $emit('jump', id)">
+        <template #head><th class="num">Earlier Finish</th><th class="num">Current Finish</th><th class="num">Change</th></template>
+        <template #cells="{ row: d }">
             <td class="num-cell">{{ formatDate(displayEnd(d.base)) }}</td>
             <td class="num-cell">{{ formatDate(displayEnd(d.cur)) }}</td>
             <td class="num-cell" :class="d.deltaDays > 0 ? 'lag-neg' : 'lag-pos'">{{ d.deltaDays > 0 ? '+' : '' }}{{ d.deltaDays }}d</td>
-          </tr>
-        </tbody>
-      </table>
+        </template>
+      </CompareTable>
     </CollapsibleSection>
 
     <!-- Duration changes -->
@@ -182,18 +171,14 @@
       <template #title>Duration Changes <em>({{ durationChanges.length }})</em></template>
       <template #hint>Activities whose original duration was edited since the earlier file</template>
       <div v-if="durationChanges.length === 0" class="empty-state">No duration changes.</div>
-      <table v-else class="compare-table">
-        <thead><tr><th>Code</th><th>Activity</th><th class="num">Earlier Dur</th><th class="num">Current Dur</th><th class="num">Change</th></tr></thead>
-        <tbody>
-          <tr v-for="d in durationChanges" :key="d.code" class="jump-row" title="Show in Gantt" @click="$emit('jump', d.cur.task_id)">
-            <td class="code">{{ d.code }}</td>
-            <td class="name-cell">{{ d.cur.task_name }}</td>
+      <CompareTable v-else :rows="durationChanges" @jump="id => $emit('jump', id)">
+        <template #head><th class="num">Earlier Dur</th><th class="num">Current Dur</th><th class="num">Change</th></template>
+        <template #cells="{ row: d }">
             <td class="num-cell">{{ formatHours(d.base.duration_hrs, d.base.calendar_hrs_per_day) }}</td>
             <td class="num-cell">{{ formatHours(d.cur.duration_hrs, d.cur.calendar_hrs_per_day) }}</td>
             <td class="num-cell" :class="d.deltaDays > 0 ? 'lag-neg' : 'lag-pos'">{{ d.deltaDays > 0 ? '+' : '' }}{{ d.deltaDays }}d</td>
-          </tr>
-        </tbody>
-      </table>
+        </template>
+      </CompareTable>
     </CollapsibleSection>
 
     <!-- Actual dates rewritten -->
@@ -222,17 +207,13 @@
       <template #title>Constraint Changes <em>({{ constraintChanges.length }})</em></template>
       <template #hint>Imposed dates added, removed or moved — they change what drives the dates without touching the logic</template>
       <div v-if="constraintChanges.length === 0" class="empty-state">✓ No constraint changed.</div>
-      <table v-else class="compare-table">
-        <thead><tr><th>Code</th><th>Activity</th><th>Earlier</th><th>Current</th></tr></thead>
-        <tbody>
-          <tr v-for="d in constraintChanges" :key="d.code" class="jump-row" title="Show in Gantt" @click="$emit('jump', d.cur.task_id)">
-            <td class="code">{{ d.code }}</td>
-            <td class="name-cell">{{ d.cur.task_name }}</td>
+      <CompareTable v-else :rows="constraintChanges" @jump="id => $emit('jump', id)">
+        <template #head><th>Earlier</th><th>Current</th></template>
+        <template #cells="{ row: d }">
             <td>{{ d.base.cstr_type ? cstrLabel(d.base.cstr_type) + ' ' + formatDate(d.base.cstr_date) : '—' }}</td>
             <td>{{ d.cur.cstr_type ? cstrLabel(d.cur.cstr_type) + ' ' + formatDate(d.cur.cstr_date) : '—' }}</td>
-          </tr>
-        </tbody>
-      </table>
+        </template>
+      </CompareTable>
     </CollapsibleSection>
 
     <!-- Float erosion -->
@@ -240,18 +221,14 @@
       <template #title>Float Erosion <em>({{ floatErosion.length }})</em></template>
       <template #hint>Activities whose total float fell by one working day or more since the earlier file</template>
       <div v-if="floatErosion.length === 0" class="empty-state">No float erosion.</div>
-      <table v-else class="compare-table">
-        <thead><tr><th>Code</th><th>Activity</th><th class="num">Earlier Float</th><th class="num">Current Float</th><th class="num">Change</th></tr></thead>
-        <tbody>
-          <tr v-for="d in floatErosion" :key="d.code" class="jump-row" title="Show in Gantt" @click="$emit('jump', d.cur.task_id)">
-            <td class="code">{{ d.code }}</td>
-            <td class="name-cell">{{ d.cur.task_name }}</td>
+      <CompareTable v-else :rows="floatErosion" @jump="id => $emit('jump', id)">
+        <template #head><th class="num">Earlier Float</th><th class="num">Current Float</th><th class="num">Change</th></template>
+        <template #cells="{ row: d }">
             <td class="num-cell">{{ formatFloat(d.base.total_float_hrs, d.base.calendar_hrs_per_day) }}</td>
             <td class="num-cell" :class="d.cur.is_negative_float ? 'lag-neg' : ''">{{ formatFloat(d.cur.total_float_hrs, d.cur.calendar_hrs_per_day) }}</td>
             <td class="num-cell lag-neg">{{ formatFloat(d.delta, d.cur.calendar_hrs_per_day) }}</td>
-          </tr>
-        </tbody>
-      </table>
+        </template>
+      </CompareTable>
     </CollapsibleSection>
 
     <!-- Critical path changes -->
@@ -261,27 +238,19 @@
       <div v-if="criticalEntered.length === 0 && criticalLeft.length === 0" class="empty-state">No change in the critical set.</div>
       <template v-else>
         <h4 v-if="criticalEntered.length">Newly critical ({{ criticalEntered.length }})</h4>
-        <table v-if="criticalEntered.length" class="compare-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Current Float</th></tr></thead>
-          <tbody>
-            <tr v-for="d in criticalEntered" :key="d.code" class="jump-row" title="Show in Gantt" @click="$emit('jump', d.cur.task_id)">
-              <td class="code">{{ d.code }}</td>
-              <td class="name-cell">{{ d.cur.task_name }}</td>
+        <CompareTable v-if="criticalEntered.length" :rows="criticalEntered" @jump="id => $emit('jump', id)">
+          <template #head><th class="num">Current Float</th></template>
+          <template #cells="{ row: d }">
               <td class="num-cell lag-neg">{{ formatFloat(d.cur.total_float_hrs, d.cur.calendar_hrs_per_day) }}</td>
-            </tr>
-          </tbody>
-        </table>
+          </template>
+        </CompareTable>
         <h4 v-if="criticalLeft.length">Dropped from critical ({{ criticalLeft.length }})</h4>
-        <table v-if="criticalLeft.length" class="compare-table">
-          <thead><tr><th>Code</th><th>Activity</th><th class="num">Current Float</th></tr></thead>
-          <tbody>
-            <tr v-for="d in criticalLeft" :key="d.code" class="jump-row" title="Show in Gantt" @click="$emit('jump', d.cur.task_id)">
-              <td class="code">{{ d.code }}</td>
-              <td class="name-cell">{{ d.cur.task_name }}</td>
+        <CompareTable v-if="criticalLeft.length" :rows="criticalLeft" @jump="id => $emit('jump', id)">
+          <template #head><th class="num">Current Float</th></template>
+          <template #cells="{ row: d }">
               <td class="num-cell">{{ formatFloat(d.cur.total_float_hrs, d.cur.calendar_hrs_per_day) }}</td>
-            </tr>
-          </tbody>
-        </table>
+          </template>
+        </CompareTable>
       </template>
     </CollapsibleSection>
 
@@ -290,17 +259,13 @@
       <template #title>Logic Changes <em>({{ logicChanges.length }})</em></template>
       <template #hint>Activities with added or removed predecessor links since the earlier file</template>
       <div v-if="logicChanges.length === 0" class="empty-state">No logic changes.</div>
-      <table v-else class="compare-table">
-        <thead><tr><th>Code</th><th>Activity</th><th>Added links</th><th>Removed links</th></tr></thead>
-        <tbody>
-          <tr v-for="d in logicChanges" :key="d.code" class="jump-row" title="Show in Gantt" @click="$emit('jump', d.cur.task_id)">
-            <td class="code">{{ d.code }}</td>
-            <td class="name-cell">{{ d.cur.task_name }}</td>
+      <CompareTable v-else :rows="logicChanges" @jump="id => $emit('jump', id)">
+        <template #head><th>Added links</th><th>Removed links</th></template>
+        <template #cells="{ row: d }">
             <td class="links-cell added">{{ d.added.join(', ') || '—' }}</td>
             <td class="links-cell removed">{{ d.removed.join(', ') || '—' }}</td>
-          </tr>
-        </tbody>
-      </table>
+        </template>
+      </CompareTable>
     </CollapsibleSection>
 
     <!-- Added / removed activities -->
@@ -342,26 +307,23 @@
 import { defineComponent, type PropType } from 'vue'
 import rowLimitMixin from '../mixins/rowLimit'
 import CollapsibleSection from './CollapsibleSection.vue'
-import { formatDate, formatFloat, formatHours, formatLag } from '../utils/format'
-import { REL_TYPE_LABELS, cstrLabel, displayStart, displayEnd } from '../utils/p6'
-import { actualDateChanges, baselineExecutionIndex, constraintChanges, finishSlipDays, finishVerdict, finishDrivers, longestPathStability, type ActualChange, type ExecutionIndex, type FinishDrivers, type PathChange, type FinishVerdict, type MatchedPair, type Stability } from '../utils/compareChecks'
+import CompareTable from './CompareTable.vue'
+import CompareVerdict from './CompareVerdict.vue'
+import CompareScorecard from './CompareScorecard.vue'
+import { formatDate, formatFloat, formatHours } from '../utils/format'
+import { cstrLabel, displayStart, displayEnd } from '../utils/p6'
+import { actualDateChanges, baselineExecutionIndex, constraintChanges, finishVerdict, finishDrivers, longestPathStability, type ActualChange, type ExecutionIndex, type FinishDrivers, type PathChange, type FinishVerdict, type MatchedPair, type Stability } from '../utils/compareChecks'
+import {
+  biggestMovers, criticalEntered, criticalLeft, dateChanges, durationChanges, floatErosion, linkTotals, logicChanges,
+  matchByCode, milestoneDomain, milestoneMoves, msBetween,
+  type Delta, type LogicChange, type Matching, type MilestoneMove,
+} from '../utils/compareChanges'
 import type { Activity, Schedule } from '../types/schedule'
 
 type SectionKey = 'drivers' | 'milestones' | 'tornado' | 'dates' | 'durations' | 'actuals' | 'constraints' | 'float' | 'critical' | 'logic' | 'addrem' | 'bei'
-type Delta = MatchedPair & { deltaDays: number }
-interface MilestoneMove extends MatchedPair {
-  curDate: string | null
-  baseDate: string | null
-  delta: number
-  baseX: number
-  curX: number
-}
-
-const days = (a: string | number | Date, b: string | number | Date) => new Date(a).getTime() - new Date(b).getTime()
-
 export default defineComponent({
   name: 'CompareView',
-  components: { CollapsibleSection },
+  components: { CollapsibleSection, CompareTable, CompareVerdict, CompareScorecard },
   mixins: [rowLimitMixin],
   props: {
     // Either side may be a snapshot saved by an older version; see types/schedule.ts.
@@ -382,141 +344,43 @@ export default defineComponent({
       for (const a of this.current.activities) m.set(a.task_code, a)
       return m
     },
-    baseByCode(): Map<string, Activity> {
-      const m = new Map<string, Activity>()
-      for (const a of this.baseline.activities) m.set(a.task_code, a)
-      return m
+    // The lists below are utils/compareChanges (pure, tested); the view draws them.
+    matching(): Matching {
+      return matchByCode(this.current.activities, this.baseline.activities)
     },
-    matched(): MatchedPair[] {
-      const out: MatchedPair[] = []
-      for (const [code, cur] of this.curByCode) {
-        const base = this.baseByCode.get(code)
-        if (base) out.push({ code, cur, base })
-      }
-      return out
-    },
-    added(): Activity[] {
-      return this.current.activities.filter(a => !this.baseByCode.has(a.task_code))
-    },
-    removed(): Activity[] {
-      return this.baseline.activities.filter(a => !this.curByCode.has(a.task_code))
-    },
-    dateChanges(): Delta[] {
-      return this.matched
-        .map(d => ({ ...d, deltaDays: finishSlipDays(d.cur, d.base) }))
-        .filter((d): d is Delta => d.deltaDays !== null && d.deltaDays !== 0)
-        .sort((a, b) => b.deltaDays - a.deltaDays)
-    },
+    matched(): MatchedPair[] { return this.matching.matched },
+    added(): Activity[] { return this.matching.added },
+    removed(): Activity[] { return this.matching.removed },
+    dateChanges(): Delta[] { return dateChanges(this.matched) },
     finishDelta(): number | null {
       const c = this.current.project.latest_end
       const b = this.baseline.project.latest_end
       if (!c || !b) return null
-      return Math.round(days(c, b) / 86400000)
+      return Math.round(msBetween(c, b) / 86400000)
     },
     ddAdvance(): number | null {
       const c = this.current.project.data_date
       const b = this.baseline.project.data_date
       if (!c || !b) return null
-      return Math.round(days(c, b) / 86400000)
+      return Math.round(msBetween(c, b) / 86400000)
     },
-    milestoneMoves(): MilestoneMove[] {
-      // baseX/curX are filled in by the loop below, once the domain is known.
-      const rows = this.matched
-        .filter(d => (d.cur.task_type || '').includes('Mile'))
-        .map(d => {
-          const curDate = displayEnd(d.cur) || displayStart(d.cur)
-          const baseDate = displayEnd(d.base) || displayStart(d.base)
-          return { ...d, curDate, baseDate, delta: curDate && baseDate ? Math.round(days(curDate, baseDate) / 86400000) : 0 }
-        })
-        .filter(m => m.curDate && m.baseDate)
-        .sort((a, b) => days(a.curDate!, b.curDate!))
-      const dom = this.msDomain
-      const span = Math.max(1, days(dom.max ?? 0, dom.min ?? 0))
-      for (const m of rows as MilestoneMove[]) {
-        m.baseX = (100 * days(m.baseDate!, dom.min ?? 0)) / span
-        m.curX = (100 * days(m.curDate!, dom.min ?? 0)) / span
-      }
-      return rows as MilestoneMove[]
-    },
-    msDomain(): { min: string | null; max: string | null } {
-      const dates: Date[] = []
-      for (const d of this.matched) {
-        if (!(d.cur.task_type || '').includes('Mile')) continue
-        const c = displayEnd(d.cur) || displayStart(d.cur)
-        const b = displayEnd(d.base) || displayStart(d.base)
-        if (c) dates.push(new Date(c))
-        if (b) dates.push(new Date(b))
-      }
-      if (!dates.length) return { min: null, max: null }
-      const min = new Date(Math.min(...dates.map(Number)))
-      const max = new Date(Math.max(...dates.map(Number)))
-      // 4% padding each side so edge dots don't clip
-      const pad = Math.max(86400000, days(max, min) * 0.04)
-      return { min: new Date(+min - pad).toISOString(), max: new Date(+max + pad).toISOString() }
-    },
-    tornadoRows(): Delta[] {
-      return [...this.dateChanges].sort((a, b) => Math.abs(b.deltaDays) - Math.abs(a.deltaDays)).slice(0, 30)
-    },
-    tornadoMax(): number {
-      return Math.max(1, ...this.tornadoRows.map(d => Math.abs(d.deltaDays)))
-    },
-    durationChanges(): Delta[] {
-      // The forensic reviewer proved this gap with a hand-perturbed file: a quiet
-      // duration edit between submissions is exactly the kind of change a diff must
-      // surface. Compares original (target) durations, in the activity's own calendar.
-      return this.matched
-        .filter(d => d.cur.duration_hrs !== d.base.duration_hrs)
-        .map(d => ({ ...d, deltaDays: Math.round(((d.cur.duration_hrs - d.base.duration_hrs) / (d.cur.calendar_hrs_per_day || 8)) * 10) / 10 }))
-        .sort((a, b) => Math.abs(b.deltaDays) - Math.abs(a.deltaDays))
-    },
+    milestoneMoves(): MilestoneMove[] { return milestoneMoves(this.matched) },
+    msDomain(): { min: string | null; max: string | null } { return milestoneDomain(this.matched) },
+    movers(): { rows: Delta[]; max: number } { return biggestMovers(this.dateChanges) },
+    tornadoRows(): Delta[] { return this.movers.rows },
+    tornadoMax(): number { return this.movers.max },
+    durationChanges(): Delta[] { return durationChanges(this.matched) },
     actualChanges(): (MatchedPair & { changes: ActualChange[] })[] {
       return actualDateChanges(this.matched)
     },
     constraintChanges(): MatchedPair[] {
       return constraintChanges(this.matched)
     },
-    floatErosion(): (MatchedPair & { delta: number })[] {
-      return this.matched
-        // A loss of at least one working day on the activity's calendar: smaller moves are
-        // rounding in the export, not erosion anyone would act on.
-        .filter(d => d.cur.total_float_hrs != null && d.base.total_float_hrs != null
-          && d.base.total_float_hrs - d.cur.total_float_hrs >= (d.cur.calendar_hrs_per_day || 8))
-        .map(d => ({ ...d, delta: Math.round((d.cur.total_float_hrs! - d.base.total_float_hrs!) * 10) / 10 }))
-        .sort((a, b) => a.delta - b.delta)
-    },
-    criticalEntered(): MatchedPair[] {
-      return this.matched.filter(d => !d.base.is_critical && d.cur.is_critical)
-    },
-    criticalLeft(): MatchedPair[] {
-      return this.matched.filter(d => d.base.is_critical && !d.cur.is_critical)
-    },
-    logicChanges(): (MatchedPair & { added: string[]; removed: string[] })[] {
-      const linkSet = (activity: Activity, lookupById: Map<number, Activity>) => {
-        const set = new Set<string>()
-        for (const p of activity.predecessors) {
-          const predActivity = lookupById.get(p.task_id)
-          const code = predActivity ? predActivity.task_code : '?' + p.task_id
-          set.add(`${code} (${REL_TYPE_LABELS[p.type] || p.type}${p.lag_hrs ? ' ' + formatLag(p.lag_hrs) : ''})`)
-        }
-        return set
-      }
-      const curById = new Map(this.current.activities.map(a => [a.task_id, a]))
-      const baseById = new Map(this.baseline.activities.map(a => [a.task_id, a]))
-      const out: (MatchedPair & { added: string[]; removed: string[] })[] = []
-      for (const d of this.matched) {
-        const curLinks = linkSet(d.cur, curById)
-        const baseLinks = linkSet(d.base, baseById)
-        const added = [...curLinks].filter(l => !baseLinks.has(l))
-        const removed = [...baseLinks].filter(l => !curLinks.has(l))
-        if (added.length || removed.length) out.push({ ...d, added, removed })
-      }
-      return out
-    },
-    linkTotals(): { added: number; removed: number } {
-      let added = 0, removed = 0
-      for (const d of this.logicChanges) { added += d.added.length; removed += d.removed.length }
-      return { added, removed }
-    },
+    floatErosion(): (MatchedPair & { delta: number })[] { return floatErosion(this.matched) },
+    criticalEntered(): MatchedPair[] { return criticalEntered(this.matched) },
+    criticalLeft(): MatchedPair[] { return criticalLeft(this.matched) },
+    logicChanges(): LogicChange[] { return logicChanges(this.matched, this.current.activities, this.baseline.activities) },
+    linkTotals(): { added: number; removed: number } { return linkTotals(this.logicChanges) },
     // Under a fifth of the larger file's codes in common.
     mismatched(): boolean {
       const n = Math.max(this.current.activities.length, this.baseline.activities.length)
@@ -587,28 +451,11 @@ export default defineComponent({
 <style scoped>
 .compare-wrap { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; }
 
-.scorecard { display: flex; flex-wrap: wrap; gap: 1px; background: var(--gray-300); border-bottom: 1px solid var(--gray-300); }
-.score-item { flex: 1; min-width: 110px; background: var(--white); padding: var(--space-3); text-align: center; }
-.score-item.pass .score-count { color: var(--ok); }
-.score-item.fail .score-count { color: var(--crit); }
-.score-item.warn .score-count { color: var(--near); }
-.score-count small { font-size: 14px; font-weight: 600; color: var(--ink-3); }
-.score-sub { display: block; text-transform: none; letter-spacing: 0; font-family: var(--font-mono); color: var(--ink-3); margin-top: 2px; }
-.score-count { font-family: var(--font-mono); font-size: 23px; font-weight: 700; }
-.score-label { font: var(--text-micro); color: var(--gray-700); text-transform: uppercase; letter-spacing: 0.03em; }
-.stability-note { font: var(--text-small); color: var(--gray-700); padding: var(--space-2) var(--space-4); margin: 0; background: var(--gray-100); border-bottom: 1px solid var(--gray-300); }
 
 .compare-section { border-bottom: 1px solid var(--gray-300); }
 .compare-section:last-child { border-bottom: none; }
 .empty-state { font: var(--text-small); color: var(--ok); }
 
-.compare-table { width: 100%; border-collapse: collapse; font: var(--text-small); }
-.compare-table th { text-align: left; font: var(--text-micro); text-transform: uppercase; color: var(--gray-700); background: var(--gray-100); border-bottom: 2px solid var(--gray-300); padding: var(--space-2) var(--space-3); }
-.compare-table td { padding: 6px var(--space-3); border-bottom: 1px solid var(--gray-150); }
-.jump-row { cursor: pointer; }
-.jump-row:hover td { background: var(--accent-soft); }
-.code { font-family: var(--font-mono); font-weight: 600; color: var(--accent); white-space: nowrap; }
-.name-cell { color: var(--ink-soft); }
 .num-cell { font-family: var(--font-mono); text-align: right; white-space: nowrap; }
 /* Verdict banner */
 .drivers-summary { margin: 0 0 var(--space-3); font: var(--text-small); color: var(--ink-2); }
@@ -619,21 +466,6 @@ export default defineComponent({
 .drivers-left { margin: var(--space-3) 0 0; font: var(--text-small); color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .drv-left { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
 .cmp-mismatch { padding: var(--space-3) var(--space-4); background: var(--near-tint); color: var(--ink); border-bottom: 1px solid var(--near); font: var(--text-small); font-weight: 600; }
-.cmp-verdict { padding: var(--space-4); border-bottom: 1px solid var(--gray-300); }
-.cmp-verdict.v-slip { background: var(--crit-tint); }
-.cmp-verdict.v-gain { background: var(--ok-tint); }
-.cmp-verdict.v-hold { background: var(--gray-100); }
-.verdict-main { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
-.verdict-label { font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray-700); }
-.verdict-dates { font-family: var(--font-mono); font-size: 19px; font-weight: 600; color: var(--ink); }
-.verdict-arrow { color: var(--gray-500); }
-.verdict-delta { font-family: var(--font-mono); font-size: 27px; font-weight: 800; }
-.v-slip .verdict-delta, .v-slip .verdict-word { color: var(--crit); }
-.v-gain .verdict-delta, .v-gain .verdict-word { color: var(--ok); }
-.v-hold .verdict-delta, .v-hold .verdict-word { color: var(--gray-700); }
-.verdict-word { font-weight: 700; }
-.verdict-chip { font: var(--text-small); font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid var(--gray-300); border-radius: 12px; padding: 1px 9px; }
-.verdict-sub { font: var(--text-small); color: var(--gray-700); margin-top: 2px; }
 
 /* Milestone dumbbells */
 .dumbbell-chart { display: flex; flex-direction: column; gap: 2px; }

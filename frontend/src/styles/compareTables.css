@@ -1,0 +1,14 @@
+/* The lists of changed activities in Compare (the CompareTable component and the few lists with a
+   shape of their own). Global because the shared component's cells do not carry the view's scope
+   attribute; generic class names stay under .compare-wrap so they do not leak into other views. */
+.compare-table { width: 100%; border-collapse: collapse; font: var(--text-small); }
+.compare-table th { text-align: left; font: var(--text-micro); text-transform: uppercase; color: var(--gray-700); background: var(--gray-100); border-bottom: 2px solid var(--gray-300); padding: var(--space-2) var(--space-3); }
+.compare-table td { padding: 6px var(--space-3); border-bottom: 1px solid var(--gray-150); }
+.compare-wrap .jump-row { cursor: pointer; }
+.compare-wrap .jump-row:hover td { background: var(--accent-soft); }
+.compare-wrap .code { font-family: var(--font-mono); font-weight: 600; color: var(--accent); white-space: nowrap; }
+.compare-wrap .name-cell { color: var(--ink-soft); }
+
+/* A line of explanation under a figure or a section's title: the longest-path note in the scorecard and
+   the baseline note in the BEI section. */
+.compare-wrap .stability-note { font: var(--text-small); color: var(--gray-700); padding: var(--space-2) var(--space-4); margin: 0; background: var(--gray-100); border-bottom: 1px solid var(--gray-300); }

@@ -10,10 +10,23 @@
 
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 
 const BASE = process.argv[2] || 'http://localhost:8000/'
 const SAMPLE = fileURLToPath(new URL('../../examples/sample-schedule.xer', import.meta.url))
 const SAMPLE_XML = fileURLToPath(new URL('../../examples/sample-schedule.xml', import.meta.url))
+// An earlier file that differs from the sample: one activity's duration edited, built in memory.
+function earlierWithEditedDuration() {
+  const lines = readFileSync(SAMPLE, 'utf8').split('\n')
+  let fields = [], table = ''
+  return Buffer.from(lines.map(l => {
+    const p = l.split('\t')
+    if (p[0] === '%T') table = p[1]
+    if (p[0] === '%F') fields = p.slice(1)
+    if (p[0] === '%R' && table === 'TASK' && p[1 + fields.indexOf('task_code')] === 'EW-030') p[1 + fields.indexOf('target_drtn_hr_cnt')] = '120'
+    return p.join('\t')
+  }).join('\n'))
+}
 const b = await chromium.launch()
 const p = await b.newPage({ viewport: { width: 1300, height: 800 }, acceptDownloads: true })
 const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type()==='warning') errors.push(m.text()) })
@@ -130,6 +143,17 @@ await p.getByRole('button', { name: 'Hide the sidebar' }).click(); await p.waitF
 await p.getByRole('button', { name: 'Show the sidebar' }).click(); await p.waitForTimeout(300); ok('rail restores it', await p.locator('.app-shell.sb-collapsed').count() === 0)
 // compare dot
 await p.locator('.sb-item', { hasText: 'Compare' }).click(); await p.setInputFiles('#compareFileInput', SAMPLE_XML); await p.waitForSelector('.scorecard', { timeout: 60000 }); ok('compare marker in nav', await p.locator('.sb-dot').count() === 1)
+// Compare against a file with an edited duration: the change is listed and its row jumps to the Gantt
+await p.locator('.sb-item', { hasText: 'Compare' }).click()
+await p.getByRole('button', { name: 'Compare a different file' }).click()
+await p.setInputFiles('#compareFileInput', { name: 'earlier.xer', mimeType: 'application/octet-stream', buffer: earlierWithEditedDuration() })
+await p.waitForSelector('.scorecard', { timeout: 60000 }); await p.waitForTimeout(500)
+const durations = p.locator('.compare-section', { hasText: 'Duration Changes' })
+ok('Compare lists the edited duration', (await durations.locator('.jump-row').count()) === 1 && (await durations.innerText()).includes('EW-030'))
+ok('the scorecard counts it', (await p.locator('.score-item', { hasText: 'Duration edits' }).locator('.score-count').innerText()) === '1')
+await durations.locator('.jump-row').first().click(); await p.waitForTimeout(700)
+ok('its row jumps to the Gantt', (await p.locator('.sb-item.active').innerText()).includes('Gantt'))
+await p.keyboard.press('Escape'); await p.waitForTimeout(200)
 // load another
 await p.getByRole('button', { name: 'Load another file' }).click(); await p.waitForTimeout(400); ok('Load another file returns to the upload page', await p.locator('.upload-screen').count() === 1)
 // phone: menu opens, selecting closes it
