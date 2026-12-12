@@ -1,0 +1,14 @@
+/* ── Small screens ────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .dashboard { padding: var(--space-3); }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { white-space: nowrap; padding: var(--space-2) var(--space-3); }
+  .header { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .header-right { flex-wrap: wrap; }
+  .metrics-strip { overflow-x: auto; scrollbar-width: none; }
+  .metrics-strip::-webkit-scrollbar { display: none; }
+  .metric { min-width: 84px; padding: var(--space-2) var(--space-3); }
+  .gesture-hint { display: none !important; }
+  .section-full { padding: 0 var(--space-3); }
+}

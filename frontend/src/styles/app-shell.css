@@ -1,0 +1,121 @@
+/* ── App shell ────────────────────────────────────────────────────────────────
+   A fixed graphite sidebar plus a 56px top bar, replacing the flat tab row, the
+   project header and the six-cell metrics strip. Nothing needs hiding any more,
+   so the collapse/expand summary toggle and its two-state layout maths are gone. */
+.app-shell { min-height: 100vh; }
+.main { margin-left: var(--sb-w); min-width: 0; }
+:root { --sb-w: 236px; --topbar-h: 56px; }
+
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; width: var(--sb-w); z-index: 30;
+  background: var(--nav); color: var(--nav-ink);
+  display: flex; flex-direction: column; overflow-y: auto;
+}
+.sb-brand { display: flex; align-items: center; gap: 6px; padding: 14px 12px var(--space-3) var(--space-4); }
+.sb-logo { display: flex; align-items: center; gap: var(--space-2); color: var(--nav-ink); text-decoration: none; font-size: 16px; font-weight: 700; flex: none; }
+.sb-logo svg { color: var(--nav-ink); flex: none; }
+.sb-readonly { margin-left: auto; font-family: var(--font-mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nav-ink-3); border: 1px solid var(--nav-line); border-radius: 4px; padding: 2px 4px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.sb-project { padding: 0 var(--space-4) var(--space-3); border-bottom: 1px solid var(--nav-line); }
+.sb-proj-name { font-size: 13px; font-weight: 600; color: var(--nav-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-proj-meta { font-family: var(--font-mono); font-size: 11px; color: var(--nav-ink-2); margin-top: 2px; }
+.sb-datadate { display: flex; align-items: center; gap: 6px; margin-top: var(--space-2); background: var(--nav-2); border-radius: var(--radius-sm); padding: 5px 8px; }
+.sb-datadate i { width: 6px; height: 6px; border-radius: 50%; background: var(--ms); flex: none; }
+.sb-datadate span { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--nav-ink-3); }
+.sb-datadate b { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--nav-ink); font-weight: 500; }
+
+.sb-collapse { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: var(--radius-sm); background: none; color: var(--nav-ink-3); cursor: pointer; padding: 0; }
+.sb-collapse:hover { background: var(--nav-2); color: var(--nav-ink); }
+.sb-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: var(--space-3); }
+.sb-metric { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; min-width: 0; }
+.sb-metric b { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--nav-ink); }
+.sb-metric b.is-crit { color: var(--crit-bright); }
+.sb-metric b.is-ok { color: var(--ok-bright); }
+.sb-metric span { font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; color: var(--nav-ink-3); overflow: hidden; text-overflow: ellipsis; }
+.sb-metric-pct, .sb-metric-wide { grid-column: 1 / -1; }
+.sb-metric-pct .tb-bar { flex: 1; align-self: center; background: var(--nav-2); }
+.sb-actions { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-2); }
+.sb-load:disabled { opacity: 0.5; cursor: default; }
+.sb-rail { position: fixed; left: 0; top: 0; bottom: 0; width: 28px; z-index: 30; display: flex; align-items: flex-start; justify-content: center; padding-top: 18px; border: none; background: var(--nav); color: var(--nav-ink-2); cursor: pointer; }
+.sb-rail:hover { color: var(--nav-ink); background: var(--nav-2); }
+.sb-nav { flex: 1; padding: var(--space-2) var(--space-2); }
+.sb-group { font-family: var(--font-mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--nav-ink-3); padding: 10px var(--space-2) 4px; }
+.sb-item { display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left; background: none; border: none; border-radius: var(--radius-sm); padding: 6px 8px; cursor: pointer; font-size: 13px; color: var(--nav-ink-2); }
+.sb-item:hover { background: var(--nav-2); color: var(--nav-ink); }
+/* Active state is background + weight, not a left rail — one highlight convention. */
+.sb-item.active { background: var(--nav-2); color: var(--nav-ink); font-weight: 600; }
+.sb-item-label { flex: 1; }
+.sb-score { font-family: var(--font-mono); font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 5px; }
+/* The chip sits on the graphite sidebar, so it takes a graphite ground and the
+   on-graphite semantic variants — the light *-soft surfaces belong on --panel. */
+.sb-score { background: var(--nav-2); }
+.sb-score.is-ok { color: var(--ok-bright); }
+.sb-score.is-near { color: var(--near-bright); }
+.sb-score.is-crit { color: var(--crit-bright); }
+.sb-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+
+.sb-footer { padding: var(--space-3) var(--space-3); border-top: 1px solid var(--nav-line); }
+.sb-legal { margin: var(--space-3) 0 0; font: var(--text-micro); color: var(--nav-ink-3); text-align: center; line-height: 1.5; }
+.sb-legal a { color: inherit; text-decoration: underline; }
+.sb-theme { display: flex; background: var(--nav-2); border-radius: var(--radius-sm); padding: 2px; margin-bottom: var(--space-2); }
+.sb-theme button { flex: 1; border: none; background: none; border-radius: 4px; padding: 5px; cursor: pointer; font: var(--text-small); color: var(--nav-ink-2); }
+.sb-theme button.active { background: var(--accent); color: var(--on-solid); font-weight: 600; }
+.sb-load { width: 100%; background: none; border: 1px solid var(--nav-line); border-radius: var(--radius-sm); color: var(--nav-ink-2); padding: 7px; cursor: pointer; font: var(--text-small); }
+.sb-load:hover { border-color: var(--nav-ink-3); color: var(--nav-ink); }
+.sb-backdrop { position: fixed; inset: 0; background: rgba(8,11,14,0.55); z-index: 25; }
+
+/* ── Top bar ─────────────────────────────────────────────────────────────── */
+.topbar { position: sticky; top: 0; z-index: 20; height: var(--topbar-h); display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-4); background: var(--panel); border-bottom: 1px solid var(--line); }
+.topbar-title { font: 600 17px/1.3 var(--font-ui); color: var(--ink); margin: 0; white-space: nowrap; }
+.nav-toggle { display: none; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink-2); cursor: pointer; flex: none; }
+.tb-bar { display: inline-block; width: 54px; height: 4px; border-radius: 2px; background: var(--chip); overflow: hidden; }
+.tb-bar u { display: block; height: 100%; background: var(--accent); }
+.tb-export { position: relative; }
+
+.views { padding: var(--space-4); }
+.views .section-full { width: auto; position: static; left: auto; right: auto; margin-left: 0; margin-right: 0; padding: 0; }
+.views .section-full:has(> .gantt-wrap) { margin-bottom: 0; }
+
+/* Wide screens name every page with its top bar except the two canvases (Gantt, critical
+   path), which need the height and are already named by the highlighted sidebar item.
+   Narrow screens keep it everywhere, for the menu button. */
+@media (min-width: 1101px) {
+  .topbar--canvas { display: none; }
+  .app-shell.sb-collapsed .sidebar { transform: translateX(-100%); }
+  .app-shell.sb-collapsed .main { margin-left: 28px; }
+}
+@media (max-width: 1100px) { .sb-rail, .sb-collapse { display: none; } }
+
+/* ── Below 1100px the sidebar slides over instead of holding a column ────── */
+@media (max-width: 1100px) {
+  .main { margin-left: 0; }
+  .sidebar { transform: translateX(-100%); transition: transform 0.18s ease; box-shadow: none; }
+  .sidebar.open { transform: translateX(0); box-shadow: 8px 0 28px -12px rgba(0,0,0,0.6); }
+  .nav-toggle { display: inline-flex; }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+@media (max-width: 760px) {
+  .views { padding: var(--space-2); }
+  .topbar { gap: var(--space-3); padding: 0 var(--space-3); }
+  .topbar-title { font-size: 15px; }
+}
+
+/* Per-view context bar. Carries the sub-line and any view-level controls; the
+   view's name lives in the top bar, so it is not repeated here. */
+.view-bar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-2) var(--space-4); background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.view-bar .strip-title { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; min-width: 0; }
+.view-bar .strip-sub { font: var(--text-small); color: var(--ink-3); }
+
+/* Toggle chip, shared by the Gantt and Critical Path toolbars: solid border with
+   a dot when on, dashed when off. Global because both components use it — defined
+   in one component's scoped block it renders as an unstyled UA button in the other. */
+.mk-slate { --mk: var(--mk-slate); }
+.mk-teal { --mk: var(--mk-teal); }
+.mk-amber { --mk: var(--mk-amber); }
+.mk-rose { --mk: var(--mk-rose); }
+.mk-violet { --mk: var(--mk-violet); }
+.tb-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink-2); padding: 4px 9px; cursor: pointer; font: var(--text-small); }
+.tb-chip i { width: 6px; height: 6px; border-radius: 50%; background: transparent; border: 1px solid var(--ink-3); }
+.tb-chip:hover { border-color: var(--ink-3); color: var(--ink-2); }
+.tb-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tb-chip.on i { background: var(--accent); border-color: var(--accent); }

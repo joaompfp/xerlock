@@ -1,0 +1,52 @@
+/* ── Upload screen ── */
+.upload-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: var(--space-6); }
+.upload-card { text-align: center; max-width: 480px; }
+.upload-card .logo { margin-bottom: var(--space-4); }
+.logo { color: var(--ink); }
+.upload-card h1 { font: var(--text-h1); color: var(--ink); margin-bottom: var(--space-1); }
+.upload-card .subtitle { font: var(--text-body); color: var(--gray-700); font-weight: 600; margin-bottom: 2px; }
+.reopen-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); text-align: left; }
+.reopen-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.reopen-info strong { font: var(--text-body); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reopen-info span { font: var(--text-micro); color: var(--gray-700); text-transform: uppercase; letter-spacing: 0.04em; }
+.reopen-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.btn-forget { border: none; background: none; color: var(--gray-500); font-size: 19px; line-height: 1; cursor: pointer; padding: 4px 6px; border-radius: var(--radius-sm); }
+.btn-forget:hover { background: var(--white); color: var(--crit); }
+/* Entry state for Compare. Was a 560px centred column, which squeezed the snapshot
+   register into a few characters per cell and centred a paragraph of prose. Now a
+   normal reading measure with the register as the primary path and upload beside it. */
+.compare-entry { max-width: 1100px; margin: var(--space-6) auto var(--space-8); text-align: left; }
+.compare-entry__head { margin-bottom: var(--space-5); }
+.compare-entry h2 { font: var(--text-h2); color: var(--ink); margin-bottom: var(--space-2); }
+.compare-entry .subtitle { color: var(--gray-700); max-width: 68ch; margin: 0; }
+.compare-entry__cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); gap: var(--space-5); align-items: start; }
+.compare-upload__title { font: var(--text-h3); color: var(--ink); margin: 0 0 var(--space-2); }
+.compare-upload__note { font: var(--text-micro); color: var(--gray-700); margin-top: var(--space-2); }
+.compare-entry .drop-zone { padding: var(--space-6) var(--space-4); }
+@media (max-width: 900px) {
+  .compare-entry__cols { grid-template-columns: 1fr; }
+}
+.drop-zone { border: 1px solid var(--gray-300); border-radius: var(--radius-md); padding: 48px var(--space-6); cursor: pointer; transition: all 0.2s; background: var(--gray-100); }
+.drop-zone:hover, .drop-zone.active { border-color: var(--accent); background: var(--accent-soft); }
+.drop-zone input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.drop-zone:focus-within { border-color: var(--accent); }
+.drop-zone label { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); cursor: pointer; color: var(--gray-700); font: var(--text-body); }
+.drop-zone label svg { color: var(--accent); }
+.drop-zone .loading { color: var(--accent); font-weight: 600; }
+.hint { font: var(--text-small); color: var(--gray-500); margin-top: var(--space-4); }
+.gh-link { display: inline-flex; align-items: center; gap: 6px; margin-top: var(--space-4); font: var(--text-small); color: var(--gray-700); text-decoration: none; }
+.legal-notice { margin-top: var(--space-3); font: var(--text-micro); color: var(--gray-500); letter-spacing: 0.02em; }
+.legal-notice a { color: inherit; text-decoration: underline; }
+.feature-strip { font: var(--text-micro); color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.06em; margin: 6px 0 var(--space-6); }
+.sample-link { display: block; margin: var(--space-4) auto 0; border: none; background: none; cursor: pointer; font: var(--text-body); color: var(--gray-700); }
+.sample-link strong { color: var(--accent); }
+.sample-link:hover strong { text-decoration: underline; }
+.sample-sub { font: var(--text-micro); color: var(--gray-500); margin-top: 4px; }
+.sample-alt { border: none; background: none; cursor: pointer; font: inherit; color: var(--accent); padding: 0; }
+.sample-alt:hover { text-decoration: underline; }
+.load-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.upload-error { margin-top: var(--space-3); font: var(--text-small); color: var(--crit); background: var(--crit-tint); border: 1px solid var(--crit); border-radius: var(--radius-sm); padding: 8px 12px; }
+.tab-report-btn { margin-left: var(--space-2); margin-bottom: 4px; padding: 5px 12px; font: var(--text-small); font-weight: 700; color: var(--on-solid); background: var(--accent); border: none; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; }
+.tab-report-btn:hover { opacity: 0.92; }
+.tab-report-btn:disabled { opacity: 0.6; cursor: default; }
+.gh-link:hover { color: var(--accent); }

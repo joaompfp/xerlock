@@ -1,0 +1,15 @@
+/* ── Shared small buttons ─────────────────────────────────────────────────────
+   These three class names are used across five components but each was defined
+   in a single component's *scoped* block, so everywhere else they rendered as
+   unstyled UA buttons (most visibly the annotation editor's Save). Defined once
+   here, globally, where the tokens already live. */
+.btn-tiny, .btn-tiny-light, .ctrl-btn {
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--panel); cursor: pointer; font: var(--text-small); color: var(--ink-2);
+}
+.btn-tiny:hover:not(:disabled), .btn-tiny-light:hover:not(:disabled), .ctrl-btn:hover:not(:disabled) {
+  background: var(--chip);
+}
+.btn-tiny:disabled, .btn-tiny-light:disabled, .ctrl-btn:disabled { opacity: 0.4; cursor: default; }
+.ctrl-btn-accent { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ctrl-btn-accent:hover:not(:disabled) { background: var(--accent-soft); }

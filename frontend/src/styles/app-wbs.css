@@ -1,0 +1,22 @@
+/* WBS tree */
+.wbs-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--panel-2); border-bottom: 2px solid var(--line); font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); }
+.wbs-head-name { flex: 1; }
+.wbs-head .wbs-m { flex: none; text-align: right; }
+.wbs-head .wbs-m:nth-of-type(2) { width: 68px; } /* Critical: the name label is the 1st span */
+.wbs-head .wbs-m:nth-of-type(3) { width: 36px; }
+.wbs-head .wbs-date { width: 62px; }
+.wbs-prog-head { flex: none; width: 100px; text-align: right; }
+/* Narrow: give the name the room. Activities and Start go (the Gantt and table have them), the
+   progress bar shrinks to a figure, so the WBS name is never hidden behind its code. */
+@media (max-width: 640px) {
+  .wbs-head .wbs-m:nth-of-type(3), .wbs-head .wbs-start, .wbs-act, .wbs-start { display: none; }
+  .wbs-prog-head { width: 58px; }
+  .wbs-head .wbs-head-name { min-width: 0; }
+}
+.wbs-tree { border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; }
+
+
+.snap-register { text-align: left; background: var(--gray-100); border: 1px solid var(--gray-300); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: 0; }
+.snap-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.snap-head h3 { font: var(--text-h3); color: var(--ink); margin: 0; }
+.snap-empty { font: var(--text-small); color: var(--gray-700); margin-top: var(--space-2); }

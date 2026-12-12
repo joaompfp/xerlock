@@ -1,0 +1,58 @@
+/* ── Alternate themes ──────────────────────────────────────────────────────
+   Only the structural colors (ink/accent/neutrals) re-theme. The semantic status
+   colors (--crit/--near/--ok/--milestone) are deliberately IDENTICAL across themes:
+   criticality must read the same no matter the wallpaper. */
+
+/* Slate — cool graphite neutrals, deep indigo accent. */
+[data-theme="dark"] {
+  /* Native controls (inputs, selects, date pickers, scrollbars) draw dark too. */
+  color-scheme: dark;
+  --bg: #0C0F13;
+  --panel: #14181E;
+  --panel-2: #191F26;
+  --chip: #222A33;
+  --line: #333C47;
+  --line-soft: #262E38;
+  --weekend: #181D23;
+
+  --ink: #E9EDF2;
+  --ink-2: #AEB8C4;
+  --ink-3: #8B96A2;
+
+  --accent: #7BA2FF;
+  --accent-soft: #1A2740;
+
+  --crit: #FF8272;
+  --crit-soft: #331A19;
+  --near: #E3B341;
+  --near-soft: #2E2413;
+  --ok: #7FC49A;
+  --ok-soft: #16261D;
+  --ms: #B98BFF;
+
+  /* the semantics are luminous here, so lettering on them goes dark */
+  --on-solid: #12161B;
+
+  --nav: #080B0E;
+  --nav-2: #12171D;
+  --nav-line: #1E252D;
+  --nav-ink: #E9EDF2;
+  --nav-ink-2: #A6B0BC;
+  --nav-ink-3: #8A939E;
+
+  /* already luminous — the graphite ground needs no separate variant */
+  --crit-bright: #FF8272;
+  --near-bright: #E3B341;
+  --ok-bright: #7FC49A;
+
+  --crit-deep: #FFB3A8;
+  --float-tail: #5A6573;
+  --bar-normal-fill: #3F527C;
+  --bar-progress: rgba(233,237,242,0.40);
+  --mk-slate: #9AA8BA;
+  --mk-teal: #5CC2B6;
+  --mk-amber: #E0A84A;
+  --mk-rose: #E58AAE;
+  --mk-violet: #A992F0;
+  --mk-band-opacity: 0.12;
+}
