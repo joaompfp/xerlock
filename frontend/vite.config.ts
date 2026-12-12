@@ -13,6 +13,12 @@ export default defineConfig({
   // Stamped into exports and the review document, so a report says which build made it.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   worker: { format: 'es' },
+  build: {
+    // The one chunk over the default 500 kB is ExcelJS (906 kB), fetched only when a workbook is
+    // exported, so the warning limit sits just above it. The limit is per chunk: the app's own bundle
+    // (460 kB) now warns only past 950 kB, so check `npm run build`'s sizes when it grows.
+    chunkSizeWarningLimit: 950,
+  },
   server: {
     proxy: {
       '/api': 'http://localhost:8000'

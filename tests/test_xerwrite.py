@@ -4,6 +4,7 @@ what changed. The tests are about two properties above all: the only lines that 
 are the ones the journal names, and a refused edit writes no file at all.
 """
 
+from pathlib import Path
 import hashlib
 
 import pytest
@@ -311,7 +312,7 @@ def test_the_sample_schedule_can_be_edited(schedule, sample_path):
     """No synthetic fixture: the file the repo ships, edited and re-read."""
     from backend.xer import parse_xer
 
-    raw = open(sample_path, "rb").read()
+    raw = Path(sample_path).read_bytes()
     target = schedule.activities[1]
     payload, derived = run(raw, [{"op": "set_name", "task_id": target["task_id"],
                                   "name": "Renamed by the working copy"}])
@@ -342,7 +343,7 @@ def test_the_api_route_returns_the_manifest_and_the_file(sample_path):
     from backend.main import app
 
     client = TestClient(app)
-    raw = open(sample_path, "rb").read()
+    raw = Path(sample_path).read_bytes()
     r = client.post("/api/working-copy",
                     files={"file": ("sample-schedule.xer", raw, "application/octet-stream")},
                     data={"edits": '[{"op": "set_name", "task_id": 1, "name": "API rename"}]'})
@@ -363,7 +364,7 @@ def test_the_api_route_refuses_a_bad_edit_with_the_reason(sample_path):
 
     client = TestClient(app)
     r = client.post("/api/working-copy",
-                    files={"file": ("s.xer", open(sample_path, "rb").read(), "application/octet-stream")},
+                    files={"file": ("s.xer", Path(sample_path).read_bytes(), "application/octet-stream")},
                     data={"edits": '[{"op": "set_name", "task_id": 999999, "name": "x"}]'})
     assert r.status_code == 422
     assert "not in this file" in r.json()["detail"]

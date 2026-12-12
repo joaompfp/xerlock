@@ -1,5 +1,5 @@
 # Test dependencies (the app itself needs only requirements.txt)
 -r requirements.txt
 pytest==9.2.0
-httpx==0.29.0        # required by fastapi.testclient
+httpx2==2.18.1       # required by fastapi.testclient (Starlette deprecates httpx there)
 mypy==2.4.1
