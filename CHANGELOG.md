@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.9] - 2026-12-12
+
+### Changed
+- **Small type is no longer tiny.** Labels set at 8 and 9px (sidebar groups, legend and section
+  headings, calendar headings, note badges) are 10px, and the sidebar badge reads "read-only"
+  instead of a truncated "source unto…".
+- **Risk simulation shows how far along it is.** A run is one blocking call in the browser, so there is
+  no true progress to report; it now shows elapsed time against the estimate, with a bar held below
+  100% until the result lands.
+
+### Fixed
+- **Documentation caught up with the code.** The methodology still listed Monte Carlo and what-if
+  rescheduling under "Not done"; both exist. The README now says the health check covers 13 of the
+  14 DCMA points (BEI is not computed) where it implied all 14.
+- **WBS tree header.** "Critical" ran into "Act." and the Act. column had no fixed width, so numbers
+  drifted between rows. Both columns now have set widths, shared by the header and the rows.
+
 ## [1.19.8] - 2026-12-12
 
 ### Changed

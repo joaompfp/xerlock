@@ -1076,7 +1076,7 @@ export default defineComponent({
 .cfg-reset:hover { background: var(--gray-150); }
 
 .hc-results { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
-.hc-group-label { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: var(--space-2); }
+.hc-group-label { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: var(--space-2); }
 .hc-fail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
 .hc-fail-card { text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--crit); background: var(--panel); border-radius: var(--radius-md); padding: var(--space-3); cursor: pointer; }
 .hc-fail-card.major { border-color: var(--crit); background: var(--crit-soft); }

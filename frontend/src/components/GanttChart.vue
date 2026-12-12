@@ -1787,7 +1787,7 @@ export default defineComponent({
 .annotation-hit:hover .annotation-flag { transform: scale(1.5); }
 .g-note-dot { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); z-index: 1; }
 .g-note-dot .annotation-flag { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--panel); }
-.g-note-num { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: var(--ink); color: var(--panel); font: 700 9px/1 var(--font-mono); }
+.g-note-num { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: var(--ink); color: var(--panel); font: 700 10px/1 var(--font-mono); }
 .g-note-num-bar { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; }
 .print-notes { margin-top: 10px; break-inside: auto; }
 .print-notes-title { font: 600 12px/18px var(--font-ui); color: var(--ink); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
@@ -1795,7 +1795,7 @@ export default defineComponent({
 .print-note .g-note-num { align-self: center; }
 .pn-code { font-family: var(--font-mono); color: var(--ink-3); }
 .pn-name { font-weight: 600; color: var(--ink); }
-.pn-sev { font: 700 9px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-500); }
+.pn-sev { font: 700 10px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-500); }
 .pn-sev.sev-query { color: var(--active); }
 .pn-sev.sev-risk { color: var(--near); }
 .pn-sev.sev-logic { color: var(--crit); }

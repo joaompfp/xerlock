@@ -12,7 +12,7 @@
       <span class="wbs-full">{{ node.wbs_name }}</span>
       <template v-if="roll">
         <span class="wbs-m wbs-crit" :class="{ hot: roll.critical > 0 }">{{ roll.critical || '—' }}</span>
-        <span class="wbs-m">{{ roll.activities }}</span>
+        <span class="wbs-m wbs-act">{{ roll.activities }}</span>
         <span class="wbs-m wbs-date">{{ roll.start ? formatDateShort(roll.start) : '—' }}</span>
         <span class="wbs-m wbs-date">{{ roll.finish ? formatDateShort(roll.finish) : '—' }}</span>
         <span class="wbs-prog">
@@ -88,7 +88,8 @@ export default defineComponent({
 .wbs-count { font: var(--text-micro); color: var(--ink-2); background: var(--chip); border-radius: var(--radius-sm); padding: 2px 6px; flex-shrink: 0; }
 /* Roll-ups: what the branch actually looks like, without expanding it. */
 .wbs-m { flex: none; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
-.wbs-crit { width: 42px; }
+.wbs-crit { width: 68px; }
+.wbs-act { width: 36px; }
 .wbs-crit.hot { color: var(--crit); font-weight: 700; }
 .wbs-date { width: 62px; }
 .wbs-prog { flex: none; width: 100px; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }

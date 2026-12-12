@@ -644,10 +644,11 @@ time) stamps the report with the version that produced it.
   (see *Refused files*), and on Project files the refusals of *Recalculation of Microsoft
   Project files* (resource-driven tasks on other calendars, levelling, splits, manual and
   recurring tasks, inserted projects, multiple critical paths, scheduling from the finish
-  date). No what-if rescheduling beyond the Critical Path Test.
+  date).
 - BEI against a baseline.
 - Cost, earned value, resource levelling or loading analysis.
-- Schedule risk analysis, e.g. Monte Carlo (AACE 57R-09).
+- Schedule risk analysis beyond XERlock's own simulation (see *Risk simulation (QSRA)*): no
+  correlation between activities, no risk register, no parity with P6's QSRA.
 
 ## Verifying it yourself
 

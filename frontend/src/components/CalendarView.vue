@@ -407,7 +407,7 @@ export default defineComponent({
 .cal-grid-col { min-width: 0; }
 
 .cal-year { display: flex; align-items: center; gap: 3px; margin-top: var(--space-3); flex-wrap: wrap; }
-.cal-year-label { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.1em; color: var(--ink-3); margin-right: var(--space-2); }
+.cal-year-label { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--ink-3); margin-right: var(--space-2); }
 .cal-year-month { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; min-width: 0; background: none; border: none; border-radius: var(--radius-sm); padding: 4px 2px; cursor: pointer; }
 .cal-year-month:hover { background: var(--chip); }
 .cal-year-month.active { background: var(--chip); }
@@ -421,7 +421,7 @@ export default defineComponent({
 
 .cal-exc-panel { display: flex; flex-direction: column; gap: var(--space-3); }
 .cal-callout { border: 1px solid var(--crit); background: var(--crit-soft); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
-.cal-callout-head, .cal-panel-head { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.1em; color: var(--crit); margin-bottom: 4px; }
+.cal-callout-head, .cal-panel-head { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--crit); margin-bottom: 4px; }
 .cal-panel-head { color: var(--ink-3); }
 .cal-callout-note { font: var(--text-micro); color: var(--crit); font-style: italic; margin-top: 4px; }
 .cal-holidays { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
