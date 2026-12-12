@@ -145,7 +145,9 @@ Deviations from DCMA, stated so they can be weighed:
 - **DCMA 11 and 14** measure against the baseline. A single `.xer` carries none, so Missed
   Tasks uses P6's Planned Finish (`target_end_date`). P6 moves planned dates with the
   forecast on work that has not started. Read the result as a check against the current
-  plan, not a baseline execution index. **BEI (DCMA 14)** is not computed.
+  plan, not a baseline execution index. **BEI (DCMA 14)** is computed in Compare only, with the
+  earlier file standing in for the baseline (see *Baseline Execution Index* below); a single file
+  has no baseline and shows none.
 - **DCMA 12 (Critical Path Test)** is withheld on any file the recalculation does not
   reproduce exactly, and on files the engine refuses. A result on a schedule the engine
   cannot be shown to model would not be defensible.
@@ -637,6 +639,24 @@ The document is built in the browser, in both builds: the schedule has not been 
 so the assessment is not either. `__APP_VERSION__` (injected from `package.json` at build
 time) stamps the report with the version that produced it.
 
+## Baseline Execution Index
+
+DCMA 14: activities finished over activities that should have finished by the status date. A single
+`.xer` carries no baseline, so XERlock computes it in Compare, with the earlier file as the baseline.
+
+- **Planned** = activities in the earlier file, other than level-of-effort and WBS summaries, whose
+  finish (actual if complete there, otherwise forecast) falls on or before the *current* data date.
+- **Completed** = every activity of the earlier file that is complete in the current file, due or not:
+  DCMA counts cumulative finishes, so an early finish makes up for a late one and the index can pass 1.
+  An activity missing from the current file counts as not done, and the count of those is shown. The
+  list under the figure is what was due and is still unfinished, even when the index is 1 or more.
+- **BEI** = completed / planned, shown to two decimals; DCMA's threshold is 0.95 or more.
+- It is null when the current file has no data date or nothing was due.
+
+Because the earlier file's forecast is not a baseline, this reads delivery against what the previous
+submission said would happen. It does not detect a baseline that was quietly re-planned between
+submissions; compare the finish dates and the longest path for that.
+
 ## Not done
 
 - Modelling of resource-dependent activities, resource levelling, cross-project
@@ -645,7 +665,8 @@ time) stamps the report with the version that produced it.
   Project files* (resource-driven tasks on other calendars, levelling, splits, manual and
   recurring tasks, inserted projects, multiple critical paths, scheduling from the finish
   date).
-- BEI against a baseline.
+- BEI against a contractual baseline (a P6 baseline project, or a saved baseline). Compare measures
+  against the earlier submission, which is what that submission forecast, not what was baselined.
 - Cost, earned value, resource levelling or loading analysis.
 - Schedule risk analysis beyond XERlock's own simulation (see *Risk simulation (QSRA)*): no
   correlation between activities, no risk register, no parity with P6's QSRA.
