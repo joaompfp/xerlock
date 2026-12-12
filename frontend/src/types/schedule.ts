@@ -141,6 +141,8 @@ export interface Recalculation {
   by_field: Record<string, number>
   differences: RecalcDifference[]
   truncated: boolean
+  /** What the engine ignored or could not carry without refusing the file (P6 files): nothing is silent. */
+  warnings?: string[]
   /** Project files only: rules the file rests on that the oracle corpus has not
    *  validated (named for the reviewer). The CPT is withheld while any is present. */
   uncovered?: string[]

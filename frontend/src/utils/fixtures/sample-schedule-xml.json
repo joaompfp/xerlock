@@ -62,6 +62,7 @@
    },
    "differences": [],
    "truncated": false,
+   "warnings": [],
    "uncovered": [
     "deadlines",
     "Finish No Later Than constraints"

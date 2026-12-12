@@ -294,9 +294,32 @@ date of each project" and "opened projects" are the same thing.
 when the file has: resource-dependent activities (`TT_Rsrc`, which schedule on resource
 calendars); activities with external relationship dates (`external_early_start_date`,
 `external_late_end_date`); relationships to activities outside the project; a logic
-loop; the multiple float path option (`enable_multiple_longest_path_calc`, or
-`float_path` set on activities); or no data date. The reason is shown in place of the
-check. Resource levelling leaves no flag in a `.xer`; a levelled schedule shows up as
+loop; suspend or resume dates on work that has not started (P6 allows them only on work in
+progress); or no data date. The reason is shown in place of the check. **Warnings, not refusals.** Some things change nothing the engine computes, and it says so
+beside the result (`recalculation.warnings`) instead of declining the file. The multiple float
+path option (`enable_multiple_longest_path_calc`, or `float_path` set on activities) changes
+which paths P6 reports and never a date: dates and float are still compared and only the longest
+path is reported. A write-back (issue #102, Phase 2) will decline a file with `float_path` data,
+because it would have to carry the path numbers. A suspend date with no resume date, or a resume
+date with no suspend date, is ignored, as P6 ignores it (Ron Winter, *The Inner Workings of P6*),
+and the warning names how many activities it concerns.
+
+**Suspend and resume.** Work in progress with both a suspend date and a resume date has its
+remaining work start no earlier than the resume date, in every progress mode (it is a date the
+activity itself carries, like the data date, not a link); a resume date at or before the data date
+changes nothing, and one in non-working time moves to the next working start. The rule is from
+Winter's description and probe-tested on synthetic networks; it is **unverified** against a real
+P6 export, because no file received so far uses it (0 of the 609 activities in the files checked).
+Until a probe file exists it stays labelled unverified, as the engine's other unverified rules are.
+
+**Calendar inheritance.** A project calendar names its base in `base_clndr_id`. On a real export
+(a project calendar over a global one, 27 exceptions in each) the child's `clndr_data` already
+carries every date exception of its base, and overrides some of their working periods: P6
+materialises the inheritance when it exports, so the engine reads each calendar as it is and needs
+no inheritance logic. If a file ever arrives whose child calendar lacks its base's exceptions, the
+recalculation will show it as differences, which is the right outcome until that case is probed.
+
+Resource levelling leaves no flag in a `.xer`; a levelled schedule shows up as
 differences, which is the right outcome: its dates are not reproducible from logic.
 
 **Critical Path Test (DCMA 12).** Only on a file with zero differences. Take the first
@@ -660,7 +683,7 @@ submissions; compare the finish dates and the longest path for that.
 ## Not done
 
 - Modelling of resource-dependent activities, resource levelling, cross-project
-  relationships, multiple float paths and WBS summary activities in the recalculation
+  relationships and WBS summary activities in the recalculation
   (see *Refused files*), and on Project files the refusals of *Recalculation of Microsoft
   Project files* (resource-driven tasks on other calendars, levelling, splits, manual and
   recurring tasks, inserted projects, multiple critical paths, scheduling from the finish

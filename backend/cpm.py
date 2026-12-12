@@ -56,6 +56,11 @@ class Task:
     # TASK.external_early_start_date / external_late_end_date: dates imposed by a
     # relationship to another project, which the engine cannot see.
     external_dates: bool = False
+    # TASK.suspend_date / resume_date: work paused after it started. With both, the remaining work
+    # starts at the resume date; a suspension with no resume date is ignored, as P6 ignores it
+    # (Ron Winter, The Inner Workings of P6), and said so in warnings().
+    suspend_date: Optional[datetime] = None
+    resume_date: Optional[datetime] = None
 
     @property
     def started(self):
@@ -82,7 +87,11 @@ class Options:
     must_finish: Optional[datetime] = None
     # sched_lag_early_start_flag = N: SS lag counted from the actual start.
     ss_lag_from_actual_start: bool = False
+    # enable_multiple_longest_path_calc: changes which paths P6 reports, never a date.
     multiple_float_paths: bool = False
+    # float_path numbers are stored on the activities. A report is unaffected; a write-back would
+    # have to carry them, so it declines (see write_back_refusal in backend/recalc.py).
+    float_path_data: bool = False
 
 
 def lag_calendar(basis: str, pred_cal: WorkCalendar, succ_cal: WorkCalendar,
@@ -113,9 +122,27 @@ def refusal_reason(tasks, links, opts: Options) -> Optional[str]:
     n = sum(1 for l in links if l.pred not in ids or l.succ not in ids)
     if n:
         return f"{n} relationships point outside this project"
-    if opts.multiple_float_paths:
-        return "the schedule was run with multiple float path calculation"
+    n = sum(1 for t in tasks if (t.suspend_date or t.resume_date) and t.status != ACTIVE)
+    if n:
+        return (f"{n} activities that are not in progress carry a suspend or resume date, "
+                "which P6 only allows on work that has started")
     return None
+
+
+def warnings(tasks, links, opts: Options) -> list:
+    """What the engine did differently from a plain run on this file without refusing it, in words
+    a reader can act on. Nothing is silent: each thing it ignores or cannot carry is named here."""
+    out = []
+    if opts.multiple_float_paths:
+        out.append("multiple float path calculation is switched on: it changes which paths P6 reports, "
+                   "not a date, so dates and float are checked as usual and only the longest path is reported")
+    n = sum(1 for t in tasks if t.status == ACTIVE and t.suspend_date and not t.resume_date)
+    if n:
+        out.append(f"{n} activities have a suspend date and no resume date: P6 ignores the suspension, and so does the engine")
+    n = sum(1 for t in tasks if t.status == ACTIVE and t.resume_date and not t.suspend_date)
+    if n:
+        out.append(f"{n} activities have a resume date and no suspend date: ignored, as P6 does")
+    return out
 
 
 class _Engine:
@@ -231,6 +258,9 @@ class _Engine:
         floor = self.dd
         if t.status == ACTIVE and self.opts.progress_mode == "actual" and t.act_start and t.act_start > self.dd:
             floor = t.act_start
+        # Suspended work picks up at the resume date, whatever the progress mode says about logic.
+        if t.status == ACTIVE and t.suspend_date and t.resume_date and t.resume_date > floor:
+            floor = t.resume_date
         starts, finishes = ([], []) if (t.status == ACTIVE and self.opts.progress_mode == "override") \
             else self.forward_candidates(t)
         if not t.started:

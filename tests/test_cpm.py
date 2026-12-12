@@ -9,7 +9,7 @@ from datetime import datetime as dt
 
 import pytest
 
-from backend.cpm import LogicLoop, Link, Options, Task, schedule, critical_path_test, refusal_reason
+from backend.cpm import LogicLoop, Link, Options, Task, schedule, critical_path_test, refusal_reason, warnings
 from backend.worktime import ALL_HOURS, WorkCalendar
 
 FIVE_DAY = {str(d): [] for d in range(1, 8)}
@@ -426,8 +426,26 @@ def test_refuses_external_relationships_and_dates():
     assert "external" in refusal_reason([task(1, external_dates=True)], [], opts())
 
 
-def test_refuses_multiple_float_paths():
-    assert "float path" in refusal_reason([task(1)], [], opts(multiple_float_paths=True))
+def test_multiple_float_paths_are_a_warning_not_a_refusal():
+    """The option changes which paths are reported, never a date, so the dates are still checked;
+    only a write-back, which would have to carry the path numbers, declines (Phase 2)."""
+    o = opts(multiple_float_paths=True)
+    assert refusal_reason([task(1)], [], o) is None
+    assert any("float path" in w for w in warnings([task(1)], [], o))
+    assert warnings([task(1)], [], opts()) == []
+
+
+def test_a_suspension_without_a_resume_date_is_ignored_and_said_so():
+    """P6 ignores it (Winter, The Inner Workings of P6); the engine does too, visibly."""
+    t = task(1, status="TK_Active", act_start=dt(2026, 2, 27, 8), suspend_date=dt(2026, 2, 27, 16))
+    assert refusal_reason([t], [], opts()) is None
+    assert any("suspend" in w and "no resume" in w for w in warnings([t], [], opts()))
+
+
+def test_suspend_dates_on_work_that_has_not_started_are_refused():
+    """P6 cannot suspend what has not started, so such a file is not one the engine understands."""
+    t = task(1, suspend_date=dt(2026, 3, 2, 8), resume_date=dt(2026, 3, 4, 8))
+    assert "suspend" in refusal_reason([t], [], opts())
 
 
 def test_supported_file_has_no_refusal():
@@ -508,3 +526,47 @@ def test_cpt_across_unlike_calendars_allows_a_week_and_says_so():
     r = cpt(tasks, [Link(1, 2)], longest_path=[1, 2], delay_days=10)
     assert r["calendars_uniform"] is False and r["tolerance_hrs"] == 40
     assert r["passed"] is True
+
+
+# ── Suspend and resume ────────────────────────────────────────────────────────
+
+def _active(**over):
+    base = dict(status="TK_Active", act_start=dt(2026, 2, 27, 8))
+    base.update(over)
+    return task(1, 16, **base)
+
+
+def test_suspended_work_resumes_on_the_resume_date():
+    """With a suspend and a resume date, the remaining work's early start is the resume date."""
+    d = run([_active(suspend_date=dt(2026, 2, 27, 16), resume_date=dt(2026, 3, 4, 8))])[1]
+    assert (d.es, d.ef) == (dt(2026, 3, 4, 8), dt(2026, 3, 5, 16))
+
+
+def test_a_resume_date_in_non_working_time_moves_to_the_next_working_start():
+    d = run([_active(suspend_date=dt(2026, 2, 27, 16), resume_date=dt(2026, 3, 7, 10))])[1]   # a Saturday
+    assert d.es == dt(2026, 3, 9, 8)
+
+
+def test_a_resume_date_before_the_data_date_changes_nothing():
+    d = run([_active(suspend_date=dt(2026, 2, 26, 16), resume_date=dt(2026, 2, 27, 8))])[1]
+    assert d.es == DD
+
+
+@pytest.mark.parametrize("over", [
+    dict(suspend_date=dt(2026, 2, 27, 16)),                          # suspended, never resumed
+    dict(resume_date=dt(2026, 3, 4, 8)),                             # resumed, never suspended
+])
+def test_half_a_suspension_is_ignored(over):
+    assert run([_active(**over)])[1].es == DD
+
+
+def test_a_resumed_activitys_successor_follows_its_new_finish():
+    d = run([_active(suspend_date=dt(2026, 2, 27, 16), resume_date=dt(2026, 3, 4, 8)), task(2, 8)], [Link(1, 2)])
+    assert d[2].es == dt(2026, 3, 6, 8)
+    assert d[1].ef == dt(2026, 3, 5, 16) and d[1].tf == 0.0      # the one chain, so the resumed work is critical
+
+
+def test_suspend_and_resume_apply_under_progress_override_too():
+    o = opts(progress_mode="override")
+    d = run([_active(suspend_date=dt(2026, 2, 27, 16), resume_date=dt(2026, 3, 4, 8))], o=o)[1]
+    assert d.es == dt(2026, 3, 4, 8)

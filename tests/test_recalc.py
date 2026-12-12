@@ -6,6 +6,7 @@ cover what backend/recalc.py does with a file.
 Each test edits one field of examples/sample-schedule.xer, so a failure points at one rule.
 """
 
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -109,12 +110,26 @@ def test_a_relationship_to_another_project_is_declined(tmp_path):
     assert r["supported"] is False and "outside this project" in r["reason"]
 
 
-def test_multiple_float_path_runs_are_declined(tmp_path):
+def test_multiple_float_path_runs_are_checked_with_a_warning(tmp_path):
+    """The option changes which paths P6 reports, not a date: the dates are still compared, and
+    the report says the option was on."""
     x = Xer()
     if "enable_multiple_longest_path_calc" not in x.tables["SCHEDOPTIONS"]["fields"]:
         pytest.skip("sample SCHEDOPTIONS has no multiple-float-path field")
     r = report(x.set("SCHEDOPTIONS", "enable_multiple_longest_path_calc", "Y").parse(tmp_path))
-    assert r["supported"] is False and "multiple float path" in r["reason"]
+    assert r["supported"] is True and r["reason"] is None
+    assert any("float path" in w for w in r["warnings"])
+
+
+def test_a_report_with_nothing_to_warn_about_says_so(tmp_path):
+    assert report(Xer().parse(tmp_path))["warnings"] == []
+
+
+def test_suspend_and_resume_dates_reach_the_engine():
+    rows = [{"proj_id": "1", "task_id": "7", "status_code": "TK_Active", "suspend_date": "2026-02-27 16:00",
+             "resume_date": "2026-03-04 08:00"}]
+    tasks, _, _ = recalc.engine_input(rows, [], {"proj_id": "1"}, {})
+    assert (tasks[0].suspend_date, tasks[0].resume_date) == (datetime(2026, 2, 27, 16), datetime(2026, 3, 4, 8))
 
 
 def test_a_logic_loop_is_reported_not_raised(tmp_path):

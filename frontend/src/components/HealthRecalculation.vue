@@ -13,6 +13,7 @@
         ({{ recalculation.excluded.complete }} completed{{ recalculation.excluded.wbs_summary ? ', ' + recalculation.excluded.wbs_summary + ' WBS summaries' : '' }} excluded: {{ toolName }} computes no remaining dates or float for them).
         Engine settings from the file: {{ progressMode }}, {{ floatType }}, lag on the {{ lagCalendar }} calendar.
       </p>
+      <p v-for="w in recalculation.warnings || []" :key="w" class="section-note">Note: {{ w }}.</p>
       <p v-if="recalculation.uncovered?.length" class="section-note">
         This file rests on rules the oracle corpus has not validated: {{ recalculation.uncovered.join(', ') }}.
         The comparison below still holds for this file; the Critical Path Test, which applies those rules to a schedule the file never stored, is withheld.

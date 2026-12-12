@@ -62,7 +62,8 @@
     "ff": 0
    },
    "differences": [],
-   "truncated": false
+   "truncated": false,
+   "warnings": []
   },
   "critical_path_test": {
    "passed": true,
