@@ -67,6 +67,33 @@ await p.locator('.g-label .annotation-hit').first().click(); await p.waitForTime
 ok('the note flag in the label column opens it too', (await p.locator('.g-callout:not(.g-textbox)').count()) === callouts0 + 1)
 await p.locator('.g-label .annotation-hit').first().click(); await p.waitForTimeout(250)
 
+// Gantt keyboard: arrows walk the activities, Escape lets go, / jumps to the filter, +/- zoom, arrows pan
+await p.mouse.click(1250, 120); await p.waitForTimeout(150)   // focus the page body, not a field
+await p.keyboard.press('ArrowDown'); await p.waitForTimeout(300)
+const first = await p.locator('.g-label.selected .g-act-code').first().innerText().catch(() => '')
+await p.keyboard.press('ArrowDown'); await p.waitForTimeout(300)
+const second = await p.locator('.g-label.selected .g-act-code').first().innerText().catch(() => '')
+ok('ArrowDown selects the first activity, then the next', first !== '' && second !== '' && first !== second)
+await p.keyboard.press('ArrowUp'); await p.waitForTimeout(300)
+ok('ArrowUp goes back', (await p.locator('.g-label.selected .g-act-code').first().innerText()) === first)
+await p.keyboard.press('Escape'); await p.waitForTimeout(200)
+ok('Escape lets go of the selection', (await p.locator('.g-label.selected').count()) === 0)
+await p.keyboard.press('/'); await p.waitForTimeout(150)
+ok('/ focuses the filter', await p.evaluate(() => document.activeElement && document.activeElement.className.includes('fb-search')))
+await p.keyboard.press('Escape'); await p.locator('.gantt-scroll').click({ position: { x: 600, y: 10 } }).catch(() => {}); await p.mouse.click(1250, 120)
+const widthOf = () => p.evaluate(() => parseFloat(document.querySelector('.gantt-grid').style.width))
+const w0 = await widthOf(); await p.keyboard.press('+'); await p.waitForTimeout(300); const w1 = await widthOf()
+ok('+ zooms in', w1 > w0)
+await p.keyboard.press('-'); await p.waitForTimeout(300); ok('- zooms back out', (await widthOf()) < w1)
+await p.keyboard.press('+'); await p.keyboard.press('+'); await p.waitForTimeout(300)
+const scrolled0 = await p.evaluate(() => document.querySelector('.gantt-scroll').scrollLeft)
+await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200)
+ok('ArrowRight pans the chart', (await p.evaluate(() => document.querySelector('.gantt-scroll').scrollLeft)) > scrolled0)
+await p.keyboard.press('Shift+ArrowLeft'); await p.waitForTimeout(200)
+ok('Shift+ArrowLeft pans back by more', (await p.evaluate(() => document.querySelector('.gantt-scroll').scrollLeft)) < scrolled0 + 1)
+await p.keyboard.press('Control+-'); 
+await p.keyboard.press('-'); await p.keyboard.press('-'); await p.waitForTimeout(200)
+
 // free text boxes on the Gantt: add, type, drag, recolour, edit again, remove, and an empty one vanishes
 await p.getByRole('button', { name: 'Add a text box to the chart' }).click(); await p.waitForTimeout(250)
 ok('adding a text box opens its editor, focused', await p.locator('.g-textbox-edit').evaluate(el => el === document.activeElement).catch(() => false))

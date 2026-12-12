@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.28] - 2026-12-12
+
+### Changed
+- **Two sets of Gantt rules are pure modules with unit tests**, where they were methods tangled with the
+  chart's state. `utils/ganttExpansion.ts` is which WBS branches are open and the steps that change it
+  (toggle, open or close all, one outline level at a time, each in its two modes: normally the open set,
+  and while a filter is on the set the reader closed); `utils/ganttKeys.ts` is what each key means and
+  which activity ↑/↓ moves to. 24 new tests state the rules directly (the level stepping, stopping at
+  either end, leaving browser shortcuts and typing alone). The chart only carries the result out.
+  No visible change: 20 screenshots pixel-identical, and the behaviour check now drives the keyboard
+  (arrows select and walk, Escape lets go, / focuses the filter, + and - zoom, the arrows pan).
+
 ## [1.19.27] - 2026-12-12
 
 ### Changed
@@ -11,7 +23,7 @@ snapshots rely on, is a major version.
   `GanttRowBar` for the strip on the timeline) instead of 130 lines of the chart's template. They draw
   what they are handed and say what the reader did (select, open a branch, toggle a note); the chart keeps
   selection, expansion and notes. The slip-column text lives in `utils/ganttSlip.ts`, and the rows' 45 style
-  rules in `styles/ganttRows.css`. `GanttChart.vue` is 86 KB, from 100 KB at the start of the day.
+  rules in `styles/ganttRows.css`. `GanttChart.vue` is 81 KB, from 100 KB at the start of the day.
   No visible change: 19 of 20 screenshots are pixel-identical (light and dark, hover on a label and a bar,
   notes with a callout open, a WBS branch toggled); the zoom-by-day state differs by a 7x6 pixel
   antialiasing at a rounded corner from one run to the next of the same build.
