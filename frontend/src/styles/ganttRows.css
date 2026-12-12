@@ -1,0 +1,48 @@
+/* The rows of the Gantt: the label cell (GanttRowLabel) and the strip on the timeline (GanttRowBar),
+   with the highlight-group dimming that spans both. Global because the two components and the
+   chart's print layout share these class names; the look is tokens only (see App's tokens). */
+.g-timeline-row.hl-dim > * { opacity: 0.25; }
+.g-label.hl-dim .g-act-code, .g-label.hl-dim .g-act-name, .g-label.hl-dim .g-col-dur, .g-label.hl-dim .g-col-date, .g-label.hl-dim .g-col-float { opacity: 0.45; }
+.g-label.hl { box-shadow: inset 3px 0 0 var(--mk), 2px 0 5px -3px rgba(28,25,23,0.1); }
+.g-timeline-row.hl .g-bar, .g-timeline-row.hl .g-milestone { box-shadow: 0 0 0 2px var(--mk); }
+.g-label { position: absolute; z-index: 5; background: var(--panel); display: flex; align-items: center; gap: 6px; height: 26px; border-bottom: 1px solid var(--gray-150); border-right: 2px solid var(--gray-300); font: var(--text-small); white-space: nowrap; overflow: hidden; cursor: pointer; box-sizing: border-box; box-shadow: 2px 0 5px -3px rgba(28,25,23,0.1); }
+.g-label:hover { background: var(--accent-soft); }
+.g-label.selected { background: var(--accent-soft); }
+.g-label-wbs { font-weight: 600; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.g-label-wbs:hover { background: var(--accent-soft); }
+.g-toggle { color: var(--gray-500); flex-shrink: 0; }
+.g-wbs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.g-wbs-count { padding-right: 4px; font: var(--text-micro); color: var(--gray-500); flex-shrink: 0; }
+.g-act-code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); flex-shrink: 0; }
+.annotation-hit { border: none; background: none; padding: 4px; margin: -4px; cursor: pointer; display: inline-flex; flex-shrink: 0; }
+.annotation-hit:hover .annotation-flag { transform: scale(1.5); }
+.g-note-dot { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); z-index: 1; }
+.g-note-dot .annotation-flag { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--panel); }
+.g-note-num { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: var(--ink); color: var(--panel); font: 700 10px/1 var(--font-mono); }
+.g-note-num-bar { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; }
+.annotation-flag { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--gray-500); }
+.annotation-flag.sev-query { background: var(--active); }
+.annotation-flag.sev-risk { background: var(--near); }
+.annotation-flag.sev-logic { background: var(--crit); }
+.annotation-flag.sev-closed { background: var(--ok); opacity: 0.45; }
+.g-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.g-timeline-row { position: absolute; height: 26px; border-bottom: 1px solid var(--gray-150); z-index: 2; }
+.g-float-tail { position: absolute; top: 13px; height: 0; border-top: 1px dashed var(--float-tail); pointer-events: auto; }
+.g-bar-ghost { position: absolute; top: 20px; height: 4px; border-radius: 2px; background: transparent; border: 1.5px solid var(--gray-500); box-sizing: border-box; pointer-events: auto; }
+.g-milestone-ghost { position: absolute; top: 16px; width: 7px; height: 7px; transform: translateX(-4px) rotate(45deg); border: 1.5px solid var(--gray-500); background: transparent; box-sizing: border-box; }
+.g-bar { position: absolute; top: 7px; height: 12px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bar-normal-fill); border: 1.5px solid var(--accent); box-sizing: border-box; box-shadow: 0 1px 2px rgba(28,25,23,0.15); }
+.g-bar.critical { background: color-mix(in srgb, var(--crit) 72%, var(--panel)); border-color: var(--crit); }
+.g-bar.near { background: color-mix(in srgb, var(--near) 55%, var(--panel)); border-color: var(--near); }
+.g-bar.other { background: var(--bar-normal-fill); border-color: var(--accent); }
+.g-bar.negative { background: repeating-linear-gradient(135deg, rgba(255,255,255,0.45) 0 2px, transparent 2px 5px), var(--crit); border-color: var(--crit-deep); }
+.g-bar.negative .g-bar-progress { background: rgba(28,25,23,0.45); }
+.g-bar.selected { box-shadow: 0 0 0 2px var(--ink); }
+.g-bar-progress { height: 100%; background: var(--bar-progress); }
+.g-bar-wbs { position: absolute; top: 11px; height: 4px; border-radius: 2px; background: var(--ink-3); }
+.g-bar-wbs::before, .g-bar-wbs::after { content: ''; position: absolute; top: 100%; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 4px solid var(--ink-3); }
+.g-bar-wbs::before { left: -1px; }
+.g-bar-wbs::after { right: -1px; }
+.g-milestone { position: absolute; top: 8px; width: 11px; height: 11px; margin-left: -5px; background: var(--milestone); transform: rotate(45deg); border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,0.2); }
+.g-milestone.critical { background: var(--crit); }
+.g-milestone.near { background: var(--near); }
+.g-milestone.negative { background: var(--crit); box-shadow: 0 0 0 2px var(--white), 0 0 0 3.5px var(--crit); }

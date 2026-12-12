@@ -17,6 +17,11 @@ const SAMPLE_XML = fileURLToPath(new URL('../../examples/sample-schedule.xml', i
 const b = await chromium.launch()
 const p = await b.newPage({ viewport: { width: 1300, height: 800 }, acceptDownloads: true })
 const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type()==='warning') errors.push(m.text()) })
+const prov = { file: 'earlier.xer', dataDate: '2026-02-01' }
+await p.addInitScript(n => localStorage.setItem('schedule-app:annotations:DEMO-DC-01', JSON.stringify(n)), { v: 2, notes: {
+  'MEP-020': { severity: 'risk', note: 'Confirm the order date', status: 'open', updatedAt: 1, raisedIn: prov },
+  'CX-010': { severity: 'query', note: 'Is the L3 test in scope?', status: 'open', updatedAt: 2, raisedIn: prov },
+} })
 await p.goto(BASE)
 await p.setInputFiles('#fileInput', SAMPLE)
 await p.waitForSelector('.sb-item', { state: 'attached' })
@@ -32,7 +37,7 @@ ok('JSON export downloads (' + dl.suggestedFilename() + ')', /\.json$/.test(dl.s
 ok('menu closes after choosing', !(await p.locator('.popover-menu').count()))
 await p.waitForTimeout(2300); ok('export button back to idle', (await p.getByRole('button', { name: /^Export/ }).innerText()).startsWith('Export'))
 // review-notes button hidden without notes; disabled 'Review report' with none
-await p.getByRole('button', { name: /^Export/ }).click(); ok('Review report disabled with no notes', await p.getByRole('button', { name: 'Review report (.xlsx)' }).isDisabled()); await p.keyboard.press('Escape')
+await p.getByRole('button', { name: /^Export/ }).click(); ok('Review report is available once there are notes', !(await p.getByRole('button', { name: 'Review report (.xlsx)' }).isDisabled())); await p.keyboard.press('Escape')
 // theme
 await p.locator('.sb-theme button', { hasText: 'Dark' }).click(); ok('dark theme applied', (await p.evaluate(() => document.documentElement.getAttribute('data-theme'))) === 'dark')
 await p.locator('.sb-theme button', { hasText: 'Light' }).click(); ok('light theme applied', (await p.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== 'dark')
@@ -41,6 +46,27 @@ await p.locator('.sb-item', { hasText: 'Health check' }).click(); await p.waitFo
 ok('health score shown in nav', await p.locator('.sb-score').count() === 1)
 // legend teleport target still receives the Gantt legend
 await p.locator('.sb-item', { hasText: 'Gantt chart' }).click(); await p.waitForTimeout(700); ok('Gantt legend teleports into the sidebar', (await p.locator('#sb-legend *').count()) > 0)
+// Gantt rows: expanding a WBS node, selecting by label and by bar, and the note dots
+const rowsBefore = await p.locator('.g-label').count()
+await p.locator('.g-label-wbs').first().click(); await p.waitForTimeout(250)
+ok('clicking a WBS row opens its branch', (await p.locator('.g-label').count()) !== rowsBefore)
+await p.getByRole('button', { name: 'Expand all WBS' }).click(); await p.waitForTimeout(300)
+await p.locator('.g-label:not(.g-label-wbs)').first().click(); await p.waitForTimeout(300)
+ok('clicking an activity selects it and opens its panel', (await p.locator('.g-label.selected').count()) === 1 && (await p.locator('.detail-drawer').isVisible()))
+await p.keyboard.press('Escape'); await p.waitForTimeout(200)
+await p.locator('.g-bar').nth(2).click(); await p.waitForTimeout(300)
+ok('clicking a bar selects it', (await p.locator('.g-bar.selected').count()) === 1)
+await p.keyboard.press('Escape'); await p.waitForTimeout(200)
+ok('annotated activities show a note dot on their bar', (await p.locator('.g-note-dot').count()) === 2)
+const callouts0 = await p.locator('.g-callout:not(.g-textbox)').count()
+await p.locator('.g-note-dot').first().click(); await p.waitForTimeout(250)
+ok('a note dot opens its callout', (await p.locator('.g-callout:not(.g-textbox)').count()) === callouts0 + 1)
+await p.locator('.g-callout:not(.g-textbox) .g-callout-x').first().click(); await p.waitForTimeout(250)
+ok('the callout\'s cross hides it again', (await p.locator('.g-callout:not(.g-textbox)').count()) === callouts0)
+await p.locator('.g-label .annotation-hit').first().click(); await p.waitForTimeout(250)
+ok('the note flag in the label column opens it too', (await p.locator('.g-callout:not(.g-textbox)').count()) === callouts0 + 1)
+await p.locator('.g-label .annotation-hit').first().click(); await p.waitForTimeout(250)
+
 // free text boxes on the Gantt: add, type, drag, recolour, edit again, remove, and an empty one vanishes
 await p.getByRole('button', { name: 'Add a text box to the chart' }).click(); await p.waitForTimeout(250)
 ok('adding a text box opens its editor, focused', await p.locator('.g-textbox-edit').evaluate(el => el === document.activeElement).catch(() => false))
