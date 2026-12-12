@@ -110,18 +110,20 @@
       <template #title>Open Ends <em :class="{ pass: openEnds.length === 0 }">({{ openEnds.length }})</em></template>
       <template #hint>Incomplete activities whose start or finish is not tied into the logic — they can move without moving anything (DCMA 01; dangling ends per GAO). The project start and finish milestones are exempt</template>
       <div v-if="openEnds.length === 0" class="empty-state">✓ Every activity is tied into the network at both ends.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th>Issue</th><th>WBS</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in openEnds.slice(0, rowLimit('openEnds'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td><span class="issue-badge" :class="a.bothOpen ? 'issue-severe' : 'issue-warn'">{{ a.bothOpen ? 'Both ends open' : (a.openStart ? (a.dangling ? 'Dangling start (FF/SF only)' : 'No predecessor') : (a.dangling ? 'Dangling finish (SS/SF only)' : 'No successor')) }}</span></td>
-            <td class="wbs-cell">{{ a.wbs_path }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="openEnds.length > rowLimit('openEnds')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('openEnds')">Show all {{ openEnds.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="openEnds.slice(0, rowLimit('openEnds'))"
+        :total="openEnds.length"
+        :colspan="5"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('openEnds')"
+      >
+        <template #head><th>Issue</th><th>WBS</th></template>
+        <template #cells="{ row: a }">
+              <td><span class="issue-badge" :class="a.bothOpen ? 'issue-severe' : 'issue-warn'">{{ a.bothOpen ? 'Both ends open' : (a.openStart ? (a.dangling ? 'Dangling start (FF/SF only)' : 'No predecessor') : (a.dangling ? 'Dangling finish (SS/SF only)' : 'No successor')) }}</span></td>
+              <td class="wbs-cell">{{ a.wbs_path }}</td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- Relationship type mix & lag/lead audit -->
@@ -195,20 +197,22 @@
       <template #title>Constraint Register <em>({{ constraintList.length }})</em></template>
       <template #hint>Imposed dates that can override network logic — hard constraints can produce negative float</template>
       <div v-if="constraintList.length === 0" class="empty-state">✓ No imposed dates — the network logic alone drives every date.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th>Constraint</th><th class="num">Date</th><th>Severity</th><th>Note</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in constraintList.slice(0, rowLimit('constraintList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td>{{ cstrLabels[a.cstr_type ?? ''] || a.cstr_type }}</td>
-            <td class="num-cell">{{ formatDate(a.cstr_date) }}</td>
-            <td><span class="issue-badge" :class="a.hard ? 'issue-severe' : 'issue-warn'">{{ a.hard ? 'Hard' : 'Soft' }}</span></td>
-            <td class="section-note-cell">{{ a.criticalOnlyByConstraint ? 'Critical only due to this constraint, not network logic' : '' }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="constraintList.length > rowLimit('constraintList')" class="more-row"><td colspan="7"><button class="btn-tiny-light" @click.stop="showAllRows('constraintList')">Show all {{ constraintList.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="constraintList.slice(0, rowLimit('constraintList'))"
+        :total="constraintList.length"
+        :colspan="7"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('constraintList')"
+      >
+        <template #head><th>Constraint</th><th class="num">Date</th><th>Severity</th><th>Note</th></template>
+        <template #cells="{ row: a }">
+              <td>{{ cstrLabels[a.cstr_type ?? ''] || a.cstr_type }}</td>
+              <td class="num-cell">{{ formatDate(a.cstr_date) }}</td>
+              <td><span class="issue-badge" :class="a.hard ? 'issue-severe' : 'issue-warn'">{{ a.hard ? 'Hard' : 'Soft' }}</span></td>
+              <td class="section-note-cell">{{ a.criticalOnlyByConstraint ? 'Critical only due to this constraint, not network logic' : '' }}</td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- ALAP constraints -->
@@ -245,18 +249,20 @@
       <template #title>Negative Float <em :class="{ pass: negativeFloatList.length === 0 }">({{ negativeFloatList.length }})</em></template>
       <template #hint>Activities already behind an imposed date — the schedule is telling you it can't hit its own constraints</template>
       <div v-if="negativeFloatList.length === 0" class="empty-state">✓ No activity is behind its constraints.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th class="num">Float</th><th class="num">Finish</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in negativeFloatList.slice(0, rowLimit('negativeFloatList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td class="num-cell lag-neg">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
-            <td class="num-cell">{{ formatDate(a.early_end) }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="negativeFloatList.length > rowLimit('negativeFloatList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('negativeFloatList')">Show all {{ negativeFloatList.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="negativeFloatList.slice(0, rowLimit('negativeFloatList'))"
+        :total="negativeFloatList.length"
+        :colspan="5"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('negativeFloatList')"
+      >
+        <template #head><th class="num">Float</th><th class="num">Finish</th></template>
+        <template #cells="{ row: a }">
+              <td class="num-cell lag-neg">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="num-cell">{{ formatDate(a.early_end) }}</td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- High float -->
@@ -264,18 +270,20 @@
       <template #title>High Float <em>({{ highFloatList.length }})</em></template>
       <template #hint>Incomplete activities with more than {{ cfg.highfloat.param }} working days of float — usually missing logic, not genuine slack</template>
       <div v-if="highFloatList.length === 0" class="empty-state">✓ No suspiciously slack activities.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th class="num">Float</th><th>WBS</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in highFloatList.slice(0, rowLimit('highFloatList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
-            <td class="wbs-cell">{{ a.wbs_path }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="highFloatList.length > rowLimit('highFloatList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('highFloatList')">Show all {{ highFloatList.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="highFloatList.slice(0, rowLimit('highFloatList'))"
+        :total="highFloatList.length"
+        :colspan="5"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('highFloatList')"
+      >
+        <template #head><th class="num">Float</th><th>WBS</th></template>
+        <template #cells="{ row: a }">
+              <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="wbs-cell">{{ a.wbs_path }}</td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- Invalid dates -->
@@ -283,17 +291,19 @@
       <template #title>Invalid Dates <em :class="{ pass: invalidDatesList.length === 0 }">({{ invalidDatesList.length }})</em></template>
       <template #hint>Actual dates after the data date, or forecast dates before it — signs the schedule wasn't properly progressed</template>
       <div v-if="invalidDatesList.length === 0" class="empty-state">✓ All actuals sit before the data date, all forecasts after it.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th>Issue</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in invalidDatesList.slice(0, rowLimit('invalidDatesList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td><span class="issue-badge issue-warn">{{ a.issues.join(' · ') }}</span></td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="invalidDatesList.length > rowLimit('invalidDatesList')" class="more-row"><td colspan="4"><button class="btn-tiny-light" @click.stop="showAllRows('invalidDatesList')">Show all {{ invalidDatesList.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="invalidDatesList.slice(0, rowLimit('invalidDatesList'))"
+        :total="invalidDatesList.length"
+        :colspan="4"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('invalidDatesList')"
+      >
+        <template #head><th>Issue</th></template>
+        <template #cells="{ row: a }">
+              <td><span class="issue-badge issue-warn">{{ a.issues.join(' · ') }}</span></td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- Missed tasks -->
@@ -301,19 +311,21 @@
       <template #title>Missed Tasks <em>({{ missedTasksList.length }})</em></template>
       <template #hint>Planned to finish by the data date but still open, or finished late (DCMA 11). {{ isProjectFile ? "Measured against the file's Baseline 0 finish" : "Measured against P6's Planned Finish, not a baseline — a single .xer carries none" }}</template>
       <div v-if="missedTasksList.length === 0" class="empty-state">✓ Everything planned to be finished by the data date is finished.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th class="num">Planned finish</th><th class="num">Forecast finish</th><th>Status</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in missedTasksList.slice(0, rowLimit('missedTasksList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td class="num-cell">{{ formatDate(a.target_end) }}</td>
-            <td class="num-cell">{{ formatDate(a.act_end || a.early_end) }}</td>
-            <td>{{ a.status === 'TK_Complete' ? 'Finished late' : a.status === 'TK_Active' ? 'In progress' : 'Not started' }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="missedTasksList.length > rowLimit('missedTasksList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('missedTasksList')">Show all {{ missedTasksList.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="missedTasksList.slice(0, rowLimit('missedTasksList'))"
+        :total="missedTasksList.length"
+        :colspan="6"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('missedTasksList')"
+      >
+        <template #head><th class="num">Planned finish</th><th class="num">Forecast finish</th><th>Status</th></template>
+        <template #cells="{ row: a }">
+              <td class="num-cell">{{ formatDate(a.target_end) }}</td>
+              <td class="num-cell">{{ formatDate(a.act_end || a.early_end) }}</td>
+              <td>{{ a.status === 'TK_Complete' ? 'Finished late' : a.status === 'TK_Active' ? 'In progress' : 'Not started' }}</td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- High duration -->
@@ -363,20 +375,22 @@
       <template #title>Manually Scheduled Tasks <em :class="{ pass: manualList.length === 0 }">({{ manualList.length }})</em></template>
       <template #hint>Incomplete tasks in Manual task mode: Project keeps their typed dates and does not move them for their predecessors, so logic through them is not a calculation and their float is not a measure</template>
       <div v-if="manualList.length === 0" class="empty-state">✓ Every incomplete task is auto-scheduled.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th class="num">Start</th><th class="num">Finish</th><th class="num">Float</th><th>WBS</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in manualList.slice(0, rowLimit('manualList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
-            <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
-            <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
-            <td class="wbs-cell">{{ a.wbs_path }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="manualList.length > rowLimit('manualList')" class="more-row"><td colspan="7"><button class="btn-tiny-light" @click.stop="showAllRows('manualList')">Show all {{ manualList.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="manualList.slice(0, rowLimit('manualList'))"
+        :total="manualList.length"
+        :colspan="7"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('manualList')"
+      >
+        <template #head><th class="num">Start</th><th class="num">Finish</th><th class="num">Float</th><th>WBS</th></template>
+        <template #cells="{ row: a }">
+              <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
+              <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
+              <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="wbs-cell">{{ a.wbs_path }}</td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- Microsoft Project: relationships on summary tasks -->
@@ -402,18 +416,20 @@
       <template #title>Driving Path Cross-Check <em>({{ drivingMismatchList.length }})</em></template>
       <template #hint>Where P6's stored Longest Path flag disagrees with the path recomputed from the file's own dates — a sign the schedule was not recalculated after its last edit</template>
       <div v-if="drivingMismatchList.length === 0" class="empty-state">✓ The recomputed Longest Path matches P6's own flag on every activity.</div>
-      <table v-else class="health-table">
-        <thead><tr><th>Code</th><th>Activity</th><th>P6 driving?</th><th>App longest path?</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="a in drivingMismatchList.slice(0, rowLimit('drivingMismatchList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
-            <td class="code">{{ a.task_code }}</td>
-            <td class="name-cell">{{ a.task_name }}</td>
-            <td>{{ a.driving_path_flag ? 'Yes' : 'No' }}</td>
-            <td>{{ a.is_longest_path ? 'Yes' : 'No' }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
-          <tr v-if="drivingMismatchList.length > rowLimit('drivingMismatchList')" class="more-row"><td colspan="5"><button class="btn-tiny-light" @click.stop="showAllRows('drivingMismatchList')">Show all {{ drivingMismatchList.length }}</button></td></tr>
-        </tbody>
-      </table>
+      <ActivityListTable v-else
+        :rows="drivingMismatchList.slice(0, rowLimit('drivingMismatchList'))"
+        :total="drivingMismatchList.length"
+        :colspan="5"
+        @row="openDetail"
+        @jump="id => $emit('jump', id)"
+        @show-all="showAllRows('drivingMismatchList')"
+      >
+        <template #head><th>P6 driving?</th><th>App longest path?</th></template>
+        <template #cells="{ row: a }">
+              <td>{{ a.driving_path_flag ? 'Yes' : 'No' }}</td>
+              <td>{{ a.is_longest_path ? 'Yes' : 'No' }}</td>
+        </template>
+      </ActivityListTable>
     </CollapsibleSection>
 
     <!-- Recalculation: the CPM engine's reproduction of the file's dates and float -->
@@ -551,6 +567,7 @@ import { SEVERITY_OPTIONS, buildProfileFile, normaliseCriteria, parseProfileFile
 import { downloadJson } from '../utils/export'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
 import CollapsibleSection from './CollapsibleSection.vue'
+import ActivityListTable from './ActivityListTable.vue'
 import HealthScorecard from './HealthScorecard.vue'
 import rowLimitMixin from '../mixins/rowLimit'
 import type { Activity, MspOptions, Schedule, ScheduleOptions } from '../types/schedule'
@@ -565,7 +582,7 @@ const RECALC_FIELD_LABELS: Record<string, string> = {
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { ActivityDetailDrawer, CollapsibleSection, HealthScorecard },
+  components: { ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },

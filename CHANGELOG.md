@@ -4,6 +4,16 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.29] - 2026-12-12
+
+### Changed
+- **The Health check's activity lists share one table component** (`ActivityListTable`): code, name,
+  the columns that section is about (slots), the arrow to the Gantt, and "Show all N". Eight of the
+  nineteen lists used the same 14 lines of markup each; they now say only what is theirs.
+  No visible change: the rendered view is identical to the byte on the sample `.xer`, the sample `.xml`
+  and a 6,000-activity file (which exercises "Show all"), and a check drives it: a row opens the
+  activity panel, its arrow jumps to the Gantt, and "Show all" draws all 1,123 rows of a long list.
+
 ## [1.19.28] - 2026-12-12
 
 ### Changed
