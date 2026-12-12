@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.7] - 2026-12-12
+
+### Changed
+- **Every page has a title on wide screens.** The top bar was hidden there, so a page opened with a
+  grey description and no heading. It now names every page except the Gantt chart and the critical
+  path, which keep the height.
+- **The Gantt toolbar and filter bar fit on one row each at 1300px.** Controls are packed a little
+  tighter, "Save view" is an icon (it keeps its tooltip and name), and the "24 of 24" count shows
+  only when a filter is hiding activities.
+- **A Gantt chart at "fit" stays fitted** when its width changes, such as when the sidebar is
+  collapsed or the window resized. A chart you have zoomed yourself is left alone.
+
 ## [1.19.6] - 2026-12-11
 
 ### Fixed

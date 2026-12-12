@@ -137,8 +137,8 @@ export default defineComponent({
 </script>
 
 <style scoped>
-.gantt-toolbar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 7px var(--space-4); background: var(--panel); border-bottom: 1px solid var(--line); }
-.tb-div { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
+.gantt-toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 7px var(--space-4); background: var(--panel); border-bottom: 1px solid var(--line); }
+.tb-div { width: 1px; align-self: stretch; background: var(--line); margin: 0 1px; }
 .tb-group { display: flex; align-items: center; gap: 4px; }
 .tb-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 
@@ -146,7 +146,7 @@ export default defineComponent({
 .tb-markup { display: flex; align-items: center; gap: 2px; }
 /* Segmented groups: one bordered strip of equal, compact buttons. */
 .seg { display: flex; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); overflow: hidden; flex-shrink: 0; }
-.seg button { height: 26px; min-width: 26px; padding: 0 7px; border: none; border-right: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: var(--text-small); font-weight: 600; }
+.seg button { height: 26px; min-width: 26px; padding: 0 5px; border: none; border-right: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: var(--text-small); font-weight: 600; }
 .seg button:last-child { border-right: none; }
 .seg button:hover:not(.active) { background: var(--gray-150); color: var(--ink); }
 .seg button:focus-visible { outline-offset: -2px; }

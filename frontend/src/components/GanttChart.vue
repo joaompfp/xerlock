@@ -54,7 +54,7 @@
         @rename="renameView"
         @remove="removeView"
       />
-      <span class="filter-count" title="Activities shown">{{ matchCount }} of {{ data.activities.length }}</span>
+      <span v-if="matchCount !== data.activities.length" class="filter-count" title="Activities shown">{{ matchCount }} of {{ data.activities.length }}</span>
     </GanttFilterBar>
 
     <div class="gantt-body">
@@ -580,6 +580,7 @@ interface DragState {
   /** Ends the drag in progress, if any (see utils/drag). */
   _stopDrag: (() => void) | null
   _resizeObserver: ResizeObserver | null
+  _fittedDayWidth?: number
   _fillViewport: () => void
 }
 function drag(vm: object): DragState {
@@ -696,7 +697,17 @@ export default defineComponent({
     drag(this)._fillViewport = fill
     fill()
     window.addEventListener('resize', fill)
-    const ro = new ResizeObserver(() => { fill(); this.viewportH = scrollEl.clientHeight || this.viewportH })
+    // A chart sitting at "fit" stays fitted when its width changes (the sidebar collapsing,
+    // the window resizing); one the reader has zoomed to a scale of their own is left alone.
+    let lastWidth = scrollEl.clientWidth
+    const ro = new ResizeObserver(() => {
+      fill(); this.viewportH = scrollEl.clientHeight || this.viewportH
+      const w = scrollEl.clientWidth
+      if (w === lastWidth) return
+      lastWidth = w
+      const fitted = drag(this)._fittedDayWidth
+      if (w && fitted != null && Math.abs(this.dayWidth - fitted) < 0.001) this.fitToWidth()
+    })
     ro.observe(scrollEl)
     // Controls above the grid change height when they wrap: refit when they do.
     for (const c of Array.from((this.$el as HTMLElement).children)) {
@@ -1537,6 +1548,7 @@ export default defineComponent({
       const availableWidth = Math.max(100, el.clientWidth - this.labelColWidth)
       const totalDays = Math.max(1, (this.rangeEnd.getTime() - this.rangeStart.getTime()) / 86400000)
       this.setDayWidth(availableWidth / totalDays)
+      drag(this)._fittedDayWidth = this.dayWidth
     },
     onWheel(e: WheelEvent) {
       if (!e.ctrlKey && !e.metaKey) return
