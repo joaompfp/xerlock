@@ -4,6 +4,20 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.27] - 2026-12-12
+
+### Changed
+- **A Gantt row is two small components** (`GanttRowLabel` for the cell in the frozen label column,
+  `GanttRowBar` for the strip on the timeline) instead of 130 lines of the chart's template. They draw
+  what they are handed and say what the reader did (select, open a branch, toggle a note); the chart keeps
+  selection, expansion and notes. The slip-column text lives in `utils/ganttSlip.ts`, and the rows' 45 style
+  rules in `styles/ganttRows.css`. `GanttChart.vue` is 86 KB, from 100 KB at the start of the day.
+  No visible change: 19 of 20 screenshots are pixel-identical (light and dark, hover on a label and a bar,
+  notes with a callout open, a WBS branch toggled); the zoom-by-day state differs by a 7x6 pixel
+  antialiasing at a rounded corner from one run to the next of the same build.
+- The behaviour check now covers the rows: opening a WBS branch, selecting by label and by bar, the note
+  dot on a bar and the flag in the label, and a callout opening and closing.
+
 ## [1.19.26] - 2026-12-12
 
 ### Changed

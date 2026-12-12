@@ -247,97 +247,37 @@
 
         <!-- Rows -->
         <template v-for="row in pg.rows" :key="row.key">
-          <div
-            class="g-cell g-label"
-            :class="[{ 'g-label-wbs': row.type === 'wbs', selected: row.type === 'activity' && row.activity.task_id === selectedTaskId }, hlClass(row)]"
-            :style="{ top: (HEADER_HEIGHT + (row.index - pg.start) * ROW_HEIGHT) + 'px', left: pg.left + 'px', width: labelColWidth + 'px', paddingLeft: (8 + row.level * 11) + 'px' }"
-            @click="row.type === 'wbs' ? toggleWbs(row.wbsId) : selectActivity(row.activity)"
-          >
-            <template v-if="row.type === 'wbs'">
-              <IconChevron class="g-toggle" :expanded="isFilterActive ? !filterCollapsed.has(row.wbsId) : expandedWbs.has(row.wbsId)" />
-              <span class="g-wbs-name">{{ row.name }}</span>
-              <span class="g-wbs-count" :title="row.count + (row.count === 1 ? ' activity' : ' activities') + ' under this WBS'">{{ row.count }} act.</span>
-              <span class="g-col-dur"></span>
-              <span class="g-col-date">{{ row.start ? formatDateShort(row.start) : '' }}</span>
-              <span class="g-col-date">{{ row.finish ? formatDateShort(row.finish) : '' }}</span>
-              <span class="g-col-float"></span>
-              <span v-if="showSlip" class="g-col-slip" :class="wbsSlipCell(row).cls" :title="wbsSlipCell(row).title">{{ wbsSlipCell(row).text }}</span>
-            </template>
-            <template v-else>
-              <span v-if="!pg.screen && noteNumbers.has(row.activity.task_id)" class="g-note-num">{{ noteNumbers.get(row.activity.task_id) }}</span>
-              <button :aria-label="(shownNotes[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + shownNotes[row.activity.task_id].note" v-else-if="shownNotes[row.activity.task_id]" class="annotation-hit" :title="(shownNotes[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note on the chart: ' + shownNotes[row.activity.task_id].note" @click.stop="toggleCallout(row.activity.task_id)"><i class="annotation-flag" :class="noteClass(shownNotes[row.activity.task_id].severity, shownNotes[row.activity.task_id].status)"></i></button>
-              <span class="g-act-code">{{ row.activity.task_code }}</span>
-              <span class="g-act-name">{{ row.activity.task_name }}</span>
-              <span class="g-col-dur">{{ formatHours(row.activity.duration_hrs, row.activity.calendar_hrs_per_day) }}</span>
-              <span class="g-col-date">{{ formatDateShort(displayStart(row.activity)) }}</span>
-              <span class="g-col-date">{{ formatDateShort(displayEnd(row.activity)) }}</span>
-              <span class="g-col-float" :class="floatCellClass(row.activity)">{{ formatFloat(row.activity.total_float_hrs, row.activity.calendar_hrs_per_day) }}</span>
-              <span v-if="showSlip" class="g-col-slip" :class="slipCell(row.activity).cls" :title="slipCell(row.activity).title">{{ slipCell(row.activity).text }}</span>
-            </template>
-          </div>
-          <div
-            class="g-cell g-timeline-row"
-            :class="hlClass(row)"
-            :style="{ top: (HEADER_HEIGHT + (row.index - pg.start) * ROW_HEIGHT) + 'px', left: labelColWidth + 'px', width: totalWidth + 'px' }"
-          >
-            <div
-              v-if="row.type === 'wbs'"
-              class="g-bar-wbs"
-              :style="wbsBarStyle(row)"
-              :title="row.name + ' — ' + row.count + ' activities'"
-            ></div>
-            <template v-else-if="row.milestone">
-              <div
-                v-if="ghostFor(row.activity)"
-                class="g-milestone-ghost"
-                :style="{ left: ghostFor(row.activity)!.x + 'px' }"
-                :title="'Earlier file: ' + ghostFor(row.activity)!.label"
-              ></div>
-              <div
-                class="g-milestone"
-                :class="row.cls"
-                :style="{ left: row.x + 'px' }"
-                :title="milestoneTitle(row.activity)"
-                @click="selectActivity(row.activity)"
-              ></div>
-            </template>
-            <template v-else>
-              <div
-                v-if="ghostFor(row.activity)"
-                class="g-bar-ghost"
-                :style="{ left: ghostFor(row.activity)!.x + 'px', width: ghostFor(row.activity)!.w + 'px' }"
-                :title="'Earlier file: ' + ghostFor(row.activity)!.label"
-              ></div>
-              <div
-                v-if="row.tailW"
-                class="g-float-tail"
-                :style="{ left: (row.x + row.w) + 'px', width: row.tailW + 'px' }"
-                :title="'Float: ' + formatFloat(row.activity.total_float_hrs, row.activity.calendar_hrs_per_day)"
-              ></div>
-              <div
-                class="g-bar"
-                :class="[row.cls, { selected: row.activity.task_id === selectedTaskId }]"
-                :style="{ left: row.x + 'px', width: row.w + 'px' }"
-                :title="barTitle(row.activity)"
-                @click="selectActivity(row.activity)"
-              >
-                <div class="g-bar-progress" :style="{ width: row.activity.pct_complete + '%' }"></div>
-              </div>
-            </template>
-            <span
-              v-if="!pg.screen && row.type === 'activity' && noteNumbers.has(row.activity.task_id)"
-              class="g-note-num g-note-num-bar"
-              :style="{ left: (calloutAnchorX(row) + 4) + 'px' }"
-            >{{ noteNumbers.get(row.activity.task_id) }}</span>
-            <button
-              v-else-if="row.type === 'activity' && shownNotes[row.activity.task_id]"
-              class="g-note-dot annotation-hit"
-              :style="{ left: (calloutAnchorX(row) + 3) + 'px' }"
-              :title="(shownNotes[row.activity.task_id].callout ? 'Hide' : 'Show') + ' note: ' + shownNotes[row.activity.task_id].note"
-              @mousedown.stop
-              @click.stop="toggleCallout(row.activity.task_id)"
-            ><i class="annotation-flag" :class="noteClass(shownNotes[row.activity.task_id].severity, shownNotes[row.activity.task_id].status)"></i></button>
-          </div>
+          <GanttRowLabel
+            :row="row"
+            :top="HEADER_HEIGHT + (row.index - pg.start) * ROW_HEIGHT"
+            :left="pg.left"
+            :width="labelColWidth"
+            :selected="row.type === 'activity' && row.activity.task_id === selectedTaskId"
+            :hl="hlClass(row)"
+            :expanded="row.type === 'wbs' && (isFilterActive ? !filterCollapsed.has(row.wbsId) : expandedWbs.has(row.wbsId))"
+            :show-slip="showSlip"
+            :slip="row.type === 'wbs' ? wbsSlipCell(row) : slipCell(row.activity)"
+            :print-number="!pg.screen && row.type === 'activity' ? (noteNumbers.get(row.activity.task_id) ?? null) : null"
+            :note="row.type === 'activity' ? (shownNotes[row.activity.task_id] ?? null) : null"
+            @toggle-wbs="toggleWbs"
+            @select="selectActivity"
+            @toggle-callout="toggleCallout"
+          />
+          <GanttRowBar
+            :row="row"
+            :top="HEADER_HEIGHT + (row.index - pg.start) * ROW_HEIGHT"
+            :left="labelColWidth"
+            :width="totalWidth"
+            :hl="hlClass(row)"
+            :selected-id="selectedTaskId"
+            :ghost="row.type === 'activity' ? ghostFor(row.activity) : null"
+            :wbs-bar-style="row.type === 'wbs' ? wbsBarStyle(row) : null"
+            :title="row.type === 'wbs' ? row.name + ' — ' + row.count + ' activities' : row.milestone ? milestoneTitle(row.activity) : barTitle(row.activity)"
+            :print-number="!pg.screen && row.type === 'activity' ? (noteNumbers.get(row.activity.task_id) ?? null) : null"
+            :note="row.type === 'activity' ? (shownNotes[row.activity.task_id] ?? null) : null"
+            @select="selectActivity"
+            @toggle-callout="toggleCallout"
+          />
         </template>
 
         <!-- Note callouts: opened from a note dot, dragged to wherever they read best.
@@ -427,6 +367,9 @@ import GanttViewBar from './GanttViewBar.vue'
 import GanttFilterBar from './GanttFilterBar.vue'
 import GanttHeader from './GanttHeader.vue'
 import GanttTextBoxes from './GanttTextBoxes.vue'
+import GanttRowLabel from './GanttRowLabel.vue'
+import GanttRowBar from './GanttRowBar.vue'
+import { NO_SLIP, slipCellOf, type SlipCell } from '../utils/ganttSlip'
 import { vFocus } from '../utils/directives'
 import { loadViews, saveViews, completeState, stepView, filterToView, filterFromView, loadProjectZoom, saveProjectZoom, type SavedView as NamedView, type ViewState } from '../utils/views'
 import { DEFAULT_CALLOUT, SEVERITY_LABELS, noteClass, visibleNotes, type Annotations, type CalloutOffset, type NoteStatus, type Severity } from '../utils/annotations'
@@ -512,16 +455,6 @@ interface GridPage {
   left: number
 }
 
-interface SlipCell { text: string; cls: string; title: string }
-const NO_SLIP: SlipCell = { text: '', cls: '', title: '' }
-function slipCellOf(d: number, was: string, what: string): SlipCell {
-  return {
-    text: (d > 0 ? '+' : '') + d + 'd',
-    cls: d > 0 ? 'slip-late' : d < 0 ? 'slip-early' : '',
-    title: d === 0 ? `${what} unchanged (${was})` : `${what} ${d > 0 ? 'later' : 'earlier'} by ${Math.abs(d)} calendar day${Math.abs(d) === 1 ? '' : 's'} (was ${was})`,
-  }
-}
-
 /** Drag bookkeeping kept off the reactive state (Vue does not proxy `_`-prefixed data). */
 interface DragState {
   _onDocMousedown: (e: MouseEvent) => void
@@ -555,7 +488,7 @@ function saveView(view: SavedView): void {
 export default defineComponent({
   name: 'GanttChart',
   mixins: [fullscreenMixin],
-  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes },
+  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes, GanttRowLabel, GanttRowBar },
   directives: { focus: vFocus },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
@@ -1664,10 +1597,6 @@ export default defineComponent({
 .g-progress-dot { fill: var(--milestone); }
 
 .g-today-line { position: absolute; width: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
-.g-timeline-row.hl-dim > * { opacity: 0.25; }
-.g-label.hl-dim .g-act-code, .g-label.hl-dim .g-act-name, .g-label.hl-dim .g-col-dur, .g-label.hl-dim .g-col-date, .g-label.hl-dim .g-col-float { opacity: 0.45; }
-.g-label.hl { box-shadow: inset 3px 0 0 var(--mk), 2px 0 5px -3px rgba(28,25,23,0.1); }
-.g-timeline-row.hl .g-bar, .g-timeline-row.hl .g-milestone { box-shadow: 0 0 0 2px var(--mk); }
 .hl-pick { margin-left: 6px; font: var(--text-small); padding: 3px 6px; }
 .isolation-save { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
 .g-mk-line { position: absolute; width: 0; border-left: 1.5px solid var(--mk); opacity: 0.7; z-index: 4; pointer-events: none; }
@@ -1679,22 +1608,7 @@ export default defineComponent({
 .g-resize-handle { position: absolute; top: 0; width: 7px; margin-left: -3px; cursor: col-resize; z-index: 8; background: transparent; }
 .g-resize-handle:hover, .g-resize-handle.resizing { background: var(--accent-soft); }
 
-.g-label { position: absolute; z-index: 5; background: var(--panel); display: flex; align-items: center; gap: 6px; height: 26px; border-bottom: 1px solid var(--gray-150); border-right: 2px solid var(--gray-300); font: var(--text-small); white-space: nowrap; overflow: hidden; cursor: pointer; box-sizing: border-box; box-shadow: 2px 0 5px -3px rgba(28,25,23,0.1); }
-.g-label:hover { background: var(--accent-soft); }
-.g-label.selected { background: var(--accent-soft); }
-.g-label-wbs { font-weight: 600; background: var(--panel-2); border-bottom: 1px solid var(--line); }
 
-.g-label-wbs:hover { background: var(--accent-soft); }
-.g-toggle { color: var(--gray-500); flex-shrink: 0; }
-.g-wbs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-.g-wbs-count { padding-right: 4px; font: var(--text-micro); color: var(--gray-500); flex-shrink: 0; }
-.g-act-code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); flex-shrink: 0; }
-.annotation-hit { border: none; background: none; padding: 4px; margin: -4px; cursor: pointer; display: inline-flex; flex-shrink: 0; }
-.annotation-hit:hover .annotation-flag { transform: scale(1.5); }
-.g-note-dot { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); z-index: 1; }
-.g-note-dot .annotation-flag { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--panel); }
-.g-note-num { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: var(--ink); color: var(--panel); font: 700 10px/1 var(--font-mono); }
-.g-note-num-bar { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; }
 .print-notes { margin-top: 10px; break-inside: auto; }
 .print-notes-title { font: 600 12px/18px var(--font-ui); color: var(--ink); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .print-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); break-inside: avoid; font: 11px/15px var(--font-ui); color: var(--ink-soft); }
@@ -1708,40 +1622,14 @@ export default defineComponent({
 .pn-sev.sev-closed { color: var(--ok); }
 .pn-text { flex-basis: 100%; padding-left: 22px; white-space: pre-wrap; color: var(--ink); }
 .g-callout-leader { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 2; }
-.annotation-flag { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--gray-500); }
-.annotation-flag.sev-query { background: var(--active); }
-.annotation-flag.sev-risk { background: var(--near); }
-.annotation-flag.sev-logic { background: var(--crit); }
-.annotation-flag.sev-closed { background: var(--ok); opacity: 0.45; }
-.g-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 
 
-.g-timeline-row { position: absolute; height: 26px; border-bottom: 1px solid var(--gray-150); z-index: 2; }
 
 .g-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); z-index: 6; background: var(--white); }
 .g-empty-title { font: var(--text-h3); color: var(--ink); margin: 0; }
 .g-empty-sub { font: var(--text-small); color: var(--gray-700); margin: 0; }
-.g-float-tail { position: absolute; top: 13px; height: 0; border-top: 1px dashed var(--float-tail); pointer-events: auto; }
-.g-bar-ghost { position: absolute; top: 20px; height: 4px; border-radius: 2px; background: transparent; border: 1.5px solid var(--gray-500); box-sizing: border-box; pointer-events: auto; }
-.g-milestone-ghost { position: absolute; top: 16px; width: 7px; height: 7px; transform: translateX(-4px) rotate(45deg); border: 1.5px solid var(--gray-500); background: transparent; box-sizing: border-box; }
-.g-bar { position: absolute; top: 7px; height: 12px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bar-normal-fill); border: 1.5px solid var(--accent); box-sizing: border-box; box-shadow: 0 1px 2px rgba(28,25,23,0.15); }
-.g-bar.critical { background: color-mix(in srgb, var(--crit) 72%, var(--panel)); border-color: var(--crit); }
-.g-bar.near { background: color-mix(in srgb, var(--near) 55%, var(--panel)); border-color: var(--near); }
-.g-bar.other { background: var(--bar-normal-fill); border-color: var(--accent); }
-.g-bar.negative { background: repeating-linear-gradient(135deg, rgba(255,255,255,0.45) 0 2px, transparent 2px 5px), var(--crit); border-color: var(--crit-deep); }
-.g-bar.negative .g-bar-progress { background: rgba(28,25,23,0.45); }
-.g-bar.selected { box-shadow: 0 0 0 2px var(--ink); }
-.g-bar-progress { height: 100%; background: var(--bar-progress); }
 
-.g-bar-wbs { position: absolute; top: 11px; height: 4px; border-radius: 2px; background: var(--ink-3); }
-.g-bar-wbs::before, .g-bar-wbs::after { content: ''; position: absolute; top: 100%; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 4px solid var(--ink-3); }
-.g-bar-wbs::before { left: -1px; }
-.g-bar-wbs::after { right: -1px; }
 
-.g-milestone { position: absolute; top: 8px; width: 11px; height: 11px; margin-left: -5px; background: var(--milestone); transform: rotate(45deg); border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,0.2); }
-.g-milestone.critical { background: var(--crit); }
-.g-milestone.near { background: var(--near); }
-.g-milestone.negative { background: var(--crit); box-shadow: 0 0 0 2px var(--white), 0 0 0 3.5px var(--crit); }
 
 
 .detail-actions { margin-top: 10px; }
