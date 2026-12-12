@@ -10,7 +10,7 @@ on a named calendar.
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from backend.worktime import ALL_HOURS
 
@@ -57,7 +57,7 @@ def topological_order(ids, edges) -> list:
     """Kahn's algorithm over (pred, succ) pairs between the given ids. Whatever cannot
     be ordered sits on a loop, which no scheduler will schedule: LogicLoop names it."""
     indeg = {tid: 0 for tid in ids}
-    succs = {tid: [] for tid in ids}
+    succs: dict[Any, list] = {tid: [] for tid in ids}
     for pred, succ in edges:
         indeg[succ] += 1
         succs[pred].append(succ)

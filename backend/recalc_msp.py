@@ -11,7 +11,7 @@ elements; cpm_msp.py never sees XML. SPEC-MSPROJECT.md §7 is the design record.
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 
 from backend import cpm_core, cpm_msp, mspdi, recalc
 from backend.cpm_msp import ALAP, ASAP, FNET, FNLT, MSO, SNLT
@@ -76,7 +76,7 @@ def build(ctx: dict):
     absent_slack = 0.0 if source_format == "mpp" else None
 
     by_uid = {task["uid"]: task for task in tasks_meta}
-    children = {}
+    children: dict[Any, list] = {}
     for task in tasks_meta:
         if task["parent"] is not None:
             children.setdefault(task["parent"]["uid"], []).append(task["uid"])

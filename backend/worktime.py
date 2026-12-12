@@ -27,7 +27,7 @@ def _minutes(hhmm: str) -> int:
 class WorkCalendar:
     def __init__(self, weekdays: dict, exceptions: list):
         # P6 weekday 1=Sunday; Python weekday() 0=Monday. Index by Python weekday.
-        self._week = [[] for _ in range(7)]
+        self._week: list[list] = [[] for _ in range(7)]
         for p6_day, periods in weekdays.items():
             self._week[(int(p6_day) + 5) % 7] = self._spans(periods)
         self._exceptions = {

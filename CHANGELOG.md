@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.14] - 2026-12-12
+
+### Changed
+- **The parsed schedule has a type.** `backend/model.py` declares the shape every reader produces
+  (activity, link, WBS row, raw table, the whole intermediate) and mypy now runs in CI. A renamed or
+  missing key fails at the reader that wrote it instead of as a KeyError in a figure. Writing the model
+  showed which fields only Microsoft Project files carry (`manual`, `deadline`, `critical`, and no
+  `expect_end`); they are declared optional. No behaviour changes: the types are plain dicts at run time.
+- Four modules still have type errors, mostly `datetime | None` passed where a datetime is required
+  (`xerwrite`, `cpm_msp`, `recalc`, `qsra`). They are listed in `mypy.ini` as a burn-down: fix one,
+  delete its line, add none.
+
 ## [1.19.13] - 2026-12-12
 
 ### Changed

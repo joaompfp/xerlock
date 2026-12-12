@@ -22,6 +22,7 @@ from typing import Optional
 
 from backend import analysis
 from backend.worktime import WorkCalendar
+from backend.model import Intermediate, RawTable
 from backend.xer import RAW_TABLE_ROW_CAP, read_tables
 
 # P6's readable enumerations, to the codes a .xer stores.
@@ -111,8 +112,8 @@ def _periods(parent) -> list:
 def _calendar(el) -> tuple:
     """(CALENDAR row, calendar in parse_calendars' shape) for one Calendar element."""
     f = _fields(el)
-    weekdays = {d: [] for d in WEEKDAY.values()}
-    exceptions = []
+    weekdays: dict[str, list] = {d: [] for d in WEEKDAY.values()}
+    exceptions: list[dict] = []
     for part in el:
         name = _local(part.tag)
         if name == "StandardWorkWeek":
@@ -139,7 +140,7 @@ def _calendar(el) -> tuple:
     return row, cal
 
 
-def _table(rows: list) -> dict:
+def _table(rows: list) -> RawTable:
     """Records as a raw table: fields in order of first appearance, rows aligned, capped."""
     fields = []
     seen = set()
@@ -157,7 +158,7 @@ def _table(rows: list) -> dict:
     }
 
 
-def _shown_tables(root) -> dict:
+def _shown_tables(root) -> dict[str, RawTable]:
     """The file's own elements as tables, one per element type, simple fields verbatim:
     what the inspector shows, so a reader can check the mapping against the file."""
     by_type: dict = {}
@@ -197,7 +198,7 @@ def _derive_missing_float(tasks: list, calendars: list) -> list:
             "early and late finish dates on each activity's calendar, as P6 computes finish float."]
 
 
-def read_pmxml(source, project_id: Optional[int] = None) -> dict:
+def read_pmxml(source, project_id: Optional[int] = None) -> Intermediate:
     """A P6 XML file (path or bytes) into the neutral intermediate (see xer.read_tables)."""
     try:
         root = ET.fromstring(source) if isinstance(source, (bytes, bytearray)) else ET.parse(source).getroot()
@@ -206,7 +207,7 @@ def read_pmxml(source, project_id: Optional[int] = None) -> dict:
     if _local(root.tag) != "APIBusinessObjects":
         raise ValueError("This is not a Primavera P6 XML export (no APIBusinessObjects root).")
 
-    t = {name: [] for name in ("PROJECT", "PROJWBS", "TASK", "TASKPRED", "SCHEDOPTIONS", "CALENDAR",
+    t: dict[str, list] = {name: [] for name in ("PROJECT", "PROJWBS", "TASK", "TASKPRED", "SCHEDOPTIONS", "CALENDAR",
                                "ACTVTYPE", "ACTVCODE", "TASKACTV", "RSRC", "TASKRSRC")}
     calendars = []
 

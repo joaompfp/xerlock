@@ -192,7 +192,8 @@ def reproduce(schedule: dict, tasks, links, cals, default_cal, opts):
         dates = cpm.schedule(tasks, links, cals, default_cal, opts)
     except cpm.LogicLoop as e:
         raise NotSupported(f"the logic cannot be scheduled: {e}")
-    compared, differing, examples = 0, 0, []
+    compared, differing = 0, 0
+    examples: list = []
     for a in schedule["activities"]:
         if a.get("status") != "TK_NotStart" or a.get("task_type") == "TT_WBS":
             continue
