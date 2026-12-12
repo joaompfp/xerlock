@@ -552,3 +552,6 @@ export interface ScorecardItem {
 export function fmtPoints(p: number): string {
   return p >= 10 || Number.isInteger(p) ? String(Math.round(p)) : p.toFixed(1)
 }
+
+/** Everything `runChecks` finds: the lists, the statistics and the verdicts the view draws. */
+export type Checks = ReturnType<typeof runChecks>

@@ -13,3 +13,24 @@
 .health-wrap .tg-cell { text-align: center; width: 30px; }
 .health-wrap .to-gantt { border: 1px solid var(--gray-300); background: var(--white); color: var(--gray-700); border-radius: var(--radius-sm); width: 22px; height: 22px; line-height: 1; cursor: pointer; font-size: 12px; padding: 0; }
 .health-wrap .to-gantt:hover { background: var(--active-soft); color: var(--active); border-color: var(--active); }
+
+/* The sections' own furniture and the cells every list shares (so a section component's cells get it too). */
+.health-wrap .health-section { border-bottom: 1px solid var(--gray-300); }
+.health-wrap .health-section:last-child { border-bottom: none; }
+.health-wrap .empty-state { font: var(--text-small); color: var(--ok); }
+.health-wrap .wbs-cell { color: var(--gray-700); font: var(--text-micro); font-family: var(--font-mono); }
+.health-wrap .num-cell { font-family: var(--font-mono); text-align: right; white-space: nowrap; }
+.health-wrap .section-note-cell { color: var(--near); font: var(--text-micro); font-style: italic; }
+.health-wrap .alap-off { color: var(--ink-3); }
+.health-wrap .lag-neg { color: var(--crit); font-weight: 700; }
+.health-wrap .tbl-name { display: block; color: var(--ink-soft); font: var(--text-micro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.health-wrap .issue-badge { font: var(--text-micro); padding: 1px 7px; border-radius: var(--radius-sm); font-weight: 600; }
+.health-wrap .issue-severe { background: var(--crit); color: var(--on-solid); }
+.health-wrap .issue-warn { background: var(--near-tint); color: var(--near); }
+.health-wrap .jump-code { cursor: pointer; }
+
+/* A row of counts above a list (the relationship mix, the recalculation's differences by field). */
+.health-wrap .rel-mix { display: flex; gap: var(--space-6); flex-wrap: wrap; }
+.health-wrap .rel-mix-item { display: flex; flex-direction: column; gap: 2px; }
+.health-wrap .rel-mix-item strong { font-family: var(--font-mono); font-size: 19px; color: var(--ink); }
+.health-wrap .rel-mix-item span { font: var(--text-micro); color: var(--gray-700); }

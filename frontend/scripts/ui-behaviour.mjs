@@ -65,6 +65,40 @@ if (await p.locator('.detail-drawer').isVisible()) await p.getByRole('button', {
 await p.locator('.health-section', { hasText: 'Open Ends' }).locator('.to-gantt').first().click(); await p.waitForTimeout(700)
 ok('its arrow jumps to the Gantt', (await p.locator('.sb-item.active').innerText()).includes('Gantt'))
 await p.keyboard.press('Escape'); await p.waitForTimeout(200)
+// Health check settings: a change scores at once, reset restores, the profile exports and imports
+await p.locator('.sb-item', { hasText: 'Health check' }).click(); await p.waitForTimeout(400)
+const scoreText = () => p.locator('.score-num').innerText()
+const score0 = await scoreText()
+await p.getByRole('button', { name: /Configure/ }).click(); await p.waitForTimeout(300)
+const row = p.locator('.cfg-table tbody tr').filter({ hasText: 'Logic (open ends)' })
+await row.locator('input[type=checkbox]').uncheck(); await p.waitForTimeout(300)
+ok('switching a check off changes the score', (await scoreText()) !== score0)
+await p.getByRole('button', { name: 'Reset to defaults' }).click(); await p.waitForTimeout(300)
+ok('Reset to defaults restores it', (await scoreText()) === score0 && await row.locator('input[type=checkbox]').isChecked())
+await p.locator('.cfg-profile-grid input').first().fill('Contract A')
+const [profileDl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.getByRole('button', { name: /Export profile/ }).click()])
+ok('the profile exports as a file named for it', /contract-a-criteria\.json$/.test(profileDl.suggestedFilename()))
+const profilePath = await profileDl.path()
+await row.locator('input[type=checkbox]').uncheck(); await p.waitForTimeout(200)
+await p.locator('.cfg-import input[type=file]').setInputFiles(profilePath); await p.waitForTimeout(500)
+ok('importing it puts the saved settings back', (await scoreText()) === score0 && (await p.locator('.cfg-profile-note').innerText()).startsWith('Imported'))
+await p.locator('.cfg-import input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{ not json') }); await p.waitForTimeout(400)
+ok('a bad file changes nothing and says so', (await p.locator('.cfg-profile-note').innerText()).startsWith('Import failed') && (await scoreText()) === score0)
+await p.getByRole('button', { name: /Configure/ }).click(); await p.waitForTimeout(200)
+
+// Health check sections of their own: a relationship row and the Critical Path Test open the activity panel
+const openSection = async title => { const sec = p.locator('.health-section', { hasText: title }); if (!(await sec.locator('.section-body').count())) await sec.locator('.section-head').click(); await p.waitForTimeout(200); return sec }
+const closePanel = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(250) }
+const rel = await openSection('Relationship & Lag Audit')
+await rel.locator('.jump-row').first().click(); await p.waitForTimeout(300)
+ok('a relationship row opens the activity panel', await p.locator('.detail-drawer').isVisible()); await closePanel()
+const cpt = await openSection('Critical Path Test')
+ok('the Critical Path Test states its result', (await cpt.locator('.cpt-verdict').innerText()) === 'PASS')
+await cpt.locator('.jump-code').first().click(); await p.waitForTimeout(300)
+ok('its activity code opens the panel', await p.locator('.detail-drawer').isVisible()); await closePanel()
+const recalc = await openSection('Recalculation')
+ok('the Recalculation reports a match on the sample', (await recalc.innerText()).includes('matches'))
+
 // legend teleport target still receives the Gantt legend
 await p.locator('.sb-item', { hasText: 'Gantt chart' }).click(); await p.waitForTimeout(700); ok('Gantt legend teleports into the sidebar', (await p.locator('#sb-legend *').count()) > 0)
 // Gantt rows: expanding a WBS node, selecting by label and by bar, and the note dots
