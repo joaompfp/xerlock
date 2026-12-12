@@ -11,6 +11,8 @@ snapshots rely on, is a major version.
   and JPype1 1.7.1 to 1.8.1. Every pinned requirement has a cp315 wheel, which matters because the
   image has no compiler. The Dockerfile no longer hard-codes `python3.12` in a permissions path.
 
+## [1.19.12] - 2026-12-12
+
 ### Fixed
 - **Every relationship row that cannot be read is listed**, not only most of them. The 1.19.11 warning
   decided what was unreadable with a looser test than the parser used, so an id such as `--123` was
@@ -26,6 +28,7 @@ snapshots rely on, is a major version.
 - **Relationships that cannot be read are reported.** A TASKPRED row whose ids are not numbers was
   dropped without a word, leaving the logic around it incomplete. It is now listed in the persistent
   warnings with its row, field and value.
+
 ## [1.19.10] - 2026-12-12
 
 ### Changed
