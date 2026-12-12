@@ -4,6 +4,16 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.8] - 2026-12-12
+
+### Changed
+- **Health check: the worst failures stand out.** Seven identical red cards hid which check to fix
+  first. A failing check that costs at least 60% of the worst one keeps the red card; the rest are
+  white with a red edge. Cards stay ordered by points lost.
+- **Gantt on a phone: the controls fold away.** On screens up to 760px the toolbar and filter bar sit
+  behind one "Controls" button (marked with a dot while a filter hides activities), so the chart
+  gets the screen instead of sharing 40% of it with controls.
+
 ## [1.19.7] - 2026-12-12
 
 ### Changed

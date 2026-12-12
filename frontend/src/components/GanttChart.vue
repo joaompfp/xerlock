@@ -2,7 +2,13 @@
   <div class="gantt-wrap" :class="{ 'is-fullscreen': isFullscreen }" ref="wrapEl">
     <GanttLegend :active="active" :inline="isFullscreen" :basis="criticalBasis" :baseline="!!baseline && showBaseline" :states="legendStates" />
 
+    <!-- Phones: the two control rows fold away behind one toggle so the chart gets the screen. -->
+    <button class="g-controls-toggle" :aria-expanded="controlsOpen ? 'true' : 'false'" @click="controlsOpen = !controlsOpen">
+      {{ controlsOpen ? 'Hide controls' : 'Controls' }}<span v-if="filtersActive" class="g-controls-dot" title="A filter is active"></span>
+    </button>
+
     <GanttToolbar
+      :class="{ 'ctl-folded': !controlsOpen }"
       :zoom="zoom"
       :zoom-overridden="!!dayWidthOverride"
       v-model:basis="criticalBasis"
@@ -31,6 +37,7 @@
     />
 
     <GanttFilterBar
+      :class="{ 'ctl-folded': !controlsOpen }"
       v-model:filter="filter"
       :activities="data.activities"
       :annotations="annotations"
@@ -675,6 +682,7 @@ export default defineComponent({
       scrollLeftPx: 0,
       scrollTopPx: 0,
       // The scroll viewport's height, followed by a ResizeObserver: it sets how many rows are drawn.
+      controlsOpen: false,
       viewportH: 900,
       panning: false,
       resizing: false,
@@ -991,6 +999,9 @@ export default defineComponent({
     },
     emptyFilterHint(): string {
       return emptyFilterHint(this.filter)
+    },
+    filtersActive(): boolean {
+      return this.matchCount !== this.data.activities.length
     },
     matchCount(): number {
       return this.matchedTaskIds ? this.matchedTaskIds.size : this.data.activities.length
@@ -1686,6 +1697,12 @@ export default defineComponent({
 .filter-select { padding: 6px 8px; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); font: var(--text-small); background: var(--white); }
 .filter-check { font: var(--text-small); color: var(--gray-700); display: flex; align-items: center; gap: 4px; cursor: pointer; }
 .filter-count { font: var(--text-small); color: var(--gray-500); margin-left: auto; }
+.g-controls-toggle { display: none; align-items: center; gap: 6px; align-self: flex-start; margin: 6px var(--space-3); padding: 4px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink-2); font: var(--text-small); cursor: pointer; }
+.g-controls-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+@media (max-width: 760px) {
+  .g-controls-toggle { display: inline-flex; }
+  .ctl-folded { display: none; }
+}
 .filter-strip .filter-count { margin-left: 4px; white-space: nowrap; font: var(--text-small); color: var(--ink-3); font-family: var(--font-mono); }
 .return-chip { display: inline-flex; align-items: center; background: var(--nav); color: var(--nav-ink); border: none; border-radius: 12px; padding: 3px 12px; font: var(--text-small); font-weight: 600; cursor: pointer; }
 .return-chip:hover { opacity: 0.9; }
