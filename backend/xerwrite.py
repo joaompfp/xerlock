@@ -24,7 +24,7 @@ import base64
 import hashlib
 from datetime import datetime, timezone
 from html import escape
-from typing import Optional
+from typing import Any, Optional, TypedDict
 
 # The formats this can edit. A Project XML or .mpp is a different document with a
 # different writer; refusing is better than producing a file that only looks right.
@@ -75,6 +75,38 @@ def _fmt_hours(h: float) -> str:
     return s or "0"
 
 
+class _RowRequired(TypedDict):
+    line: int | None  # None for a row added in this batch: it has no source line
+    values: list[bytes]
+    cr: bool
+
+
+class _Row(_RowRequired, total=False):
+    """One %R line: where it is, its cells (bytes, as exported) and whether it ends in CR.
+    `added` marks a row appended in this batch. (Split in two classes, not NotRequired,
+    which needs Python 3.11.)"""
+    added: bool
+
+
+class _Table(TypedDict):
+    """One %T table as the document found it."""
+    fields: list[str]
+    row_list: list[_Row]
+    header: int
+    field_line: int
+    last_row_line: int | None
+
+
+class _Entry(TypedDict):
+    """One line of the edit journal."""
+    n: int
+    op: Any
+    task_id: int | None
+    task_code: str | None
+    detail: str
+    cells: list[Any]
+
+
 class XerDoc:
     """A .xer held as its own lines, with an index over the tables it contains."""
 
@@ -86,7 +118,7 @@ class XerDoc:
         self.raw = raw
         self.encoding = "utf-8" if _is_utf8(raw) else "cp1252"
         self.lines = raw.split(b"\n")
-        self.tables: "dict[str, dict]" = {}
+        self.tables: "dict[str, _Table]" = {}
         self._replaced: "dict[int, bytes]" = {}
         self._deleted: "set[int]" = set()
         self._insert_after: "dict[int, list[bytes]]" = {}
@@ -95,7 +127,7 @@ class XerDoc:
     # ── reading ──────────────────────────────────────────────────────────────
 
     def _parse(self) -> None:
-        cur = None
+        cur: _Table | None = None
         for idx, line in enumerate(self.lines):
             body, _ = _split_cr(line)
             if body.startswith(b"%T\t"):
@@ -115,7 +147,7 @@ class XerDoc:
                 })
                 cur["last_row_line"] = idx
 
-    def table(self, name: str) -> dict:
+    def table(self, name: str) -> _Table:
         t = self.tables.get(name)
         if t is None:
             raise EditRefused(
@@ -135,7 +167,7 @@ class XerDoc:
             raise EditRefused(f"This export's {table} table has no '{field}' column.")
 
     @staticmethod
-    def value(row: dict, i: int) -> str:
+    def value(row: _Row, i: int) -> str:
         vals = row["values"]
         return vals[i].decode("utf-8", "replace") if i < len(vals) else ""
 
@@ -152,7 +184,7 @@ class XerDoc:
             raise EditRefused(f"{what} appears {len(rows)} times in this file; the edit is ambiguous.")
         return rows[0]
 
-    def integer_field(self, table: str, field: str, row: dict) -> Optional[int]:
+    def integer_field(self, table: str, field: str, row: _Row) -> Optional[int]:
         raw = self.value(row, self.field_index(table, field)).strip()
         try:
             return int(raw)
@@ -185,7 +217,7 @@ class XerDoc:
                 "(the encoding P6 exported it in), and the character is outside it."
             )
 
-    def set_cell(self, table: str, row: dict, field: str, value: str, what: str) -> dict:
+    def set_cell(self, table: str, row: _Row, field: str, value: str, what: str) -> dict:
         """Write one cell. Returns the journal entry for it (before/after)."""
         i = self.field_index(table, field)
         before = self.value(row, i)
@@ -194,6 +226,8 @@ class XerDoc:
             vals.append(b"")
         vals[i] = self._encode(value, what)
         row["values"] = vals
+        if row["line"] is None:
+            raise EditRefused(f"{what}: that row was added in this same batch and cannot be edited after it.")
         self._replaced[row["line"]] = b"%R\t" + b"\t".join(vals) + (b"\r" if row["cr"] else b"")
         return {"table": table, "field": field, "before": before, "after": value}
 
@@ -209,19 +243,22 @@ class XerDoc:
         cr = any(r["cr"] for r in t["row_list"]) or b"\r\n" in self.raw[:4096]
         line = b"%R\t" + b"\t".join(vals) + (b"\r" if cr else b"")
         anchor = t["last_row_line"]
+        if anchor is None:
+            raise EditRefused(f"This export's {table} table has no field line, so a row cannot be added to it.")
         self._insert_after.setdefault(anchor, []).append(line)
         # Register the row in the table as well, with no source line: later edits in the
         # same batch must see it, or two added relationships would take the same id and
         # the cycle check would run on a network missing the link it is checking.
-        added = {"line": None, "values": vals, "cr": cr, "added": True}
+        added: _Row = {"line": None, "values": vals, "cr": cr, "added": True}
         t["row_list"].append(added)
         return {"table": table, "field": "(new row)", "before": None,
                 "after": " | ".join(f"{k}={v}" for k, v in values.items() if v != "")}
 
-    def delete_row(self, row: dict) -> None:
-        if row.get("added"):
+    def delete_row(self, row: _Row) -> None:
+        line = row["line"]
+        if row.get("added") or line is None:
             raise EditRefused("A row added by this working copy cannot also be deleted by it.")
-        self._deleted.add(row["line"])
+        self._deleted.add(line)
 
     # ── output ───────────────────────────────────────────────────────────────
 
@@ -335,7 +372,7 @@ def _project_context(doc: "XerDoc", project_id: Optional[int], overrides: dict) 
         elif rows:
             rows = rows[:1]
         row = rows[0] if rows else None
-    ctx = {"proj_id": project_id, "name": None, "short_name": None, "data_date": None}
+    ctx: dict[str, Any] = {"proj_id": project_id, "name": None, "short_name": None, "data_date": None}
     if row is not None:
         ctx["proj_id"] = doc.integer_field("PROJECT", "proj_id", row) or project_id
         ctx["short_name"] = doc.value(row, doc.field_index("PROJECT", "proj_short_name")) or None
@@ -364,7 +401,7 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
     project = _project_context(doc, project_id or project.get("proj_id") or _edit_project(doc, edits), project)
     proj_name = str(project.get("name") or project.get("short_name") or "")
 
-    journal: list[dict] = []
+    journal: list[_Entry] = []
     warnings: list[str] = []
 
     for n, edit in enumerate(edits, 1):
@@ -372,7 +409,7 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
             raise EditRefused(f"Edit {n}: expected an object with an 'op'.")
         op = edit.get("op")
         where = f"Edit {n} ({op})" if op else f"Edit {n}"
-        entry = {"n": n, "op": op, "task_id": None, "task_code": None,
+        entry: _Entry = {"n": n, "op": op, "task_id": None, "task_code": None,
                  "detail": "", "cells": []}
 
         if op in ("set_name", "set_duration", "remove_constraint", "set_note"):
@@ -530,7 +567,7 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
 
     when = generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     result_name = _default_name(source_name)
-    manifest = {
+    manifest: dict[str, Any] = {
         "schema": "xerlock.workingcopy/1",
         "generated_by": {"app": "XERlock", "version": version, "url": "https://schedule.joao.date"},
         "generated_at": when,
@@ -603,7 +640,7 @@ def _int_id(value, what: str) -> int:
         raise EditRefused(f"{what} must be an activity id (the P6 task_id).")
 
 
-def _task_row(doc: XerDoc, task_id, where: str) -> dict:
+def _task_row(doc: XerDoc, task_id, where: str) -> _Row:
     tid = _int_id(task_id, f"{where}: the activity")
     rows = doc.rows_where("TASK", "task_id", tid)
     if not rows:
@@ -611,7 +648,7 @@ def _task_row(doc: XerDoc, task_id, where: str) -> dict:
     return rows[0]
 
 
-def _check_duration_target(doc: XerDoc, task: dict, code: str, where: str) -> None:
+def _check_duration_target(doc: XerDoc, task: _Row, code: str | None, where: str) -> None:
     ttype = doc.value(task, doc.field_index("TASK", "task_type"))
     status = doc.value(task, doc.field_index("TASK", "status_code"))
     if ttype in NO_DURATION:
@@ -620,7 +657,7 @@ def _check_duration_target(doc: XerDoc, task: dict, code: str, where: str) -> No
         raise EditRefused(f"{where}: {code} is complete; it has no remaining duration.")
 
 
-def _hrs_per_day(doc: XerDoc, task: dict) -> float:
+def _hrs_per_day(doc: XerDoc, task: _Row) -> float:
     """The activity calendar's hours per day, from the file's CALENDAR rows."""
     clndr = doc.integer_field("TASK", "clndr_id", task)
     if clndr is not None and doc.has("CALENDAR"):
@@ -664,7 +701,7 @@ def _memo_html(text: str, version: str, generated_at: Optional[str]) -> str:
     return _MEMO_HEAD + "<p>" + mark + body + "</p>" + _MEMO_TAIL
 
 
-def _existing_link(doc: XerDoc, succ_id: int, pred_id: int) -> Optional[dict]:
+def _existing_link(doc: XerDoc, succ_id: int, pred_id: int) -> Optional[_Row]:
     if not doc.has("TASKPRED"):
         return None
     si = doc.field_index("TASKPRED", "task_id")
@@ -706,7 +743,7 @@ def _reaches(doc: XerDoc, start: int, target: int) -> bool:
     return False
 
 
-def _warnings(doc: XerDoc, journal: list) -> list:
+def _warnings(doc: XerDoc, journal: list[_Entry]) -> list:
     out = []
     dates = {"remain_drtn_hr_cnt", "target_drtn_hr_cnt", "cstr_type", "cstr_date",
              "cstr_type2", "cstr_date2"}

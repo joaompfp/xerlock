@@ -70,7 +70,7 @@ class Task:
 @dataclass(frozen=True)
 class Options:
     """The SCHEDOPTIONS and PROJECT settings the passes depend on."""
-    data_date: datetime
+    data_date: Optional[datetime]
     # P6's "when scheduling progressed activities use": retained | override | actual
     progress_mode: str = "retained"
     # sched_float_type: FT_FF finish float, FT_SF start float, anything else smallest.
