@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.30] - 2026-12-12
+
+### Security
+- **Both open Dependabot alerts are closed and `npm audit` reports nothing.** `unzipper` (high, Zip Slip)
+  and `glob` (moderate) came in through ExcelJS's Node build. They never reached the browser bundle
+  (`exceljs.min.js` carries neither) and the app only writes workbooks, never reads them, so nothing
+  was exploitable, but they are patched anyway: `overrides` pin `unzipper` 0.12.5 and `glob` 14.0.6.
+  npm's own suggestion, ExcelJS 1.7.0, is a downgrade and was not used. Workbook, review-report and
+  assessment exports were opened after the change and are valid.
+
+### Changed
+- **Patch updates:** Pyodide 314.0.8, Playwright 1.66, axe-core 4.14.1, the two IBM Plex fonts, fastapi
+  0.168.0, uvicorn 0.56.0 and MPXJ 16.12.0. TypeScript 7 is a major release and is left for its own change.
+- **The test suite has no warnings.** The `TestClient` now uses `httpx2`, as Starlette asks, and three tests
+  no longer leave a file open.
+- **The build no longer warns about the ExcelJS chunk**, which is 906 kB and loaded only on export.
+
 ## [1.19.29] - 2026-12-12
 
 ### Changed

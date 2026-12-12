@@ -1,9 +1,9 @@
 # Exact pins: this is an application, so a rebuild must produce the same dependency set.
 # Dependabot (.github/dependabot.yml) proposes upgrades as PRs, which CI then tests.
-fastapi==0.166.0
-uvicorn==0.54.0
+fastapi==0.168.0
+uvicorn==0.56.0
 python-multipart==0.0.34
 # Microsoft Project .mpp files (server only): MPXJ (LGPL-2.1, Java) through JPype. Needs a
 # JRE on the machine; the Dockerfile installs one. The standalone build does not use them.
-mpxj==16.10.0
+mpxj==16.12.0
 JPype1==1.8.1
