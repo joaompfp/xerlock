@@ -11,6 +11,7 @@ import '@fontsource/ibm-plex-mono/600.css'
 import '@fontsource/ibm-plex-mono/700.css'
 import './styles/sections.css'
 import './styles/ganttColumns.css'
+import './styles/ganttCallouts.css'
 import './styles/popover.css'
 import App from './App.vue'
 

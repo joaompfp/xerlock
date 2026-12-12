@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.19.26] - 2026-12-12
+
+### Changed
+- **The Gantt's free text boxes are their own component** (`GanttTextBoxes.vue`): it owns the live
+  position while a box is dragged and ends the drag if the chart goes away mid-drag, and it says what
+  the reader did (move, recolour, edit, remove) while the chart stores the result. The card look that
+  note callouts and text boxes share is one stylesheet (`styles/ganttCallouts.css`), and the autofocus
+  directive that two components need is one definition (`utils/directives.ts`).
+- The behaviour check now covers the text boxes: add, type, follow the pointer while dragging, drop,
+  recolour, edit again, an emptied box vanishing, the cross. It caught a regression in this very change
+  (the box only moved on release) that twelve pixel-identical screenshots could not see.
+
 ## [1.19.25] - 2026-12-12
 
 ### Changed
