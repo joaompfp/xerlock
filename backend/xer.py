@@ -250,6 +250,33 @@ def _date(v):
     return datetime.fromisoformat(v) if v and v.strip() else None
 
 
+_TASK_DATE_FIELDS = ("early_start_date", "early_end_date", "late_start_date", "late_end_date",
+                     "cstr_date", "cstr_date2", "expect_end_date", "act_start_date", "act_end_date",
+                     "target_start_date", "target_end_date")
+_TASK_NUMBER_FIELDS = ("total_float_hr_cnt", "free_float_hr_cnt", "target_drtn_hr_cnt",
+                       "remain_drtn_hr_cnt", "phys_complete_pct")
+
+
+def bad_cell(row: dict, dates=(), numbers=()):
+    """The first date or number field of `row` that does not read, as (field, value, kind),
+    or None. A failed read says only "month must be in 1..12"; this finds which cell."""
+    for f in dates:
+        v = row.get(f)
+        if v and v.strip():
+            try:
+                datetime.fromisoformat(v)
+            except ValueError:
+                return f, v, "date (expected YYYY-MM-DD HH:MM)"
+    for f in numbers:
+        v = row.get(f)
+        if v and v.strip():
+            try:
+                float(v)
+            except ValueError:
+                return f, v, "number"
+    return None
+
+
 def safe_float(val, default=0.0):
     """Convert to float, handling None and falsy 0.0 correctly."""
     if val is None:
@@ -302,7 +329,9 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
     if not projects:
         raise ValueError("No projects found in XER file")
     tasks_by_proj: dict = {}
-    for r in table_records(raw_tables, "TASK"):
+    task_row_no: dict = {}  # id(record) -> its line in the TASK table, to say where a cell is broken
+    for n, r in enumerate(table_records(raw_tables, "TASK"), 1):
+        task_row_no[id(r)] = n
         tasks_by_proj.setdefault(_int(r.get("proj_id")), []).append(r)
 
     # Pick the project owning the most activities, not the first one in the file.
@@ -389,14 +418,20 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
     # the graph would dangle, so they are left out.
     own_ids = {_int(a.get("task_id")) for a in own_tasks}
     links = []
+    unreadable = []  # (row, field, value): relationships left out because an id does not read
     pred_tbl = raw_tables.get("TASKPRED")
     if pred_tbl:
         idx = {f: n for n, f in enumerate(pred_tbl["fields"])}
-        for row in pred_tbl["rows"]:
+        for row_no, row in enumerate(pred_tbl["rows"], 1):
             try:
                 succ_id = int(row[idx["task_id"]])
                 pred_id = int(row[idx["pred_task_id"]])
             except (ValueError, KeyError, IndexError):
+                for f in ("task_id", "pred_task_id"):
+                    v = row[idx[f]] if f in idx and idx[f] < len(row) else "(missing)"
+                    if not (v or "").strip().lstrip("-").isdigit():
+                        unreadable.append((row_no, f, v))
+                        break
                 continue
             if succ_id not in own_ids or pred_id not in own_ids:
                 continue
@@ -412,6 +447,16 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
                 "lag_hrs": lag,
             })
 
+    if unreadable:
+        row_no, field, value = unreadable[0]
+        more = f" (and {len(unreadable) - 1} more)" if len(unreadable) > 1 else ""
+        warnings.append(
+            f"{len(unreadable)} relationship row{'s' if len(unreadable) != 1 else ''} in TASKPRED "
+            f"{'were' if len(unreadable) != 1 else 'was'} left out because the id does not read as a number: "
+            f"row {row_no}, field {field}, value {value!r}{more}. The logic around "
+            f"{'them' if len(unreadable) != 1 else 'it'} may be incomplete."
+        )
+
     sched_options = schedule_options_for(raw_tables, proj_id)
     task_rows = {r.get("task_id"): r for r in table_records(raw_tables, "TASK")}
     units_done = {}
@@ -425,6 +470,13 @@ def read_tables(raw_tables: dict, calendars: list, project_id: Optional[int] = N
     for row in own_tasks:
         task_id = _int(row.get("task_id"))
         clndr_id = _int(row.get("clndr_id"))
+        bad = bad_cell(row, _TASK_DATE_FIELDS, _TASK_NUMBER_FIELDS)
+        if bad:
+            field, value, kind = bad
+            raise ValueError(
+                f"TASK row {task_row_no.get(id(row), '?')} (task_code {_str(row.get('task_code')) or '?'}): "
+                f"field {field} is {value!r}, which is not a {kind}."
+            )
         activities.append({
             "task_id": task_id,
             "task_code": _str(row.get("task_code")),
