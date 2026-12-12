@@ -295,18 +295,21 @@ Open http://localhost:5173 - the dev server proxies `/api` to the backend on por
 ### Test programmes from this machine's disk (developer only)
 
 To load a current programme and its baseline with one click while testing, point the server at a
-local JSON file kept **outside the repository**:
+local JSON file kept **outside the repository**, with a key:
 
 ```bash
-echo '{"current": "/path/to/current.xer", "baseline": "/path/to/earlier.xer"}' > ~/.config/xerlock/dev-programmes.json
+echo '{"current": "/path/to/current.xer", "baseline": "/path/to/earlier.xer", "key": "a-long-random-string"}' > ~/.config/xerlock/dev-programmes.json
 XERLOCK_DEV_PROGRAMMES=~/.config/xerlock/dev-programmes.json .venv/bin/uvicorn backend.main:app --port 8000
 ```
 
-The dot between the version and the licence in the page footer then becomes a button: it loads the
-current programme, loads the baseline into Compare, and opens Compare. It is off unless that variable is
-set, so the public site and the Docker image, which do not set it, are unaffected and show nothing different.
-The server can serve only those two files (the URL names a role, never a path) and tells the browser not to
-keep a copy. Never mount client files into a deployed image to use it.
+Open the site once as `http://localhost:5173/#dev=a-long-random-string`: the browser keeps the key and the
+dot between the version and the licence in the page footer becomes a button that loads the current programme,
+loads the baseline into Compare, and opens Compare (`#dev=` with nothing after it forgets the key). Without the
+key the endpoints answer exactly as when the feature is off, and the page does not even ask, so finding the
+URL is not enough: the code is open and the page may be public. The feature is off unless the variable is set,
+so the public image, which does not set it, is unaffected. The server can serve only those two files (the URL
+names a role, never a path) and tells the browser not to keep a copy. A deployment that uses it mounts the files
+read-only from a directory outside any repository; never put client files in an image or in git.
 
 ## Where your file is parsed
 
