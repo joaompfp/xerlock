@@ -4,6 +4,27 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.20.0] - 2026-12-12
+
+Phase 0 of issue #102 (recalculate stale files, write back a rescheduled copy): no silent gaps left
+in the engine.
+
+### Added
+- **Suspend and resume.** Work in progress with a suspend and a resume date now restarts at the
+  resume date, as P6 does; before, the dates were read from the file by nobody and a suspended
+  activity recalculated "successfully" with the wrong dates. A suspension with no resume date (or
+  the reverse) is ignored, as in P6, and said so. Suspend dates on work that has not started (not on finished work, whose old suspensions are harmless) are
+  refused, with the reason. Probe-tested on synthetic networks; labelled unverified in the
+  methodology until a real export uses it.
+- **`recalculation.warnings`**: what the engine ignored or could not carry without refusing the file,
+  shown in the Recalculation section of the Health check.
+
+### Changed
+- **Multiple float paths are a warning, not a refusal.** The option changes which paths P6 reports,
+  never a date, so dates and float are now checked on such files instead of the file being declined.
+- Methodology records that calendar inheritance arrives materialised in a real export (the child
+  calendar carries every exception of its base), so no inheritance logic is needed.
+
 ## [1.19.38] - 2026-12-12
 
 ### Changed

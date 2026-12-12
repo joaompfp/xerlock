@@ -53,6 +53,8 @@ def engine_input(task_rows: list, pred_rows: list, project: dict, sched: dict):
         cstr_date2=_dt(r.get("cstr_date2")),
         expect_end=_dt(r.get("expect_end_date")),
         external_dates=bool(_dt(r.get("external_early_start_date")) or _dt(r.get("external_late_end_date"))),
+        suspend_date=_dt(r.get("suspend_date")),
+        resume_date=_dt(r.get("resume_date")),
     ) for r in task_rows if r.get("proj_id") == pid]
     # Every relationship touching this project, cross-project ones included: the
     # engine refuses those explicitly rather than dropping them.
@@ -83,6 +85,7 @@ def engine_input(task_rows: list, pred_rows: list, project: dict, sched: dict):
         ss_lag_from_actual_start=sched.get("sched_lag_early_start_flag") == "N",
         multiple_float_paths=sched.get("enable_multiple_longest_path_calc") == "Y"
         or any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid),
+        float_path_data=any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid),
     )
     return tasks, links, opts
 
@@ -124,6 +127,7 @@ def unsupported(reason: str, delay_days: int = CPT_DELAY_DAYS) -> dict:
         "by_field": {f: 0 for f in cpm.DATE_FIELDS + cpm.FLOAT_FIELDS},
         "differences": [],
         "truncated": False,
+        "warnings": [],
     }
 
 
@@ -146,10 +150,13 @@ def run(task_rows: list, pred_rows: list, project: dict, sched: dict, calendars:
         "by_field": {f: 0 for f in cpm.DATE_FIELDS + cpm.FLOAT_FIELDS},
         "differences": [],
         "truncated": False,
+        # What the engine ignored or could not carry without refusing the file; shown with the result.
+        "warnings": [],
     }
     if opts.data_date is None:
         report["reason"] = "the project has no data date (PROJECT.last_recalc_date)"
         return report, None
+    report["warnings"] = cpm.warnings(tasks, links, opts)
     reason = cpm.refusal_reason(tasks, links, opts)
     if reason:
         report["reason"] = reason
