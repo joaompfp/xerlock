@@ -292,6 +292,22 @@ cd frontend && npm install && npm run dev
 
 Open http://localhost:5173 - the dev server proxies `/api` to the backend on port 8000.
 
+### Test programmes from this machine's disk (developer only)
+
+To load a current programme and its baseline with one click while testing, point the server at a
+local JSON file kept **outside the repository**:
+
+```bash
+echo '{"current": "/path/to/current.xer", "baseline": "/path/to/earlier.xer"}' > ~/.config/xerlock/dev-programmes.json
+XERLOCK_DEV_PROGRAMMES=~/.config/xerlock/dev-programmes.json .venv/bin/uvicorn backend.main:app --port 8000
+```
+
+The dot between the version and the licence in the page footer then becomes a button: it loads the
+current programme, loads the baseline into Compare, and opens Compare. It is off unless that variable is
+set, so the public site and the Docker image, which do not set it, are unaffected and show nothing different.
+The server can serve only those two files (the URL names a role, never a path) and tells the browser not to
+keep a copy. Never mount client files into a deployed image to use it.
+
 ## Where your file is parsed
 
 | File | Hosted build (served by the backend) | Standalone build (no backend) |

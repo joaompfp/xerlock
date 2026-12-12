@@ -24,7 +24,7 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 app = FastAPI(
     title="XERlock",
-    version="1.19.36",
+    version="1.19.37",
     description="Parses Primavera P6 .xer exports and Microsoft Project files (XML, .mpp) in "
     "memory and returns the full schedule (activities, WBS tree, project stats, longest-path "
     "trace) as JSON. Nothing is persisted.",
@@ -44,9 +44,10 @@ async def cache_headers(request, call_next):
     if request.url.path.startswith("/assets/"):
         # Vite content-hashes these filenames, so they never change under the same URL.
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    else:
+    elif "cache-control" not in response.headers:
         # index.html (and any other top-level file) must always be revalidated,
-        # otherwise browsers can keep serving a stale build after a deploy.
+        # otherwise browsers can keep serving a stale build after a deploy. A response that
+        # chose its own policy (the dev programmes say no-store) keeps it.
         response.headers["Cache-Control"] = "no-cache"
     return response
 
@@ -167,6 +168,7 @@ from backend.schedule import EXTENSIONS, parse_schedule as parse_schedule_dict
 from backend.isolate import ParseFailed, parse_isolated
 from backend.scenario import NotSupported as ScenarioNotSupported, analyse as run_analysis
 from backend.xerwrite import EditRefused, build as build_working_copy
+from backend import devprogrammes
 
 
 def parse_schedule(filepath: str) -> ScheduleData:
@@ -179,6 +181,9 @@ parse_xer = parse_schedule
 
 
 # ── API Routes ────────────────────────────────────────────────────────────────
+
+app.include_router(devprogrammes.router)  # inert unless a local config names the files; see backend/devprogrammes.py
+
 
 @app.get("/api/health")
 def health():

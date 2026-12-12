@@ -39,7 +39,7 @@
       <button class="sb-load" @click="$emit('close-file')">Load another file</button>
       <!-- Same notice as the upload screen, so it stays reachable while the app is in use. -->
       <p class="sb-legal">
-        <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">v{{ appVersion }}</a> &middot; AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
+        <a :href="releaseUrl" target="_blank" rel="noopener" title="Release notes for this version">v{{ appVersion }}</a> <DevDot :available="devAvailable" @load="$emit('dev-load')" /> AGPL-3.0 &middot; Based on XERlock by joaompfp &middot;
         <a href="https://github.com/joaompfp/xerlock" target="_blank" rel="noopener">source</a>
       </p>
     </div>
@@ -53,6 +53,7 @@ import SidebarProject from './SidebarProject.vue'
 import SidebarNav from './SidebarNav.vue'
 import ExportMenu, { type ExportKind } from './ExportMenu.vue'
 import ThemeSwitch from './ThemeSwitch.vue'
+import DevDot from './DevDot.vue'
 import type { NavGroup } from '../utils/navigation'
 import type { ProjectSummary } from '../types/schedule'
 
@@ -61,7 +62,7 @@ import type { ProjectSummary } from '../types/schedule'
  *  shell owns the state (which view, which theme, what is being exported). */
 export default defineComponent({
   name: 'AppSidebar',
-  components: { XerlockMark, SidebarProject, SidebarNav, ExportMenu, ThemeSwitch },
+  components: { XerlockMark, SidebarProject, SidebarNav, ExportMenu, ThemeSwitch, DevDot },
   props: {
     /** Slid in over the page on a narrow screen. */
     open: { type: Boolean, default: false },
@@ -82,6 +83,8 @@ export default defineComponent({
     themeOptions: { type: Object as PropType<Record<string, string>>, required: true },
     releaseUrl: { type: String, required: true },
     appVersion: { type: String, required: true },
+    /** The server offers the developer-only test programmes: the dot after the version becomes a button. */
+    devAvailable: { type: Boolean, default: false },
   },
   emits: {
     collapse: () => true,
@@ -90,6 +93,7 @@ export default defineComponent({
     'update:exportMenuOpen': (_open: boolean) => true,
     'update:theme': (_theme: any) => true,
     'close-file': () => true,
+    'dev-load': () => true,
   },
 })
 </script>

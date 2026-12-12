@@ -12,7 +12,9 @@
       :release-url="releaseUrl"
       :parser-mode="parserMode"
       :last-file-kept="lastFileKept"
+      :dev-available="!!devProgrammes"
       @file="uploadFile"
+      @dev-load="loadDevProgrammes"
       @sample="loadSample"
       @reopen="reopenLastFile"
       @forget="forgetLastFile"
@@ -39,6 +41,8 @@
         :theme-options="themeOptions"
         :release-url="releaseUrl"
         :app-version="appVersion"
+        :dev-available="!!devProgrammes"
+        @dev-load="loadDevProgrammes"
         @collapse="sidebarCollapsed = true"
         @select="id => { selectTab(id); navOpen = false }"
         @export="runExport"
@@ -366,6 +370,7 @@ import { parseSchedule, prepareParser, PARSER_MODE } from './utils/parseSchedule
 import { ACCEPT, DROP_PROMPT, unsupportedFileMessage } from './utils/source'
 import { initialLoad, loadReducer, type LoadEvent } from './utils/loadMachine'
 import { APP_VERSION } from './utils/workingCopy'
+import { fetchDevFile, fetchDevProgrammes, type DevProgrammes } from './utils/devProgrammes'
 
 // Projects already opened in this browser (the first open starts on the review).
 const SEEN_KEY = 'schedule-app:seen-projects'
@@ -457,6 +462,7 @@ export default defineComponent({
       // The Health check view's score once it is open (it follows edits to targets and weights).
       liveHealthScore: null as number | null,
       exportState: 'idle' as 'idle' | 'working' | 'done',
+      devProgrammes: null as DevProgrammes | null,
       themeOptions: { light: 'Light', dark: 'Dark' } as Record<Theme, string>,
       compareDragOver: false,
     }
@@ -465,6 +471,8 @@ export default defineComponent({
   mounted() {
     // Standalone build: start loading Python now, while the user picks a file.
     prepareParser()
+    // The developer-only test programmes, when this server offers them (it does not, publicly).
+    fetchDevProgrammes().then(d => { this.devProgrammes = d })
     document.addEventListener('mousedown', this.onShellDocClick)
     window.addEventListener('keydown', this.onShellKey)
   },
@@ -676,6 +684,21 @@ export default defineComponent({
     },
     // A failure that happens before any parsing starts still goes through the machine,
     // so there is one place errors are shown.
+    // Developer-only: the current programme and its baseline from the server's disk, loaded the way a
+    // file the user picked is, and the comparison opened. See backend/devprogrammes.py.
+    async loadDevProgrammes() {
+      const d = this.devProgrammes
+      if (!d) return
+      try {
+        const [current, baseline] = await Promise.all([fetchDevFile('current', d.current.name), fetchDevFile('baseline', d.baseline.name)])
+        await this.uploadFile(current)
+        if (!this.data) return   // the current one did not load: its own message is showing
+        await this.uploadCompareFile(baseline)
+        this.selectTab('compare')
+      } catch (e) {
+        this.failLoad((e as Error).message)
+      }
+    },
     failLoad(message: string) {
       const run = this.dispatchLoad({ type: 'start' })
       this.dispatchLoad({ type: 'fail', run, message })
