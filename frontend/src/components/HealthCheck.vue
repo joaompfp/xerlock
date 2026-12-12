@@ -96,46 +96,14 @@
       <span class="hc-opt">Not in this export (no SCHEDOPTIONS table) — P6 defaults assumed: lag on the predecessor's calendar, critical at TF ≤ {{ formatFloat(schedOpts.critical_float_hrs || 0, 8) }}</span>
     </div>
 
-    <div class="hc-results">
-      <template v-if="failingChecks.length">
-        <div class="hc-group-label">Failing ({{ failingChecks.length }})</div>
-        <p class="hc-lost-summary">{{ lostSummary }}</p>
-        <div class="hc-fail-grid">
-          <button
-            v-for="item in failingChecks"
-            :key="item.key"
-            class="hc-fail-card"
-            :class="{ clickable: item.section, major: isMajorFailure(item) }"
-            @click="item.section && openSection(item.section)"
-            :title="item.tip"
-          >
-            <div class="hc-fail-value">{{ item.display }}</div>
-            <div class="hc-fail-name">{{ item.label }}</div>
-            <div class="hc-fail-target">{{ item.rateText }} &middot; target {{ item.targetText }}</div>
-            <div v-if="item.detail" class="hc-fail-target">{{ item.detail }}</div>
-            <div class="hc-fail-points">−{{ fmtPoints(item.lost) }} pts &middot; weight {{ item.weight }}</div>
-          </button>
-        </div>
-      </template>
-
-      <div v-if="passingChecks.length" class="hc-pass-row">
-        <span class="hc-group-label">Passing</span>
-        <button
-          v-for="item in passingChecks"
-          :key="item.key"
-          class="hc-pass-pill"
-          :class="{ clickable: item.section }"
-          @click="item.section && openSection(item.section)"
-          :title="item.tip"
-        >
-          <b>{{ item.display }}</b>{{ item.label }}<span v-if="item.detail" class="hc-pass-detail"> &middot; {{ item.detail }}</span>
-        </button>
-      </div>
-
-      <p v-for="c in excludedChecks" :key="c.key" class="hc-footnote">
-        {{ c.source }} {{ c.label }} — {{ naReasons[c.key] || c.naReason || 'not checkable in this file' }}
-      </p>
-    </div>
+    <HealthScorecard
+      :failing="failingChecks"
+      :passing="passingChecks"
+      :excluded="excludedChecks"
+      :lost-summary="lostSummary"
+      :na-reasons="naReasons"
+      @open-section="openSection"
+    />
 
     <!-- Open Ends -->
     <CollapsibleSection class="health-section" ref="sec-openEnds" :open="expanded.openEnds" @toggle="toggle('openEnds')">
@@ -577,45 +545,27 @@
 import { defineComponent, type PropType } from 'vue'
 import { formatDate, formatHours, formatFloat, formatLag } from '../utils/format'
 import { REL_TYPE_LABELS, CSTR_LABELS, displayStart, displayEnd } from '../utils/p6'
-import { CHECK_DEFS, defaultConfig, runChecks, weightedScore, loadHealthState, saveHealthState, scoreBreakdown, type ScoreShare, type HealthState } from '../utils/healthChecks'
-import type { CheckDef, CheckKey, CheckResult } from '../utils/healthChecks'
+import { CHECK_DEFS, defaultConfig, fmtPoints, runChecks, weightedScore, loadHealthState, saveHealthState, scoreBreakdown, type ScoreShare, type HealthState } from '../utils/healthChecks'
+import type { CheckDef, CheckKey, CheckResult, ScorecardItem, SectionKey } from '../utils/healthChecks'
 import { SEVERITY_OPTIONS, buildProfileFile, normaliseCriteria, parseProfileFile, severityWeight, type CriteriaProfileMeta, type CriterionEntry, type CriterionSeverity } from '../utils/criteria'
 import { downloadJson } from '../utils/export'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
 import CollapsibleSection from './CollapsibleSection.vue'
+import HealthScorecard from './HealthScorecard.vue'
 import rowLimitMixin from '../mixins/rowLimit'
 import type { Activity, MspOptions, Schedule, ScheduleOptions } from '../types/schedule'
 import type { Annotations } from '../utils/annotations'
 
 type Checks = ReturnType<typeof runChecks>
-type SectionKey = 'openEnds' | 'rel' | 'constraints' | 'alap' | 'negfloat' | 'highfloat' | 'invdates' | 'manual' | 'summarylogic'
-  | 'missed' | 'highdur' | 'loe' | 'driving' | 'recalc' | 'cpt' | 'oos' | 'resources'
 
 const RECALC_FIELD_LABELS: Record<string, string> = {
   es: 'Early start', ef: 'Early finish', ls: 'Late start', lf: 'Late finish', tf: 'Total float', ff: 'Free float',
 }
 
-interface ScorecardItem {
-  key: CheckKey
-  label: string
-  display: number | string
-  /** The measured value against which the target is set: "8.3% of 24" or "2". */
-  rateText: string
-  /** The inputs behind a figure that is not a plain count (CPLI). */
-  detail: string | null
-  weight: number
-  /** Points of the 100 this check costs while it fails. */
-  lost: number
-  section: SectionKey | null
-  state: 'excluded' | 'pass' | 'fail'
-  targetText: string
-  tip: string
-}
-
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { ActivityDetailDrawer, CollapsibleSection },
+  components: { ActivityDetailDrawer, CollapsibleSection, HealthScorecard },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
@@ -785,11 +735,6 @@ export default defineComponent({
     failingChecks(): ScorecardItem[] {
       return this.scorecard.filter(c => c.state === 'fail').sort((a, b) => b.lost - a.lost)
     },
-    // Failures that cost at least 60% of the worst one get the loud treatment; a wall of
-    // identical red cards hides which one to fix first.
-    majorLoss(): number {
-      return (this.failingChecks[0]?.lost ?? 0) * 0.6
-    },
     scoreShares(): Map<CheckKey, ScoreShare> {
       return new Map(scoreBreakdown(this.checkResults, this.cfg).map(sh => [sh.key, sh]))
     },
@@ -863,12 +808,7 @@ export default defineComponent({
     document.removeEventListener('mousedown', this.onDocMousedown)
   },
   methods: {
-    isMajorFailure(item: ScorecardItem): boolean {
-      return item.lost >= this.majorLoss
-    },
-    fmtPoints(p: number): string {
-      return p >= 10 || Number.isInteger(p) ? String(Math.round(p)) : p.toFixed(1)
-    },
+    fmtPoints,
     formatDate,
     formatHours,
     formatFloat,
@@ -993,25 +933,6 @@ export default defineComponent({
 .cfg-reset { font: var(--text-micro); border: 1px solid var(--gray-300); background: var(--white); padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--gray-700); }
 .cfg-reset:hover { background: var(--gray-150); }
 
-.hc-results { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
-.hc-group-label { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: var(--space-2); }
-.hc-fail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
-.hc-fail-card { text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--crit); background: var(--panel); border-radius: var(--radius-md); padding: var(--space-3); cursor: pointer; }
-.hc-fail-card.major { border-color: var(--crit); background: var(--crit-soft); }
-.hc-fail-card:hover { border-color: var(--crit); background: var(--panel-2); }
-.hc-fail-value { font-family: var(--font-mono); font-size: 26px; font-weight: 700; color: var(--crit); line-height: 1.1; }
-.hc-fail-points { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--crit); margin-top: 4px; }
-.hc-lost-summary { margin: 0 0 var(--space-2); font: var(--text-small); color: var(--ink-2); }
-.hc-pass-detail { color: var(--ink-3); font-weight: 400; }
-.hc-fail-name { font: var(--text-small); font-weight: 600; color: var(--ink); margin-top: 2px; }
-.hc-fail-target { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); margin-top: 2px; }
-.hc-pass-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.hc-pass-row .hc-group-label { margin-bottom: 0; margin-right: 2px; }
-.hc-pass-pill { display: inline-flex; align-items: baseline; gap: 5px; border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 2px 10px; cursor: pointer; font-size: 11px; color: var(--ink-3); }
-.hc-pass-pill:hover { border-color: var(--ok); color: var(--ink-2); }
-.hc-pass-pill b { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--ok); }
-.hc-footnote { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); margin-top: var(--space-3); }
-.hc-footnote + .hc-footnote { margin-top: 2px; }
 .scorecard { display: flex; flex-wrap: wrap; gap: 1px; background: var(--gray-300); border-bottom: 1px solid var(--gray-300); }
 .score-item { flex: 1; min-width: 110px; background: var(--white); padding: var(--space-3); text-align: center; }
 .score-item.clickable { cursor: pointer; }
