@@ -72,8 +72,9 @@
         <InfoTip><p class="section-note">
           Weighted by duration across {{ curve ? curve.totalDays : 0 }} working days of task work; milestones and level of effort excluded.
           "Planned" uses {{ isProject ? "the file's Baseline 0 dates" : "this file's P6 planned dates, not a locked baseline" }}.
-          <template v-if="curve && curve.skipped">{{ curve.skipped }} activities without planned dates are left out of the planned line.</template>
         </p></InfoTip>
+        <!-- A data-quality warning, not a definition: it stays on the page whatever the Explain layer says. -->
+        <p v-if="curve && curve.skipped" class="section-note">{{ curve.skipped }} activities without planned dates are left out of the planned line.</p>
         <div v-if="!curve || curve.points.length < 2" class="empty-state warn">Not enough date data to draw a trend.</div>
         <svg v-else :viewBox="`0 0 ${chartW} ${chartH}`" class="scurve-svg">
           <!-- Two gridlines, not six: 0% and 100% are the only ones that carry meaning.
