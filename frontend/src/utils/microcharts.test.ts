@@ -16,6 +16,10 @@ describe('bullet', () => {
     expect(bullet(1.0, 0.95, 'gte', 'ratio').fail).toBe(false)
     expect(bullet(0.8, 0.95, 'gte', 'ratio').fail).toBe(true)
   })
+  it('does not round a value that just misses its target into a pass', () => {
+    expect(bullet(0.949, 0.95, 'gte', 'ratio').fail).toBe(true)
+    expect(bullet(5.01, 5, 'lte', 'pct').fail).toBe(true)
+  })
   it('never leaves the scale, whatever the value or the target', () => {
     for (const [v, t] of [[0, 0], [250, 5], [-3, 5], [100, 100]] as const) {
       const b = bullet(v, t, 'lte', 'pct')

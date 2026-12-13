@@ -674,7 +674,7 @@ export default defineComponent({
           section: d.section as SectionKey | null,
           state: !r.included ? 'excluded' : r.pass ? 'pass' : 'fail',
           targetText: r.included ? targetText : 'excluded',
-          bar: r.included && d.unit !== 'count' ? { value: d.unit === 'ratio' ? Number(r.display) || 0 : r.value, target: c.target, cmp: d.cmp, unit: d.unit } : null,
+          bar: r.included && d.unit !== 'count' ? { value: r.value, target: c.target, cmp: d.cmp, unit: d.unit } : null,
           tip: r.included
             ? `${d.label}: ${r.count} finding${r.count === 1 ? '' : 's'} · target ${targetText} · weight ${c.weight}`
             : `${d.label} is excluded from the score`,
