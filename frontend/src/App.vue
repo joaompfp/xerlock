@@ -38,6 +38,7 @@
         :exporting="exporting"
         :export-state="exportState"
         :recalculated="recalcState === 'on'"
+        :recalc-export="recalcExport"
         v-model:theme="theme"
         :theme-options="themeOptions"
         :release-url="releaseUrl"

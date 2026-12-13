@@ -32,7 +32,7 @@
         :annotation-count="annotationCount"
         :exporting="exporting"
         :export-state="exportState"
-        :recalculated="recalculated"
+        :recalc-export="recalcExport"
         @update:open="v => $emit('update:exportMenuOpen', v)"
         @export="kind => $emit('export', kind)"
       />
@@ -82,6 +82,7 @@ export default defineComponent({
     exportState: { type: String as PropType<'idle' | 'working' | 'done'>, default: 'idle' },
     /** Recalculate mode is on: the export menu says what the files will say about it. */
     recalculated: { type: Boolean, default: false },
+    recalcExport: { type: String as PropType<'' | 'recalculated' | 'file'>, default: '' },
     theme: { type: String, required: true },
     themeOptions: { type: Object as PropType<Record<string, string>>, required: true },
     releaseUrl: { type: String, required: true },

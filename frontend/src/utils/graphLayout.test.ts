@@ -61,6 +61,18 @@ describe('layoutGraph', () => {
     expect(r.nodes.map(x => x.floatDaysLabel)).toEqual(['— float', '0d float', '-2d float', '10d float'])
   })
 
+  it('marks only the recalculated end of a date range: an actual start is the file\'s, and the duration is never recalculated', () => {
+    const recalc = { stored: { early_start: null, early_end: null, late_start: null, late_end: null, total_float_hrs: 0, free_float_hrs: 0, is_critical: false }, differs: [], differs_known: true }
+    const running = makeActivity({ act_start: '2026-03-01 08:00', early_start: '2026-03-02 08:00', early_end: '2026-03-05 16:00', recalc } as Partial<Activity>)
+    const notStarted = makeActivity({ early_start: '2026-03-02 08:00', early_end: '2026-03-05 16:00', recalc } as Partial<Activity>)
+    const file = makeActivity({ early_start: '2026-03-02 08:00', early_end: '2026-03-05 16:00' })
+    const [a, b, c] = layoutGraph(input([running, notStarted, file].map((x, i) => ranked(x, i)))).nodes
+    expect([a.startRecalc, a.endRecalc]).toEqual([false, true])
+    expect([b.startRecalc, b.endRecalc]).toEqual([true, true])
+    expect([c.startRecalc, c.endRecalc]).toEqual([false, false])
+    expect(a.endLabel).not.toBe('')
+  })
+
   it('counts the neighbours that are not on the chart, on the node they hang from', () => {
     const a = makeActivity(), b = makeActivity(), hidden = makeActivity()
     link(a, b); link(hidden, a)

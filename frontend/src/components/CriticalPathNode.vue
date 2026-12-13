@@ -19,7 +19,7 @@
     <text class="node-meta" x="12" y="42">
       <tspan v-if="n.rank" class="node-rank">{{ n.rank }}</tspan><tspan v-if="n.rank" class="node-sep"> · </tspan><tspan class="node-code">{{ n.code }}</tspan>
     </text>
-    <text class="node-meta" :x="n.width - 12" y="42" text-anchor="end" :class="{ 'node-recalc-val': n.recalculated }">{{ n.durationLabel }} · {{ n.dateRangeLabel }}</text>
+    <text class="node-meta" :x="n.width - 12" y="42" text-anchor="end">{{ n.durationLabel }} · <tspan :class="{ 'node-recalc-val': n.startRecalc }">{{ n.startLabel }}</tspan><template v-if="n.endLabel">–<tspan :class="{ 'node-recalc-val': n.endRecalc }">{{ n.endLabel }}</tspan></template></text>
     <g
       v-if="n.hiddenCount > 0"
       class="expand-btn"
