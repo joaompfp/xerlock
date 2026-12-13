@@ -61,6 +61,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
           </button>
           <h1 class="topbar-title">{{ tabLabels[tab] }}</h1>
+          <button class="explain-toggle" :class="{ on: explain.on }" :aria-pressed="explain.on ? 'true' : 'false'" title="Show the one-line definitions under each section" @click="toggleExplain"><Icon name="help" :size="15" /><span>Explain</span></button>
 
         </header>
 
@@ -342,6 +343,8 @@ import CalendarView from './components/CalendarView.vue'
 import ActivityTable from './components/ActivityTable.vue'
 import RecalcBanner from './components/RecalcBanner.vue'
 import NearCriticalWatchlist from './components/NearCriticalWatchlist.vue'
+import Icon from './components/Icon.vue'
+import { readExplain, writeExplain, foldAfterFirstFile } from './utils/explain'
 import recalcMode from './mixins/recalcMode'
 import ReviewView from './components/ReviewView.vue'
 import TableInspector from './components/TableInspector.vue'
@@ -408,9 +411,12 @@ function applyTheme(theme: Theme): void {
 export default defineComponent({
   name: 'App',
   mixins: [recalcMode],
-  components: { RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  components: { Icon, RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  provide() { return { explain: this.explain } },
   data() {
     return {
+      /** The Explain layer (utils/explain.ts): provided to every section and InfoTip. */
+      explain: { on: readExplain(localStorage) },
       data: null as StoredSchedule | null,
       // The two "read a file" jobs (the schedule itself; the one to compare against) are
       // separate machines: each has its own progress line and its own error.
@@ -762,7 +768,12 @@ export default defineComponent({
       await clearLastFile()
       this.lastFile = null
     },
+    toggleExplain() {
+      this.explain.on = !this.explain.on
+      writeExplain(localStorage, this.explain.on)
+    },
     closeFile() {
+      this.explain.on = foldAfterFirstFile(localStorage)
       this.data = null
       // An old failure must not greet the next visit to the landing page.
       this.dispatchLoad({ type: 'dismiss' })

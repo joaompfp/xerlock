@@ -23,7 +23,7 @@
           <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
           <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
           <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
+          <td class="tg-cell"><JumpButton @jump="$emit('jump', r.succ.task_id)" /></td>
         </tr>
       </tbody>
     </table>
@@ -40,7 +40,7 @@
           <td><span class="issue-badge issue-warn">{{ r.pct != null ? r.pct + '% of predecessor' + (r.elapsed ? ', elapsed' : '') : 'Elapsed' }}</span></td>
           <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
           <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
+          <td class="tg-cell"><JumpButton @jump="$emit('jump', r.succ.task_id)" /></td>
         </tr>
       </tbody>
     </table>
@@ -58,7 +58,7 @@
           <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
           <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
           <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
+          <td class="tg-cell"><JumpButton @jump="$emit('jump', r.succ.task_id)" /></td>
         </tr>
       </tbody>
     </table>
@@ -66,6 +66,7 @@
 </template>
 
 <script lang="ts">
+import JumpButton from './JumpButton.vue'
 import { defineComponent, type PropType } from 'vue'
 import type { Activity } from '../types/schedule'
 import type { Checks } from '../utils/healthChecks'
@@ -78,7 +79,7 @@ import { activityOf, codeOf, type ActivitiesById } from '../utils/activityLookup
  *  over the limit, and the elapsed and percentage lags, each listed with both ends of the link. */
 export default defineComponent({
   name: 'HealthRelationships',
-  components: { CollapsibleSection },
+  components: { JumpButton, CollapsibleSection },
   props: {
     stats: { type: Object as PropType<Checks['relationshipStats']>, required: true },
     /** The "long lag" limit in working days, shown in the hint; 0 or null for none. */

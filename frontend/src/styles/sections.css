@@ -1,8 +1,19 @@
 /* Collapsible report sections (Compare, Health check, Progress): a head row with the
    title, its count and a one-line hint, then the body. One definition, so the views
    stay alike and a layout fix lands everywhere at once. */
-.section-head { width: 100%; display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--gray-100); border: none; cursor: pointer; text-align: left; }
-.section-head:hover { background: var(--gray-150); }
+.section-head-row { display: flex; align-items: center; background: var(--gray-100); }
+.section-head-row:hover { background: var(--gray-150); }
+.section-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); background: transparent; border: none; cursor: pointer; text-align: left; }
+.section-head .chevron { margin-left: auto; }
+.section-hint-panel { margin: 0; padding: var(--space-2) var(--space-4); background: var(--gray-100); border-top: 1px solid var(--line); font: var(--text-small); color: var(--gray-700); }
+
+/* The "?" that opens a definition in place (components/ui/InfoTip.vue and the section heads). A muted icon
+   with a hit area big enough for a finger. */
+.info-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: var(--space-2); padding: 0; background: transparent; border: none; border-radius: 50%; color: var(--ink-3); cursor: pointer; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { color: var(--ink); background: var(--gray-150); }
+.info-tip { display: inline-block; }
+.info-inline { display: contents; }
+.info-panel { display: block; margin: var(--space-1) 0 var(--space-2); font: var(--text-small); color: var(--gray-700); }
 .section-title { font: 600 15px/1.4 var(--font-ui); color: var(--ink); white-space: nowrap; }
 .section-title em { font-style: normal; color: var(--accent); font-family: var(--font-mono); }
 .section-title em.pass { color: var(--ok); }
@@ -16,8 +27,7 @@
 
 /* Phones: the hint takes its own line under the title instead of a narrow column. */
 @media (max-width: 640px) {
-  .section-head { flex-wrap: wrap; row-gap: 2px; }
-  .section-head .chevron { margin-left: auto; }
+    .section-head { flex-wrap: wrap; row-gap: 2px; }
   .section-hint { flex-basis: 100%; order: 3; }
 }
 

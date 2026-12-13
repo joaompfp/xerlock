@@ -1,7 +1,6 @@
 <template>
   <div class="review" ref="root">
     <div class="rv-actions no-export">
-      <span class="rv-actions-note">One page to forward: what the file is, what is wrong with it, what to ask.</span>
       <button class="btn-outline" @click="printPage">Print or save as PDF</button>
       <button class="btn-outline" @click="saveHtml">Download as HTML</button>
     </div>
@@ -206,7 +205,6 @@ export default defineComponent({
 <style scoped>
 .review { max-width: 980px; margin: 0 auto; font: var(--text-body); background: var(--panel); border: 1px solid var(--gray-300); border-radius: var(--radius-md); padding: var(--space-5) var(--space-6); color: var(--ink); }
 .rv-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-4); }
-.rv-actions-note { margin-right: auto; font: var(--text-small); color: var(--ink-3); }
 .rv-head h2 { margin: 0; font-size: 22px; }
 .rv-sub { margin: 4px 0 var(--space-3); font: var(--text-small); color: var(--ink-3); }
 .rv-figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

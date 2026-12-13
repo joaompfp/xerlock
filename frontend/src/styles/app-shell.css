@@ -67,6 +67,11 @@
 /* ── Top bar ─────────────────────────────────────────────────────────────── */
 .topbar { position: sticky; top: 0; z-index: 20; height: var(--topbar-h); display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-4); background: var(--panel); border-bottom: 1px solid var(--line); }
 .topbar-title { font: 600 17px/1.3 var(--font-ui); color: var(--ink); margin: 0; white-space: nowrap; }
+/* The layer of one-line definitions under each section: a quiet toggle at the end of the bar. */
+.explain-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: transparent; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink-3); font: var(--text-small); cursor: pointer; }
+.explain-toggle:hover { color: var(--ink); }
+.explain-toggle.on { color: var(--ink); background: var(--gray-100); }
+@media (max-width: 640px) { .explain-toggle span { display: none; } .explain-toggle { padding: 6px; } }
 .nav-toggle { display: none; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink-2); cursor: pointer; flex: none; }
 .tb-bar { display: inline-block; width: 54px; height: 4px; border-radius: 2px; background: var(--chip); overflow: hidden; }
 .tb-bar u { display: block; height: 100%; background: var(--accent); }

@@ -8,7 +8,7 @@
       <div class="strip-score">
         <span class="score-num" :class="scoreClass">{{ weightedScore }}%</span>
         <span class="score-detail" title="100 points shared among the included checks by weight; a failing check loses its share. This roll-up is XERlock's; DCMA defines pass/fail per metric, not a composite score.">{{ passCount }}/{{ includedCount }} checks pass &middot; 100 − {{ pointsLostText }} points lost</span>
-        <button class="cfg-btn" :class="{ active: showConfig }" @click="showConfig = !showConfig">⚙ Configure</button>
+        <button class="cfg-btn" :class="{ active: showConfig }" @click="showConfig = !showConfig"><Icon name="settings" :size="14" /> Configure</button>
       </div>
     </div>
 
@@ -32,20 +32,25 @@
     <!-- The settings every computed date depends on. Read before trusting any of them. -->
     <div v-if="isProjectFile" class="hc-options">
       <span class="hc-group-label">Microsoft Project scheduling settings</span>
-      <span v-for="o in mspOptionRows" :key="o.label" class="hc-opt" :class="{ warn: o.warn }" :title="o.warn || ''">
-        {{ o.label }} <b>{{ o.value }}</b>
+      <span v-for="o in mspOptionRows" :key="o.label" class="hc-opt" :class="{ warn: o.warn }">
+        <Icon v-if="o.warn" name="warn" :size="13" label="Warning" /> {{ o.label }} <b>{{ o.value }}</b>
       </span>
     </div>
     <div v-else-if="schedOpts.present" class="hc-options">
       <span class="hc-group-label">P6 scheduling options</span>
-      <span v-for="o in schedOptionRows" :key="o.label" class="hc-opt" :class="{ warn: o.warn }" :title="o.warn || ''">
-        {{ o.label }} <b>{{ o.value }}</b>
+      <span v-for="o in schedOptionRows" :key="o.label" class="hc-opt" :class="{ warn: o.warn }">
+        <Icon v-if="o.warn" name="warn" :size="13" label="Warning" /> {{ o.label }} <b>{{ o.value }}</b>
       </span>
     </div>
     <div v-else class="hc-options">
       <span class="hc-group-label">P6 scheduling options</span>
       <span class="hc-opt">Not in this export (no SCHEDOPTIONS table) — P6 defaults assumed: lag on the predecessor's calendar, critical at TF ≤ {{ formatFloat(schedOpts.critical_float_hrs || 0, 8) }}</span>
     </div>
+
+    <!-- A warning about a setting is never left to a hover: it is said here, in words, where the setting is. -->
+    <ul v-if="optionWarnings.length" class="hc-opt-warns">
+      <li v-for="o in optionWarnings" :key="o.label"><Icon name="warn" :size="13" /> <b>{{ o.label }}:</b> {{ o.warn }}</li>
+    </ul>
 
     <HealthScorecard
       :failing="failingChecks"
@@ -78,70 +83,17 @@
     </CollapsibleSection>
 
     <!-- Relationship type mix & lag/lead audit -->
-    <CollapsibleSection class="health-section" ref="sec-rel" :open="expanded.rel" @toggle="toggle('rel')">
-      <template #title>Relationship &amp; Lag Audit <em>({{ relationshipStats.leads.length + relationshipStats.bigLags.length }})</em></template>
-      <template #hint>FS/SS/FF/SF mix, negative lags ("leads"), and lags{{ cfg.lags.param ? ' over ' + cfg.lags.param + ' working days' : '' }} — on links into incomplete work (DCMA 02–04)</template>
-      <div class="rel-mix">
-        <div v-for="t in relTypeOrder" :key="t" class="rel-mix-item">
-          <strong>{{ relationshipStats.counts[t] || 0 }}</strong>
-          <span>{{ relTypeLabels[t] }} ({{ relationshipStats.total ? Math.round(100 * (relationshipStats.counts[t] || 0) / relationshipStats.total) : 0 }}%)</span>
-        </div>
-      </div>
-      <p class="section-note" v-if="relationshipStats.total">DCMA 04: &ge;90% of relationships should be Finish-to-Start. This schedule is {{ relationshipStats.pctFs }}% FS.</p>
-
-      <h4 v-if="relationshipStats.leads.length">Negative lag ("leads") — {{ relationshipStats.leads.length }}</h4>
-      <table v-if="relationshipStats.leads.length" class="health-table">
-        <thead><tr><th>Predecessor</th><th class="num">Finish</th><th class="num">Dur</th><th>Type</th><th class="num">Lag</th><th>Successor</th><th class="num">Start</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="(r, i) in relationshipStats.leads" :key="'lead' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
-            <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
-            <td class="num-cell">{{ predOf(r.predId) ? formatDate(displayEnd(predOf(r.predId)!)) : '—' }}</td>
-            <td class="num-cell">{{ predOf(r.predId) ? formatHours(predOf(r.predId)!.duration_hrs, predOf(r.predId)!.calendar_hrs_per_day) : '—' }}</td>
-            <td>{{ relTypeLabels[r.type] || r.type }}</td>
-            <td class="num-cell lag-neg">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
-            <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
-            <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
-            <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h4 v-if="relationshipStats.oddLags.length">Elapsed &amp; percentage lags — {{ relationshipStats.oddLags.length }}</h4>
-      <p v-if="relationshipStats.oddLags.length" class="section-note">An elapsed lag counts on the 24-hour clock, not the calendar; a percentage lag is a share of the predecessor's duration and moves when that duration changes. The lag column shows each as working hours.</p>
-      <table v-if="relationshipStats.oddLags.length" class="health-table">
-        <thead><tr><th>Predecessor</th><th>Type</th><th class="num">Lag</th><th>Kind</th><th>Successor</th><th class="num">Start</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="(r, i) in relationshipStats.oddLags" :key="'odd' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
-            <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
-            <td>{{ relTypeLabels[r.type] || r.type }}</td>
-            <td class="num-cell">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
-            <td><span class="issue-badge issue-warn">{{ r.pct != null ? r.pct + '% of predecessor' + (r.elapsed ? ', elapsed' : '') : 'Elapsed' }}</span></td>
-            <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
-            <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h4 v-if="relationshipStats.bigLags.length">Lags{{ cfg.lags.param ? ' over ' + cfg.lags.param + ' working days' : '' }} — {{ relationshipStats.bigLags.length }}</h4>
-      <table v-if="relationshipStats.bigLags.length" class="health-table">
-        <thead><tr><th>Predecessor</th><th class="num">Finish</th><th class="num">Dur</th><th>Type</th><th class="num">Lag</th><th>Successor</th><th class="num">Start</th><th class="num">Dur</th><th class="tg-th"></th></tr></thead>
-        <tbody>
-          <tr v-for="(r, i) in relationshipStats.bigLags" :key="'lag' + i" class="jump-row" title="Show details" @click="openDetail(r.succ.task_id)">
-            <td><span class="code">{{ codeOf(r.predId) }}</span><span class="tbl-name">{{ predOf(r.predId)?.task_name }}</span></td>
-            <td class="num-cell">{{ predOf(r.predId) ? formatDate(displayEnd(predOf(r.predId)!)) : '—' }}</td>
-            <td class="num-cell">{{ predOf(r.predId) ? formatHours(predOf(r.predId)!.duration_hrs, predOf(r.predId)!.calendar_hrs_per_day) : '—' }}</td>
-            <td>{{ relTypeLabels[r.type] || r.type }}</td>
-            <td class="num-cell ">{{ formatLag(r.lag, r.succ.calendar_hrs_per_day) }}</td>
-            <td><span class="code">{{ r.succ.task_code }}</span><span class="tbl-name">{{ r.succ.task_name }}</span></td>
-            <td class="num-cell">{{ formatDate(displayStart(r.succ)) }}</td>
-            <td class="num-cell">{{ formatHours(r.succ.duration_hrs, r.succ.calendar_hrs_per_day) }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.succ.task_id)">↗</button></td>
-          </tr>
-        </tbody>
-      </table>
-    </CollapsibleSection>
+    <HealthRelationships
+      class="health-section"
+      ref="sec-rel"
+      :stats="relationshipStats"
+      :lag-param="cfg.lags.param"
+      :activities-by-id="activitiesById"
+      :open="expanded.rel"
+      @toggle="toggle('rel')"
+      @row="openDetail"
+      @jump="id => $emit('jump', id)"
+    />
 
     <!-- Constraint register -->
     <CollapsibleSection class="health-section" ref="sec-constraints" :open="expanded.constraints" @toggle="toggle('constraints')">
@@ -293,7 +245,7 @@
             <td class="num-cell">{{ formatHours(a.duration_hrs, a.calendar_hrs_per_day) }}</td>
             <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
             <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td>
+            <td class="tg-cell"><JumpButton @jump="$emit('jump', a.task_id)" /></td>
           </tr>
           <tr v-if="highDurationList.length > rowLimit('highDurationList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('highDurationList')">Show all {{ highDurationList.length }}</button></td></tr>
         </tbody>
@@ -314,7 +266,7 @@
             <td class="num-cell">{{ formatDate(displayStart(a)) }}</td>
             <td class="num-cell">{{ formatDate(displayEnd(a)) }}</td>
             <td class="num-cell">{{ formatHours(a.duration_hrs, a.calendar_hrs_per_day) }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td>
+            <td class="tg-cell"><JumpButton @jump="$emit('jump', a.task_id)" /></td>
           </tr>
           <tr v-if="loeOnCriticalList.length > rowLimit('loeOnCriticalList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('loeOnCriticalList')">Show all {{ loeOnCriticalList.length }}</button></td></tr>
         </tbody>
@@ -427,7 +379,7 @@
             <td>{{ r.what }}</td>
             <td><span class="code">{{ r.predecessor.task_code }}</span><span class="tbl-name">{{ r.predecessor.task_name }}</span></td>
             <td class="num-cell">{{ r.predDate ? formatDate(r.predDate) : 'Not yet' }}</td>
-            <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', r.activity.task_id)">↗</button></td>
+            <td class="tg-cell"><JumpButton @jump="$emit('jump', r.activity.task_id)" /></td>
           </tr>
         </tbody>
       </table>
@@ -444,7 +396,7 @@
           <tr v-for="a in noResourceList.slice(0, rowLimit('noResourceList'))" :key="a.task_id" class="jump-row" title="Show details" @click="openDetail(a.task_id)">
             <td class="code">{{ a.task_code }}</td>
             <td class="name-cell">{{ a.task_name }}</td>
-          <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', a.task_id)">↗</button></td></tr>
+          <td class="tg-cell"><JumpButton @jump="$emit('jump', a.task_id)" /></td></tr>
           <tr v-if="noResourceList.length > rowLimit('noResourceList')" class="more-row"><td colspan="3"><button class="btn-tiny-light" @click.stop="showAllRows('noResourceList')">Show all {{ noResourceList.length }}</button></td></tr>
         </tbody>
       </table>
@@ -468,6 +420,7 @@
 </template>
 
 <script lang="ts">
+import JumpButton from './JumpButton.vue'
 import { defineComponent, type PropType } from 'vue'
 import { formatDate, formatHours, formatFloat, formatLag } from '../utils/format'
 import { REL_TYPE_LABELS, CSTR_LABELS, displayStart, displayEnd } from '../utils/p6'
@@ -480,6 +433,7 @@ import RecalcNote from './RecalcNote.vue'
 import CollapsibleSection from './CollapsibleSection.vue'
 import HealthConfigPanel from './HealthConfigPanel.vue'
 import HealthRelationships from './HealthRelationships.vue'
+import Icon from './Icon.vue'
 import HealthRecalculation from './HealthRecalculation.vue'
 import { activityOf, codeOf } from '../utils/activityLookup'
 import HealthCriticalPathTest from './HealthCriticalPathTest.vue'
@@ -494,7 +448,7 @@ import type { Annotations } from '../utils/annotations'
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthCriticalPathTest },
+  components: { Icon, JumpButton, RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthCriticalPathTest },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
@@ -561,6 +515,10 @@ export default defineComponent({
       return this.data.project.schedule_options || {}
     },
     // Each option with the reason it deserves a second look, where it does.
+    /** The scheduling settings that carry a warning, in words beside the row of settings. */
+    optionWarnings(): { label: string; warn?: string }[] {
+      return (this.isProjectFile ? this.mspOptionRows : this.schedOptionRows).filter(o => o.warn)
+    },
     schedOptionRows(): { label: string; value: string | undefined; warn?: string }[] {
       const o = this.schedOpts
       const floatTypes: Record<string, string> = { FT_FF: 'Finish float', FT_SF: 'Start float', FT_SmallestFloat: 'Smallest' }
@@ -797,4 +755,7 @@ export default defineComponent({
 .hc-opt { color: var(--ink-3); }
 .hc-opt b { color: var(--ink); font-weight: 600; }
 .hc-opt.warn b { color: var(--near); }
+.hc-opt.warn { display: inline-flex; align-items: center; gap: 4px; }
+.hc-opt .icon, .hc-opt-warns .icon { color: var(--near); display: inline-block; vertical-align: -2px; }
+.hc-opt-warns { margin: 0; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-4); list-style: none; font: var(--text-small); color: var(--ink-2); border-bottom: 1px solid var(--line-soft); }
 </style>

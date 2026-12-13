@@ -43,7 +43,7 @@
         </div>
 
         <div v-if="table.truncated" class="ti-truncated">
-          ⚠ This table has {{ table.row_count.toLocaleString() }} rows; only the first {{ table.rows.length.toLocaleString() }} were kept.
+          <Icon name="warn" :size="14" label="Warning" /> This table has {{ table.row_count.toLocaleString() }} rows; only the first {{ table.rows.length.toLocaleString() }} were kept.
         </div>
 
         <div v-if="filteredRows.length === 0" class="empty-state">
@@ -102,6 +102,7 @@ import { defineComponent, type PropType } from 'vue'
 import type { RawTable } from '../types/schedule'
 import type { StoredSchedule } from '../utils/lastFile'
 import { isProjectFile } from '../utils/source'
+import Icon from './Icon.vue'
 
 const PAGE_SIZE = 200
 
@@ -118,6 +119,7 @@ interface Internals {
 const internals = (vm: object): Internals => vm as Internals
 
 export default defineComponent({
+  components: { Icon },
   name: 'TableInspector',
   props: {
     data: { type: Object as PropType<InspectedSchedule>, required: true },
