@@ -14,7 +14,7 @@
       </div>
 
       <p v-if="activity.recalc" class="recalc-note drawer-recalc">
-        <strong>Recalculated by XERlock, not P6</strong> — the dates and float in this panel, this activity's and its neighbours', and which links drive, are the recalculation's; a link's own free float is not recalculated, so it is not shown.
+        <strong>Recalculated by XERlock, not P6</strong> — the dates and float in this panel, this activity's and its neighbours' (marked <span class="recalc-val">like this</span>), and which links drive, are the recalculation's; actual start and finish dates are the file's; a link's own free float is not recalculated, so it is not shown.
         The file stored {{ formatDate(activity.recalc.stored.early_start) }} → {{ formatDate(activity.recalc.stored.early_end) }},
         float {{ formatFloat(activity.recalc.stored.total_float_hrs, activity.calendar_hrs_per_day) }}{{ activity.recalc.differs.length ? ' (differs)' : activity.recalc.differs_known ? ' (the same)' : ' (whether it differs is not known)' }}.
       </p>
@@ -25,15 +25,15 @@
           <div class="stat-label">Duration</div>
         </div>
         <div class="stat-tile" :class="floatTileClass(activity)">
-          <div class="stat-value">{{ formatFloat(activity.total_float_hrs, activity.calendar_hrs_per_day) }}</div>
+          <div class="stat-value"><span :class="markClass(activity, 'tf')" :title="markTitle(activity, 'tf')">{{ formatFloat(activity.total_float_hrs, activity.calendar_hrs_per_day) }}</span></div>
           <div class="stat-label">Float</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-value stat-value-date">{{ formatDate(displayStart(activity)) }}</div>
+          <div class="stat-value stat-value-date"><span :class="markClass(activity, 'es')" :title="markTitle(activity, 'es')">{{ formatDate(displayStart(activity)) }}</span></div>
           <div class="stat-label">Start</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-value stat-value-date">{{ formatDate(displayEnd(activity)) }}</div>
+          <div class="stat-value stat-value-date"><span :class="markClass(activity, 'ef')" :title="markTitle(activity, 'ef')">{{ formatDate(displayEnd(activity)) }}</span></div>
           <div class="stat-label">Finish</div>
         </div>
         <div class="stat-tile">
@@ -80,7 +80,7 @@
             <button class="chain-node" @click="$emit('select', p.task_id)">
               <span class="chain-code">{{ p.activity ? p.activity.task_code : '?' + p.task_id }}</span>
               <span class="chain-name">{{ p.activity ? p.activity.task_name : '' }}</span>
-              <span v-if="p.activity" class="chain-float" :class="floatCellClass(p.activity)">{{ formatFloat(p.activity.total_float_hrs, p.activity.calendar_hrs_per_day) }}</span>
+              <span v-if="p.activity" class="chain-float" :class="floatCellClass(p.activity)"><span :class="markClass(p.activity, 'tf')" :title="markTitle(p.activity, 'tf')">{{ formatFloat(p.activity.total_float_hrs, p.activity.calendar_hrs_per_day) }}</span></span>
               <span v-if="visibleIds && !visibleIds.has(p.task_id)" class="rel-hidden">not shown</span>
             </button>
             <div class="chain-hop">
@@ -92,7 +92,7 @@
           <div class="chain-node chain-current">
             <span class="chain-code">{{ activity.task_code }}</span>
             <span class="chain-name">{{ activity.task_name }}</span>
-            <span class="chain-float" :class="floatCellClass(activity)">{{ formatFloat(activity.total_float_hrs, activity.calendar_hrs_per_day) }}</span>
+            <span class="chain-float" :class="floatCellClass(activity)"><span :class="markClass(activity, 'tf')" :title="markTitle(activity, 'tf')">{{ formatFloat(activity.total_float_hrs, activity.calendar_hrs_per_day) }}</span></span>
           </div>
 
           <template v-for="sx in drivingSuccs" :key="'ds' + sx.task_id">
@@ -103,7 +103,7 @@
             <button class="chain-node" @click="$emit('select', sx.task_id)">
               <span class="chain-code">{{ sx.activity ? sx.activity.task_code : '?' + sx.task_id }}</span>
               <span class="chain-name">{{ sx.activity ? sx.activity.task_name : '' }}</span>
-              <span v-if="sx.activity" class="chain-float" :class="floatCellClass(sx.activity)">{{ formatFloat(sx.activity.total_float_hrs, sx.activity.calendar_hrs_per_day) }}</span>
+              <span v-if="sx.activity" class="chain-float" :class="floatCellClass(sx.activity)"><span :class="markClass(sx.activity, 'tf')" :title="markTitle(sx.activity, 'tf')">{{ formatFloat(sx.activity.total_float_hrs, sx.activity.calendar_hrs_per_day) }}</span></span>
               <span v-if="visibleIds && !visibleIds.has(sx.task_id)" class="rel-hidden">not shown</span>
             </button>
           </template>
@@ -130,7 +130,7 @@
               <div class="rel-item-row rel-item-sub">
                 <span class="rel-type">{{ relTypeLabel(p.type) }}</span>
                 <template v-if="p.activity">
-                  <span class="rel-dates">{{ formatDate(displayStart(p.activity)) }} → {{ formatDate(displayEnd(p.activity)) }}</span>
+                  <span class="rel-dates"><span :class="markClass(p.activity, 'es')" :title="markTitle(p.activity, 'es')">{{ formatDate(displayStart(p.activity)) }}</span> → <span :class="markClass(p.activity, 'ef')" :title="markTitle(p.activity, 'ef')">{{ formatDate(displayEnd(p.activity)) }}</span></span>
                 </template>
                 <span v-if="p.lag_hrs" class="rel-lag">{{ formatLag(p.lag_hrs, activity.calendar_hrs_per_day) }} lag</span>
                 <span v-if="p.free_float_hrs != null" class="rel-lag" title="Relationship free float: working time between where this link puts the successor and where it is">FF {{ formatFloat(p.free_float_hrs, activity.calendar_hrs_per_day) }}</span>
@@ -156,6 +156,7 @@
 import { defineComponent, type PropType } from 'vue'
 import { formatDate, formatHours, formatFloat, formatLag, statusLabel } from '../utils/format'
 import { relTypeLabel, cstrLabel, displayStart, displayEnd } from '../utils/p6'
+import { markClass, markTitle } from '../utils/recalcMode'
 import AnnotationEditor from './AnnotationEditor.vue'
 import type { Activity, Relationship } from '../types/schedule'
 import type { Annotations } from '../utils/annotations'
@@ -208,6 +209,8 @@ export default defineComponent({
   },
   methods: {
     formatDate,
+    markClass,
+    markTitle,
     formatHours,
     formatFloat,
     formatLag,

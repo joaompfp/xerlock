@@ -9,6 +9,10 @@
     <header class="rv-head">
       <h2>{{ data.project.proj_short_name }}</h2>
       <RecalcNote :project="data.project" />
+      <p v-if="recalcOn && !data.project.recalculated_by" class="recalc-note">
+        <strong>These are the file's own values, not XERlock's recalculation.</strong>
+        Recalculate is on elsewhere in the app, but this review is set against an earlier file's stored dates, so it keeps the file's. Its verdict and figures can differ from the Health check's, which ran on recalculated values.
+      </p>
       <p class="rv-sub">{{ r.kind }}<template v-if="filename"> &middot; {{ filename }}</template> &middot; data date {{ r.dataDate ? formatDate(r.dataDate) : 'not set' }}</p>
       <div class="rv-figures">
         <div><b>{{ r.activities }}</b><span>activities</span></div>
@@ -134,6 +138,8 @@ export default defineComponent({
   components: { RecalcNote },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
+    /** Recalculate mode is on in the app: this view says when it keeps the file's own values anyway. */
+    recalcOn: { type: Boolean, default: false },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
     /** Notes on activity codes that are not in this file. */
     unmatched: { type: Array as PropType<UnmatchedNote[]>, default: () => [] },

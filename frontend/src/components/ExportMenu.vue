@@ -6,6 +6,8 @@
       <div class="tb-export">
         <button class="sb-load" :disabled="exporting" @click="$emit('update:open', !open)" :aria-expanded="open ? 'true' : 'false'">{{ label('Export') }} &#9662;</button>
         <div v-if="open" class="popover popover-menu popover-above popover-stretch">
+          <p v-if="recalcExport === 'recalculated'" class="export-recalc">Recalculate is on: these files carry XERlock's dates, float and critical flags, and say so. The workbook has a Provenance sheet and a "Dates from" column; the report and the JSON open with the statement.</p>
+          <p v-else-if="recalcExport === 'file'" class="export-recalc">Recalculate is on, but an earlier file is loaded, so these files keep the file's own stored dates and float, as the Review does.</p>
           <button @click="choose('workbook')">Schedule workbook (.xlsx)</button>
           <button :disabled="annotationCount === 0" @click="choose('review-report')">Review report (.xlsx)</button>
           <button @click="choose('assessment')" title="Deterministic Word report: assessment, checks, programme, notes, method">Assessment report (.docx)</button>
@@ -29,6 +31,8 @@ export default defineComponent({
     open: { type: Boolean, default: false },
     annotationCount: { type: Number, default: 0 },
     exporting: { type: Boolean, default: false },
+    /** What the exported files hold while Recalculate mode is on: the recalculation (with its provenance statement), or the file's own values (an earlier file is loaded); '' when the mode is off. */
+    recalcExport: { type: String as PropType<'' | 'recalculated' | 'file'>, default: '' },
     exportState: { type: String as PropType<'idle' | 'working' | 'done'>, default: 'idle' },
   },
   emits: { 'update:open': (_open: boolean) => true, export: (_kind: ExportKind) => true },
@@ -46,3 +50,7 @@ export default defineComponent({
   },
 })
 </script>
+
+<style>
+.export-recalc { margin: 0; padding: 6px 10px; max-width: 260px; border-left: 3px solid var(--accent); background: var(--accent-soft); font: var(--text-small); color: var(--ink-soft); white-space: normal; }
+</style>

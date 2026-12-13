@@ -35,6 +35,11 @@ export default defineComponent({
       if (this.recalcOn && this.recalcResult) return 'on'
       return data && staleStoredDates(data) > 0 ? 'offer' : 'off'
     },
+    /** What an export holds while the mode is on, for the export menu to say: the recalculation, or the file's own values when an earlier file is loaded. */
+    recalcExport(): '' | 'recalculated' | 'file' {
+      if (this.recalcState !== 'on') return ''
+      return (this as unknown as { exportData(): Schedule }).exportData() === this.recalculatedData ? 'recalculated' : 'file'
+    },
     recalculatedViewNames(): string { return RECALCULATED_VIEWS.map(v => v.label).join(', ') },
     /** The schedule with the engine's values in it, with every value marked (utils/recalcMode.ts). */
     recalculatedData(): Schedule | null {

@@ -9,7 +9,7 @@
 
 import type { Activity, RecalculatedBy, Relationship, Schedule } from '../types/schedule'
 import { slim } from './scenario'
-import { formatDate } from './format'
+import { formatDate, formatFloat } from './format'
 
 export interface RecalculatedActivity {
   es: string | null; ef: string | null; ls: string | null; lf: string | null
@@ -142,6 +142,33 @@ export function provenanceStatement(project: { recalculated_by?: RecalculatedBy 
 
 export function isRecalculated(a: Activity): boolean {
   return !!a.recalc
+}
+
+export type MarkField = 'es' | 'ef' | 'tf'
+
+/** Whether the value a view shows for `field` is XERlock's. A start or finish that has actually happened
+ *  is shown from the file (`displayStart`/`displayEnd` prefer the actual date), so it is not marked. */
+export function valueIsRecalculated(a: Activity, field: MarkField): boolean {
+  if (!a.recalc) return false
+  if (field === 'es' && a.act_start) return false
+  if (field === 'ef' && a.act_end) return false
+  return true
+}
+
+/** The mark on a value XERlock recalculated (styles/recalc.css), stronger where the file's was wrong. */
+export function markClass(a: Activity, field: MarkField): (string | Record<string, boolean>)[] | null {
+  return valueIsRecalculated(a, field) ? ['recalc-val', { differs: differsFromFile(a, field) }] : null
+}
+
+/** What the file stored, said where the recalculated value is; for a value shown from the file, that it is the file's. */
+export function markTitle(a: Activity, field: MarkField): string | undefined {
+  if (!a.recalc) return undefined
+  if (!valueIsRecalculated(a, field)) return `Actual ${field === 'es' ? 'start' : 'finish'}: from the file, not recalculated`
+  const st = a.recalc.stored
+  const stored = field === 'es' ? formatDate(st.early_start) : field === 'ef' ? formatDate(st.early_end)
+    : formatFloat(st.total_float_hrs, a.calendar_hrs_per_day)
+  const verdict = differsFromFile(a, field) ? ' (wrong)' : a.recalc.differs_known ? ' (the same)' : ' (this file has too many differences to list, so whether it differs is not known)'
+  return `Recalculated by XERlock. The file stored: ${stored || '—'}${verdict}`
 }
 
 export async function runRecalculated(data: Schedule): Promise<RecalculatedResult> {

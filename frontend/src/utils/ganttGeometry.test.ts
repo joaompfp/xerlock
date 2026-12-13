@@ -5,7 +5,7 @@ import {
   printPageRanges,
   ZOOM_DAY_WIDTH, MIN_DAY_WIDTH, MAX_DAY_WIDTH,
   timelineRange, dayWidthFor, clampDayWidth, totalWidth,
-  dateToX, yearTicks, monthTicks, weekTicks, dayTicks, weekendRects, unionRange,
+  dateToX, thinTicks, yearTicks, monthTicks, weekTicks, dayTicks, weekendRects, unionRange,
 } from './ganttGeometry'
 
 // A fixed two-month window so every expectation is an exact pixel, not a range.
@@ -201,5 +201,16 @@ describe('zoomForDayWidth', () => {
     expect(zoomForDayWidth(2.6)).toBe('quarter')
     expect(zoomForDayWidth(3.5)).toBe('month')
     expect(zoomForDayWidth(0.5)).toBe('quarter')
+  })
+})
+
+describe('thinTicks', () => {
+  const t = (x: number, label: string) => ({ x, label })
+  it('keeps every label that fits', () => {
+    expect(thinTicks([t(0, 'JAN'), t(100, 'FEB'), t(200, 'MAR')])).toHaveLength(3)
+  })
+  it('drops a label that would run into the one before it, so none overlap', () => {
+    const out = thinTicks([t(0, 'JAN 26'), t(20, 'FEB 26'), t(40, 'MAR 26'), t(120, 'APR 26')])
+    expect(out.map(x => x.label)).toEqual(['JAN 26', 'APR 26'])
   })
 })

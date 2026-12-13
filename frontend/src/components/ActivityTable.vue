@@ -112,7 +112,7 @@ import { compareBy, type SortDir } from '../utils/sort'
 import { formatDate, formatHours, formatFloat, statusLabel, isMilestone } from '../utils/format'
 import { displayStart, displayEnd } from '../utils/p6'
 import { visibleRowRange } from '../utils/virtual'
-import { differsFromFile, isRecalculated } from '../utils/recalcMode'
+import { markClass, markTitle } from '../utils/recalcMode'
 
 // Kept off the component's reactive state.
 const resizeObservers = new WeakMap<object, ResizeObserver>()
@@ -219,19 +219,8 @@ export default defineComponent({
     },
   },
   methods: {
-    /** The mark on a value XERlock recalculated (styles/recalc.css), stronger where the file's was wrong. */
-    markClass(a: Activity, field: 'es' | 'ef' | 'tf') {
-      return isRecalculated(a) ? ['recalc-val', { differs: differsFromFile(a, field) }] : null
-    },
-    /** What the file stored, said where the recalculated value is. */
-    markTitle(a: Activity, field: 'es' | 'ef' | 'tf') {
-      if (!a.recalc) return undefined
-      const st = a.recalc.stored
-      const stored = field === 'es' ? formatDate(st.early_start) : field === 'ef' ? formatDate(st.early_end)
-        : formatFloat(st.total_float_hrs, a.calendar_hrs_per_day)
-      const verdict = differsFromFile(a, field) ? ' (wrong)' : a.recalc.differs_known ? ' (the same)' : ' (this file has too many differences to list, so whether it differs is not known)'
-      return `Recalculated by XERlock. The file stored: ${stored || '—'}${verdict}`
-    },
+    markClass,
+    markTitle,
     noteClass,
     sortBy(field: SortField) {
       if (this.sortField === field) {

@@ -15,11 +15,11 @@
     <!-- Name-led: the thing a reviewer scans for, with float beside it. -->
     <rect v-if="n.milestone" x="14" y="15" width="9" height="9" class="node-mile-icon" transform="rotate(45 18.5 19.5)" />
     <text class="node-name" :x="n.milestone ? 30 : 12" y="23">{{ truncate(n.name, n.milestone ? 20 : 23) }}</text>
-    <text class="node-float" :x="n.width - 12" y="23" text-anchor="end" :class="{ 'node-meta-neg': n.negativeFloat }">{{ n.floatDaysLabel }}</text>
+    <text class="node-float" :x="n.width - 12" y="23" text-anchor="end" :class="{ 'node-meta-neg': n.negativeFloat, 'node-recalc-val': n.recalculated }">{{ n.floatDaysLabel }}</text>
     <text class="node-meta" x="12" y="42">
       <tspan v-if="n.rank" class="node-rank">{{ n.rank }}</tspan><tspan v-if="n.rank" class="node-sep"> · </tspan><tspan class="node-code">{{ n.code }}</tspan>
     </text>
-    <text class="node-meta" :x="n.width - 12" y="42" text-anchor="end">{{ n.durationLabel }} · {{ n.dateRangeLabel }}</text>
+    <text class="node-meta" :x="n.width - 12" y="42" text-anchor="end">{{ n.durationLabel }} · <tspan :class="{ 'node-recalc-val': n.startRecalc }">{{ n.startLabel }}</tspan><template v-if="n.endLabel">–<tspan :class="{ 'node-recalc-val': n.endRecalc }">{{ n.endLabel }}</tspan></template></text>
     <g
       v-if="n.hiddenCount > 0"
       class="expand-btn"
@@ -66,6 +66,8 @@ export default defineComponent({
 <style scoped>
 .node { cursor: pointer; }
 .node.recalc .node-rect { stroke-dasharray: 6 3; }
+/* The float and dates inside a recalculated box are XERlock's: the same dotted underline the tables use (an SVG text cannot take the R superscript). */
+.node-recalc-val { text-decoration: underline dotted; text-underline-offset: 2px; }
 .node.recalc-differs .node-rect { filter: drop-shadow(0 0 2px var(--accent)); }
 .node .node-rect { fill: var(--gray-100); stroke: var(--gray-300); stroke-width: 1.5; transition: filter 0.15s, opacity 0.15s; }
 .node.critical .node-rect { fill: var(--crit-tint); stroke: var(--crit); stroke-width: 2.5; }

@@ -4,8 +4,9 @@
 // next reads in from. Pure: the view hands in what is visible and how wide the canvas is.
 
 import type { Activity } from '../types/schedule'
-import { formatDate, formatDateRange, formatHours, formatLag, isMilestone } from './format'
+import { formatDate, formatDateRange, formatDateShort, formatHours, formatLag, isMilestone } from './format'
 import { displayEnd, displayStart, relTypeLabel } from './p6'
+import { valueIsRecalculated } from './recalcMode'
 
 /** A visible activity's column along the logic, and its place within that column. */
 export interface RankedNode { id: number; a: Activity; rank: number; order: number }
@@ -42,6 +43,11 @@ export interface GraphNode {
   rank: number | null
   floatDaysLabel: string
   dateRangeLabel: string
+  /** The two ends of the range apart, each with whether it is the recalculation's (an actual date is the file's); the end is empty when the range is one day. */
+  startLabel: string
+  endLabel: string
+  startRecalc: boolean
+  endRecalc: boolean
   fullRangeLabel: string
   hiddenCount: number
 }
@@ -163,6 +169,10 @@ export function layoutGraph(input: LayoutInput): GraphLayout {
       rank: rankById.get(r.id) || null,
       floatDaysLabel: a.total_float_hrs == null ? '— float' : `${Math.round(a.total_float_hrs / (a.calendar_hrs_per_day || 8))}d float`,
       dateRangeLabel: formatDateRange(displayStart(a), displayEnd(a)),
+      startLabel: displayStart(a) ? formatDateShort(displayStart(a)) : '—',
+      endLabel: displayStart(a) && displayEnd(a) && displayStart(a) !== displayEnd(a) ? formatDateShort(displayEnd(a)) : '',
+      startRecalc: valueIsRecalculated(a, 'es'),
+      endRecalc: valueIsRecalculated(a, 'ef'),
       fullRangeLabel: `${formatDate(displayStart(a))} → ${formatDate(displayEnd(a))}`,
       hiddenCount,
     })

@@ -37,6 +37,8 @@
         v-model:export-menu-open="exportMenuOpen"
         :exporting="exporting"
         :export-state="exportState"
+        :recalculated="recalcState === 'on'"
+        :recalc-export="recalcExport"
         v-model:theme="theme"
         :theme-options="themeOptions"
         :release-url="releaseUrl"
@@ -110,6 +112,7 @@
       <div v-if="opened.includes('review')" v-show="tab === 'review'" class="section section-full">
         <ReviewView
           :data="dataFor('review')"
+          :recalc-on="recalcState === 'on'"
           :annotations="annotations"
           :unmatched="unmatched"
           :relink-note="relinkUnmatchedNote"
@@ -153,33 +156,7 @@
         />
       </div>
       <div v-if="opened.includes('story')" v-show="tab === 'story'" class="section cp-below-section">
-        <!-- Near-critical watchlist -->
-        <div class="insight-card" v-if="nearCritical.length > 0">
-          <h3>Near-critical watchlist</h3>
-          <p class="subtitle">Activities with low float that could become critical.</p>
-          <div class="table-scroll" tabindex="0" aria-label="Near-critical activities">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Activity</th>
-                  <th class="num">Float</th>
-                  <th class="num">Duration</th>
-                  <th class="num">End</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="act in nearCritical" :key="act.task_id">
-                  <td class="code">{{ act.task_code }}</td>
-                  <td class="name-cell">{{ act.task_name }}</td>
-                  <td class="float-cell num-cell">{{ formatFloat(act.total_float_hrs, act.calendar_hrs_per_day) }}</td>
-                  <td class="num-cell">{{ formatHours(act.duration_hrs, act.calendar_hrs_per_day) }}</td>
-                  <td class="num-cell">{{ formatDate(displayEnd(act)) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <NearCriticalWatchlist :activities="nearCritical" />
       </div>
 
       <!-- Activity Table -->
@@ -259,6 +236,10 @@
 
       <!-- Compare -->
       <div v-if="opened.includes('compare')" v-show="tab === 'compare'" class="section section-full">
+        <p v-if="compareData && recalcState === 'on'" class="recalc-note">
+          <strong>Both files are shown with their own stored values, not XERlock's recalculation.</strong>
+          Recalculate is on elsewhere in the app, but a comparison sets one file's stored dates against the other's; a recalculated date set against a stored one would not be a like-for-like difference.
+        </p>
         <CompareView
           v-if="compareData"
           :current="data"
@@ -360,6 +341,7 @@ import HealthCheck from './components/HealthCheck.vue'
 import CalendarView from './components/CalendarView.vue'
 import ActivityTable from './components/ActivityTable.vue'
 import RecalcBanner from './components/RecalcBanner.vue'
+import NearCriticalWatchlist from './components/NearCriticalWatchlist.vue'
 import recalcMode from './mixins/recalcMode'
 import ReviewView from './components/ReviewView.vue'
 import TableInspector from './components/TableInspector.vue'
@@ -426,7 +408,7 @@ function applyTheme(theme: Theme): void {
 export default defineComponent({
   name: 'App',
   mixins: [recalcMode],
-  components: { RecalcBanner, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  components: { RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
   data() {
     return {
       data: null as StoredSchedule | null,
