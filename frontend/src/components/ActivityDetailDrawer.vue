@@ -13,6 +13,12 @@
         <button v-if="showJump" class="btn-tiny-light drawer-gantt" @click="$emit('jump', activity.task_id)">Show in Gantt ↗</button>
       </div>
 
+      <p v-if="activity.recalc" class="recalc-note drawer-recalc">
+        <strong>Recalculated by XERlock, not P6</strong> — the dates and float in this panel, this activity's and its neighbours', and which links drive, are the recalculation's; a link's own free float is not recalculated, so it is not shown.
+        The file stored {{ formatDate(activity.recalc.stored.early_start) }} → {{ formatDate(activity.recalc.stored.early_end) }},
+        float {{ formatFloat(activity.recalc.stored.total_float_hrs, activity.calendar_hrs_per_day) }}{{ activity.recalc.differs.length ? ' (differs)' : activity.recalc.differs_known ? ' (the same)' : ' (whether it differs is not known)' }}.
+      </p>
+
       <div class="detail-stat-grid">
         <div class="stat-tile">
           <div class="stat-value">{{ formatHours(activity.duration_hrs, activity.calendar_hrs_per_day) }}</div>

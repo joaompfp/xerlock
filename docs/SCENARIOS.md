@@ -33,7 +33,7 @@ shape carries the former.
 POST /api/scenario
 Content-Type: application/json
 
-{ "kind": "qsra" | "whatif", "schedule": <the POST /api/upload response>, "options": { ... } }
+{ "kind": "qsra" | "whatif" | "recalculate", "schedule": <the POST /api/upload response>, "options": { ... } }
 ```
 
 `schedule` is the full upload response object; only `project`, `activities` and `calendars`
@@ -81,6 +81,17 @@ Response (`schema: "xerlock.qsra/1"`):
 | `self_check` | The rebuild check that ran before the first iteration |
 | `iterations`, `seed`, `factors`, `sampled_activities`, `elapsed_ms` | Provenance |
 
+## Recalculation (`kind: "recalculate"`)
+
+No options. Returns `schema: "xerlock.recalculated/1"`: for every activity the engine places (not completed
+work, not WBS summaries) its `es`, `ef`, `ls`, `lf`, `tf`, `ff`, `critical` (by the project's own definition),
+`longest` (on the Longest Path as the parser traces it) and `driving` predecessors; `project`, the figures the
+parser derives from the activities (range, counts, CPLI), recomputed; `options`, what the engine used (progress
+mode, float type, lag calendar, critical basis, data date); `differing` and `differs` (per activity, the fields
+where the file's own recalculation report found its stored value wrong); `warnings`. It works on a file whose
+stored dates are out of date, which the other two kinds refuse. Nothing is replaced: the page that shows these
+values marks every one as XERlock's (docs/METHODOLOGY.md, "Recalculated values").
+
 ## What-if sandbox (`kind: "whatif"`)
 
 ```
@@ -90,9 +101,16 @@ options: {
     { "op": "set_duration", "task_id": 124, "days": 12 },
     { "op": "add_link", "pred": 101, "succ": 124, "type": "PR_FS", "lag_days": 0 },
     { "op": "remove_link", "pred": 102, "succ": 124 }
-  ]
+  ],
+  "basis": "file" | "recalculated"      // optional, default "file"
 }
 ```
+
+`basis: "file"` requires the engine to reproduce the dates the file stores, so the baseline is the file's own;
+a file whose stored dates are out of date is refused. `basis: "recalculated"` is for such a file: the baseline
+is XERlock's recalculation of it, nothing is checked against the stale dates (`self_check.self_checked` is
+`false`, `differing` says how many activities the file stored wrongly), and the result says `basis:
+"recalculated"` so no figure can be read as the file's own.
 
 Operations are applied to the in-memory copy in order. `set_duration` sets remaining
 duration in working days on the activity's own calendar; `add_link` measures a lag in the
@@ -109,6 +127,7 @@ Response (`schema: "xerlock.whatif/1"`):
 | `changed` | Every activity whose start, finish or total float moved (or whose criticality changed), with before/after values and deltas; capped at 500, `truncated` says so |
 | `changed_count`, `newly_critical`, `left_critical` | Counts and the activity codes that entered or left the critical set |
 | `self_check` | The rebuild check that ran before the edits |
+| `basis` | `file` or `recalculated`: whose dates the baseline is |
 
 The comparison is exportable from the What-if view as an `.xlsx` (summary + changed
 activities). No schedule file is produced, by design.

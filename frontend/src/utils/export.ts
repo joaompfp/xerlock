@@ -484,7 +484,9 @@ export async function exportWhatIfComparison(data: Schedule, result: WhatIfResul
   ws.addRow({ item: 'No longer critical', value: result.left_critical.join(', ') || '—' })
   ws.addRow({ item: 'Changes applied on the copy', value: result.applied.map(a => `${a.task_code}: ${a.detail}`).join('\n') })
   ws.addRow({ item: 'Activities changed', value: result.changed_count })
-  ws.addRow({ item: 'Rebuild check', value: `${result.self_check.compared} unstarted activities' stored dates reproduced` })
+  ws.addRow({ item: 'Baseline', value: result.basis === 'recalculated' ? "XERlock's recalculation of the file, not P6's stored dates (nothing was checked against them)" : "The file's own dates, reproduced by the rebuild" })
+  provenanceStatement(data.project).forEach((line, i) => ws.addRow({ item: i === 0 ? 'Provenance' : '', value: line }))
+  ws.addRow({ item: 'Rebuild check', value: result.basis === 'recalculated' ? 'not applicable: the baseline is a recalculation' : `${result.self_check.compared} unstarted activities' stored dates reproduced` })
   ws.addRow({ item: 'Generated', value: new Date() })
   ws.getRow(1).eachCell(cell => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }
@@ -492,7 +494,7 @@ export async function exportWhatIfComparison(data: Schedule, result: WhatIfResul
   })
   ws.getRow(3).getCell(2).numFmt = 'dd-mmm-yy'
   ws.getRow(4).getCell(2).numFmt = 'dd-mmm-yy'
-  ws.getRow(12).getCell(2).numFmt = 'dd-mmm-yy hh:mm'
+  ws.getRow(ws.rowCount).getCell(2).numFmt = 'dd-mmm-yy hh:mm'
 
   const cs = wb.addWorksheet('Changed activities')
   cs.columns = [

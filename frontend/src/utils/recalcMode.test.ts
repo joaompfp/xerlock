@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Activity, Schedule } from '../types/schedule'
+import type { Activity, Relationship, Schedule } from '../types/schedule'
 import { applyRecalculated, provenanceStatement, viewData, recalculatedNote, differsFromFile, isRecalculated, showsRecalculated, staleStoredDates, RECALCULATED_VIEWS, type RecalculatedResult } from './recalcMode'
 
 const act = (id: number, over: Partial<Activity> = {}): Activity => ({
@@ -96,6 +96,36 @@ describe('the project figures', () => {
   })
 })
 
+describe('relationships', () => {
+  const rel = (id: number, driving: boolean, ff: number | null = 8) => ({ task_id: id, type: 'PR_FS', lag_hrs: 0, driving, free_float_hrs: ff }) as Relationship
+  const net = () => data([
+    act(1, { successors: [rel(2, false)] }),
+    act(2, { predecessors: [rel(1, false)] }),
+  ])
+  const res = (driving: number[]) => result({ activities: { '1': result().activities['1'], '2': { ...result().activities['1'], driving } } })
+
+  it('drive as the recalculation found them, not as the stale dates did, from both ends', () => {
+    const out = applyRecalculated(net(), res([1]), 'x').activities
+    expect(out[1].predecessors[0].driving).toBe(true)
+    expect(out[0].successors[0].driving).toBe(true)
+  })
+  it('stop driving when the recalculation says another link does', () => {
+    const d = data([act(1, { successors: [rel(2, true)] }), act(2, { predecessors: [rel(1, true)] })])
+    expect(applyRecalculated(d, res([]), 'x').activities[1].predecessors[0].driving).toBe(false)
+  })
+  it('lose the free float the file computed from its stored dates, rather than show it as current', () => {
+    const out = applyRecalculated(net(), res([1]), 'x').activities
+    expect(out[1].predecessors[0].free_float_hrs).toBeNull()
+    expect(out[0].successors[0].free_float_hrs).toBeNull()
+  })
+  it('leave a relationship between two activities the engine does not place as the file has it', () => {
+    const done = (id: number, r: Relationship[]) => act(id, { status: 'TK_Complete', successors: r, predecessors: r })
+    const d = data([done(7, [rel(8, true, 4)]), done(8, [rel(7, true, 4)])])
+    const out = applyRecalculated(d, result(), 'x').activities
+    expect(out[0].successors[0]).toEqual(rel(8, true, 4))
+  })
+})
+
 describe('differsFromFile', () => {
   it('is true only for the fields the file got wrong', () => {
     const a = applyRecalculated(data([act(1)]), result(), 'x').activities[0]
@@ -117,10 +147,10 @@ describe('staleStoredDates', () => {
 
 describe('where recalculated values are shown', () => {
   it('only on views that mark them: the rest keep the file\'s own values', () => {
-    expect(RECALCULATED_VIEWS.map(v => v.id)).toEqual(['table', 'gantt', 'health', 'review'])
+    expect(RECALCULATED_VIEWS.map(v => v.id)).toEqual(['table', 'gantt', 'story', 'whatif', 'health', 'review'])
     expect(showsRecalculated('table')).toBe(true)
     expect(showsRecalculated('gantt')).toBe(true)
-    for (const t of [ 'story', 'whatif', 'workingcopy', 'compare']) expect(showsRecalculated(t)).toBe(false)
+    for (const t of ['workingcopy', 'compare']) expect(showsRecalculated(t)).toBe(false)
   })
 })
 
@@ -129,7 +159,7 @@ describe('viewData', () => {
   const rec = applyRecalculated(stored, result(), 'x')
   it('gives a marking view the recalculated schedule, and every other view the file\'s', () => {
     expect(viewData('gantt', stored, rec, false)).toBe(rec)
-    for (const t of ['story', 'whatif', 'compare', 'workingcopy', 'risk', 'calendars']) expect(viewData(t, stored, rec, false)).toBe(stored)
+    for (const t of ['compare', 'workingcopy', 'risk', 'calendars']) expect(viewData(t, stored, rec, false)).toBe(stored)
   })
   it('gives everything the file\'s own when nothing is recalculated', () => {
     expect(viewData('gantt', stored, null, false)).toBe(stored)

@@ -134,3 +134,44 @@ def test_a_stale_files_project_figures_follow_the_recalculation_not_what_it_stor
     last["early_end"] = (datetime.fromisoformat(last["early_end"]) + timedelta(days=9)).isoformat(sep=" ", timespec="minutes")
     s["project"]["latest_end"] = last["early_end"]
     assert recalculated.run(s)["project"]["latest_end"][:16] == served["project"]["latest_end"][:16]
+
+
+# ── What-if on the recalculated baseline ──────────────────────────────────────
+
+from backend import whatif  # noqa: E402
+
+_EDIT = lambda s: [{"op": "set_duration", "task_id": next(a["task_id"] for a in s["activities"] if a["task_code"] == "EW-030"), "days": 12}]  # noqa: E731
+
+
+def test_a_what_if_on_a_stale_file_is_refused_unless_it_is_asked_to_use_the_recalculation(served):
+    s, _ = stale(served)
+    with pytest.raises(scenario.NotSupported, match="differs from the file"):
+        whatif.run(s, _EDIT(s))
+    with pytest.raises(scenario.NotSupported, match="basis"):
+        whatif.run(s, _EDIT(s), "nonsense")
+
+
+def test_the_recalculated_baseline_is_the_engines_not_the_stale_files(served):
+    s, _ = stale(served)
+    r = whatif.run(s, _EDIT(s), "recalculated")
+    reference = whatif.run(served, _EDIT(served))           # the same edit on the file that is current
+    assert r["basis"] == "recalculated"
+    assert r["baseline"] == reference["baseline"] and r["scenario"] == reference["scenario"]
+    assert r["finish_delta_hrs"] == reference["finish_delta_hrs"]
+
+
+def test_the_result_says_nothing_was_checked_against_the_stale_dates(served):
+    s, _ = stale(served)
+    check = whatif.run(s, _EDIT(s), "recalculated")["self_check"]
+    assert check == {"compared": 0, "differing": 1, "self_checked": False}
+
+
+def test_a_file_the_engine_does_not_model_is_still_refused_on_the_recalculated_basis(served):
+    s = copy.deepcopy(served)
+    s["project"]["recalculation"].update(supported=False, reason="2 TT_Rsrc")
+    with pytest.raises(scenario.NotSupported, match="TT_Rsrc"):
+        whatif.run(s, _EDIT(s), "recalculated")
+
+
+def test_the_default_basis_is_the_files_and_says_so(served):
+    assert whatif.run(served, _EDIT(served))["basis"] == "file"

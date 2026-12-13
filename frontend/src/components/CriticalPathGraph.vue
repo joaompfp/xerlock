@@ -23,6 +23,7 @@
         <span class="legend-item"><i class="dot dot-other"></i>Expanded</span>
         <span class="legend-item"><i class="lg-node-neg"></i>Negative float (late)</span>
         <span class="legend-item"><i class="diamond"></i>Milestone</span>
+        <span v-if="recalculated" class="legend-item"><i class="lg-node-recalc"></i>Recalculated by XERlock</span>
       </div>
       <div class="toolbar-actions">
         <span v-if="isolatedIds" class="isolation-chip">
@@ -287,6 +288,8 @@ export default defineComponent({
     },
   },
   computed: {
+    /** Some activity's dates are XERlock's recalculation: the key says what the dashed boxes mean. */
+    recalculated(): boolean { return this.activities.some(a => !!a.recalc) },
     actLookup(): Map<number, Activity> {
       const m = new Map<number, Activity>()
       for (const a of this.activities) m.set(a.task_id, a)
@@ -421,6 +424,8 @@ export default defineComponent({
         'near-critical': n.nearCritical,
         other: !n.critical && !n.nearCritical,
         negative: n.negativeFloat,
+        recalc: n.recalculated,
+        'recalc-differs': n.recalcDiffers,
         selected: this.selectedId === n.id,
         dimmed: this.selectedId != null && !this.isConnectedToSelected(n.id) && this.selectedId !== n.id,
       }
@@ -677,6 +682,7 @@ export default defineComponent({
 .dot-critical { background: var(--crit); }
 .dot-near { background: var(--near); }
 .dot-other { background: var(--gray-500); }
+.lg-node-recalc { width: 16px; height: 11px; display: inline-block; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: 3px; }
 .lg-node-neg { width: 16px; height: 11px; display: inline-block; box-sizing: border-box; background: var(--crit-tint); border: 1px solid var(--crit); border-top: 4px solid var(--crit); border-radius: 2px; }
 .diamond { width: 8px; height: 8px; background: var(--milestone); display: inline-block; transform: rotate(45deg); }
 .toolbar-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }

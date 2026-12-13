@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.23.0] - 2026-12-13
+
+Phase 1 of issue #102, closed: the network and the what-if work from the recalculation.
+
+### Fixed
+- The detail panel no longer shows which links drive, or a link's free float, from the file's stale dates:
+  `driving` follows the recalculation, and a link's own free float, which the engine does not compute link by
+  link, is withdrawn on any link touching a recalculated activity rather than shown as current.
+
+### Added
+- **Critical path network in Recalculate mode**: recalculated boxes are dashed, with a key entry and a hover;
+  the panel that opens on an activity (in any view) says its dates and float, and its neighbours', are the
+  recalculation's, with what the file stored.
+- **What-if from the recalculation.** A stale file's what-if used to be refused; once recalculated it
+  reschedules from XERlock's recalculation. The page, the result (`basis`) and the exported comparison say the
+  baseline is the recalculation, with nothing checked against the stale dates.
+
 ## [1.22.0] - 2026-12-13
 
 Phase 1 of issue #102, second slice: the Gantt chart, the Health check and the Review show recalculated

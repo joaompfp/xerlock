@@ -701,6 +701,13 @@ unmistakable what XERlock computed and what came from the file:
   banner lists them by name. The Review is the one exception to its own rule: while an earlier file is
   loaded it keeps the file's values, because its comparison would otherwise set XERlock's recalculated
   dates against the earlier file's stored ones. The rest follow, each when it can carry the marking.
+- **The network (Critical path)** draws recalculated boxes dashed, with a key entry and a hover; the panel
+  that opens on an activity, in any view, says that the dates and float it shows, the activity's and its
+  neighbours', are the recalculation's, and what the file stored.
+- **What-if starts from the recalculation.** On a file whose stored dates are out of date the what-if is
+  refused, by name, until it is recalculated; recalculated, it reschedules from XERlock's recalculation
+  (`basis: "recalculated"`), says so on the page and in the result, and checks nothing against the stale
+  dates. The risk simulation still requires a file the engine reproduces.
 - **Pages and reports state it inside themselves**, not only in the app's banner, which does not travel
   when a page is printed or saved: the Review and the Health check open with the statement; the Health
   check says its Recalculation and Critical Path Test sections describe the file as exported.
