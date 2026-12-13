@@ -40,7 +40,7 @@
           <th @click="sortBy('early_start')" class="sortable num">Start {{ sortIcon('early_start') }}</th>
           <th @click="sortBy('early_end')" class="sortable num">End {{ sortIcon('early_end') }}</th>
           <th @click="sortBy('total_float_hrs')" class="sortable num">Float {{ sortIcon('total_float_hrs') }}</th>
-          <template v-if="showStored"><th class="num stored-col">File's start</th><th class="num stored-col">File's end</th><th class="num stored-col">File's float</th></template>
+          <template v-if="storedShown"><th class="num stored-col">File's start</th><th class="num stored-col">File's end</th><th class="num stored-col">File's float</th></template>
         </tr>
       </thead>
       <tbody>
@@ -74,7 +74,7 @@
           <td class="num-cell"><span :class="markClass(act, 'es')" :title="markTitle(act, 'es')">{{ formatDate(displayStart(act)) }}</span></td>
           <td class="num-cell"><span :class="markClass(act, 'ef')" :title="markTitle(act, 'ef')">{{ formatDate(displayEnd(act)) }}</span></td>
           <td class="num-cell" :class="floatClass(act.total_float_hrs)"><span :class="markClass(act, 'tf')" :title="markTitle(act, 'tf')">{{ formatFloat(act.total_float_hrs, act.calendar_hrs_per_day) }}</span></td>
-          <template v-if="showStored">
+          <template v-if="storedShown">
             <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_start) : '' }}</td>
             <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_end) : '' }}</td>
             <td class="num-cell stored-col">{{ act.recalc ? formatFloat(act.recalc.stored.total_float_hrs, act.calendar_hrs_per_day) : '' }}</td>
@@ -167,7 +167,9 @@ export default defineComponent({
   },
   computed: {
     hasRecalc(): boolean { return this.data.activities.some(a => !!a.recalc) },
-    colCount(): number { return this.hasRecalc && this.showStored ? 11 : 8 },
+    /** The "As stored" columns are drawn only while the schedule is recalculated: with the mode off there is nothing stored beside it. */
+    storedShown(): boolean { return this.hasRecalc && this.showStored },
+    colCount(): number { return this.storedShown ? 11 : 8 },
     filteredActivities(): Activity[] {
       let acts = [...this.data.activities]
       if (this.search) {
