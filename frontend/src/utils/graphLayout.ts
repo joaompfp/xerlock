@@ -33,6 +33,10 @@ export interface GraphNode {
   critical: boolean
   nearCritical: boolean
   negativeFloat: boolean
+  /** The dates and float are XERlock's recalculation, not the file's (utils/recalcMode.ts). */
+  recalculated: boolean
+  /** ...and the file's stored value was wrong. */
+  recalcDiffers: boolean
   floatHrs: number | null
   durationLabel: string
   rank: number | null
@@ -148,6 +152,8 @@ export function layoutGraph(input: LayoutInput): GraphLayout {
       critical: crit.has(r.id),
       nearCritical: !crit.has(r.id) && baseVisible.has(r.id),
       negativeFloat: a.is_negative_float,
+      recalculated: !!a.recalc,
+      recalcDiffers: !!a.recalc && a.recalc.differs.length > 0,
       floatHrs: a.total_float_hrs,
       durationLabel: formatHours(a.duration_hrs, a.calendar_hrs_per_day),
       // total_float_hrs is null when P6 didn't compute a float (typically completed

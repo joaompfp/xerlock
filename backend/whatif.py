@@ -134,13 +134,30 @@ def _delta_hrs(cal, before: Optional[str], after: Optional[str]) -> Optional[flo
     return round(cal.working_hours_between(a, b), 2)
 
 
-def run(schedule: dict, operations: list) -> dict:
-    """Apply `operations`, reschedule, and report the delta from the schedule as
-    submitted. Shape: the API's what-if response (docs/SCENARIOS.md)."""
+def run(schedule: dict, operations: list, basis: str = "file") -> dict:
+    """Apply `operations`, reschedule, and report the delta from the schedule as submitted.
+    Shape: the API's what-if response (docs/SCENARIOS.md).
+
+    basis "file" (the default) requires the engine to reproduce the dates the file stores, so the
+    baseline is the file's own. basis "recalculated" is for a file whose stored dates are out of date:
+    the baseline is XERlock's recalculation of it, said so in the result (`basis`), and nothing is
+    checked against the stale dates."""
     if not operations:
         raise NotSupported("no changes were proposed")
-    tasks, links, cals, default_cal, opts = scenario.prepare(schedule)
-    base_dates, check = scenario.reproduce(schedule, tasks, links, cals, default_cal, opts)
+    based_on = basis    # `basis` is reused below for the critical-path basis
+    if basis not in ("file", "recalculated"):
+        raise NotSupported("basis must be 'file' or 'recalculated'")
+    if basis == "recalculated":
+        tasks, links, cals, default_cal, opts = scenario.rebuild(schedule)
+        try:
+            base_dates = cpm.schedule(tasks, links, cals, default_cal, opts)
+        except cpm.LogicLoop as e:
+            raise NotSupported(f"the logic cannot be scheduled: {e}")
+        stale = int((schedule["project"].get("recalculation") or {}).get("differing") or 0)
+        check = {"compared": 0, "differing": stale, "self_checked": False}
+    else:
+        tasks, links, cals, default_cal, opts = scenario.prepare(schedule)
+        base_dates, check = scenario.reproduce(schedule, tasks, links, cals, default_cal, opts)
     base = scenario.activity_summary(schedule, base_dates, tasks, links)
     base_crit, _ = scenario.critical_ids(schedule, base_dates, tasks, links)
 
@@ -198,6 +215,7 @@ def run(schedule: dict, operations: list) -> dict:
         "supported": True,
         "reason": None,
         "self_check": check,
+        "basis": based_on,
         "applied": applied,
         "baseline": base,
         "scenario": {**scen, "critical_basis": basis},

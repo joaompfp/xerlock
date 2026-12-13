@@ -39,6 +39,8 @@ export interface RecalculatedResult {
 export const RECALCULATED_VIEWS: { id: string; label: string }[] = [
   { id: 'table', label: 'Activity table' },
   { id: 'gantt', label: 'Gantt chart' },
+  { id: 'story', label: 'Critical path' },
+  { id: 'whatif', label: 'What-if (from the recalculation)' },
   { id: 'health', label: 'Health check' },
   { id: 'review', label: 'Review (when no earlier file is loaded)' },
 ]

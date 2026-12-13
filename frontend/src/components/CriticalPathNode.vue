@@ -4,7 +4,7 @@
     :transform="`translate(${n.x - n.width / 2}, ${n.y - n.height / 2})`"
     @click.stop="$emit('select', n)"
   >
-    <title>{{ n.code }} — {{ n.name }} {{ n.fullRangeLabel }} ({{ n.durationLabel }})</title>
+    <title>{{ n.code }} — {{ n.name }} {{ n.fullRangeLabel }} ({{ n.durationLabel }}){{ n.recalculated ? '\nRecalculated by XERlock, not P6' + (n.recalcDiffers ? ' (the file stored different dates)' : '') : '' }}</title>
     <rect :width="n.width" :height="n.height" rx="8" class="node-rect" />
     <rect v-if="n.negativeFloat" :width="n.width" height="4" rx="2" class="node-neg-flag" />
     <!-- Zoomed far out the text is unreadable: each box is drawn alone, in its colour. -->
@@ -65,6 +65,8 @@ export default defineComponent({
 
 <style scoped>
 .node { cursor: pointer; }
+.node.recalc .node-rect { stroke-dasharray: 6 3; }
+.node.recalc-differs .node-rect { filter: drop-shadow(0 0 2px var(--accent)); }
 .node .node-rect { fill: var(--gray-100); stroke: var(--gray-300); stroke-width: 1.5; transition: filter 0.15s, opacity 0.15s; }
 .node.critical .node-rect { fill: var(--crit-tint); stroke: var(--crit); stroke-width: 2.5; }
 .node.near-critical .node-rect { fill: var(--near-tint); stroke: var(--near); stroke-width: 2; }

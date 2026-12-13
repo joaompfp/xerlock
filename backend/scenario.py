@@ -325,7 +325,7 @@ def analyse(kind: str, schedule: dict, options: Optional[dict] = None) -> dict:
         return qsra.run(schedule, options or {})
     if kind == "whatif":
         from backend import whatif
-        return whatif.run(schedule, (options or {}).get("operations") or [])
+        return whatif.run(schedule, (options or {}).get("operations") or [], (options or {}).get("basis") or "file")
     if kind == "recalculate":
         from backend import recalculated
         return recalculated.run(schedule, options or {})

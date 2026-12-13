@@ -13,6 +13,8 @@
       </div>
     </div>
 
+    <RecalcNote :project="data.project" />
+    <p v-if="onRecalculated && support.ok" class="recalc-note">This what-if starts from XERlock's recalculation of the file, not from the dates the file stored: its baseline, and every date below, are the recalculation's.</p>
     <div v-if="!support.ok" class="wi-notice">{{ support.reason }}</div>
 
     <div v-else class="wi-body">
@@ -130,9 +132,10 @@
         </div>
         <p v-if="result.truncated" class="wi-note">Only the first {{ result.changed.length }} changed activities are listed; the export holds the same list.</p>
         <p class="wi-note">
-          The copy is rescheduled from the file's own network, calendars, progress and options, and the rebuild is
-          checked against {{ result.self_check.compared }} unstarted activities' stored dates first. The file on
-          disk is untouched.
+          The copy is rescheduled from the file's own network, calendars, progress and options.
+          <template v-if="result.basis === 'recalculated'">The baseline is XERlock's recalculation of the file: nothing was checked against its stored dates, which differ from it in {{ result.self_check.differing }} {{ result.self_check.differing === 1 ? 'activity' : 'activities' }}.</template>
+          <template v-else>The rebuild is checked against {{ result.self_check.compared }} unstarted activities' stored dates first.</template>
+          The file on disk is untouched.
         </p>
       </template>
 
@@ -149,6 +152,7 @@ import { defineComponent, type PropType } from 'vue'
 import { formatDate } from '../utils/format'
 import { activityByCode, runWhatIf, scenarioSupport, type WhatIfOp, type WhatIfResult } from '../utils/scenario'
 import { exportWhatIfComparison } from '../utils/export'
+import RecalcNote from './RecalcNote.vue'
 import type { Activity, Schedule } from '../types/schedule'
 
 type Op = WhatIfOp['op']
@@ -158,6 +162,7 @@ let rowSeq = 0
 
 export default defineComponent({
   name: 'WhatIfView',
+  components: { RecalcNote },
   props: { data: { type: Object as PropType<Schedule>, required: true } },
   emits: ['jump'],
   data() {
@@ -171,7 +176,9 @@ export default defineComponent({
     }
   },
   computed: {
-    support(): { ok: boolean; reason: string | null } { return scenarioSupport(this.data) },
+    /** The page is showing XERlock's recalculation of this file (the view is given the marked copy). */
+    onRecalculated(): boolean { return !!this.data.project.recalculated_by },
+    support(): { ok: boolean; reason: string | null } { return scenarioSupport(this.data, this.onRecalculated) },
     deltaClass(): string {
       const d = this.result?.finish_delta_days
       if (d == null || d === 0) return ''
@@ -244,7 +251,7 @@ export default defineComponent({
       if (typeof ops === 'string') { this.error = ops; return }
       this.running = true
       try {
-        this.result = await runWhatIf(this.data, ops, s => { this.stage = s })
+        this.result = await runWhatIf(this.data, ops, s => { this.stage = s }, this.onRecalculated ? 'recalculated' : 'file')
       } catch (e) {
         this.error = (e as Error).message
       } finally {

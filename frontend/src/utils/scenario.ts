@@ -89,6 +89,8 @@ export interface WhatIfResult {
   supported: boolean
   reason: string | null
   self_check: ScenarioSelfCheck
+  /** 'file': the baseline reproduces the file's own dates. 'recalculated': it is XERlock's recalculation of a stale file. */
+  basis?: 'file' | 'recalculated'
   applied: AppliedChange[]
   baseline: ScenarioSummary
   scenario: ScenarioSummary
@@ -125,7 +127,7 @@ export interface QsraOptions {
  * backend would give. The page asks before offering the tools, so a Microsoft Project
  * file says why instead of failing after a wait.
  */
-export function scenarioSupport(data: Schedule): { ok: boolean; reason: string | null } {
+export function scenarioSupport(data: Schedule, onRecalculated = false): { ok: boolean; reason: string | null } {
   const fmt = data.project.source_format
   if (fmt === 'mspdi' || fmt === 'mpp') {
     return {
@@ -138,11 +140,13 @@ export function scenarioSupport(data: Schedule): { ok: boolean; reason: string |
   const recalc = data.project.recalculation
   if (!recalc) return { ok: false, reason: 'This schedule was loaded before the recalculation engine; reload the file to use the scenario tools.' }
   if (!recalc.supported) return { ok: false, reason: `The schedule cannot be rescheduled: ${recalc.reason || 'the engine refused it'}` }
-  if (recalc.differing) {
+  // Recalculate mode: the scenario starts from XERlock's recalculation, not from dates the file got wrong.
+  if (recalc.differing && !onRecalculated) {
     return {
       ok: false,
       reason: `The recalculation differs from the file on ${recalc.differing} ` +
-        `${recalc.differing === 1 ? 'activity' : 'activities'}, so a scenario would describe a different programme.`,
+        `${recalc.differing === 1 ? 'activity' : 'activities'}, so a scenario would describe a different programme. ` +
+        'Recalculate the file (the notice above) to run a what-if from XERlock\'s recalculation instead.',
     }
   }
   return { ok: true, reason: null }
@@ -185,9 +189,9 @@ export async function runQsra(data: Schedule, options: QsraOptions, onStage?: (s
   return r as QsraResult
 }
 
-export async function runWhatIf(data: Schedule, operations: WhatIfOp[], onStage?: (s: string) => void): Promise<WhatIfResult> {
+export async function runWhatIf(data: Schedule, operations: WhatIfOp[], onStage?: (s: string) => void, basis: 'file' | 'recalculated' = 'file'): Promise<WhatIfResult> {
   const { runScenarioLocally } = await import('./localParser')
-  const payload = { operations: JSON.parse(JSON.stringify(operations)) } as Record<string, unknown>
+  const payload = { operations: JSON.parse(JSON.stringify(operations)), basis } as Record<string, unknown>
   const r = await runScenarioLocally('whatif', slim(data), payload, onStage)
   return r as WhatIfResult
 }

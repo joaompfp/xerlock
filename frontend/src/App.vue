@@ -144,7 +144,7 @@
       <!-- Critical Path Graph -->
       <div v-if="opened.includes('story')" v-show="tab === 'story'" class="section section-full">
         <CriticalPathGraph
-          :activities="data.activities"
+          :activities="dataFor('story').activities"
           :visible="tab === 'story'"
           :annotations="annotations"
           :project-name="data.project.proj_short_name"
@@ -237,7 +237,7 @@
 
       <!-- What-if sandbox -->
       <div v-if="opened.includes('whatif')" v-show="tab === 'whatif'" class="section section-full">
-        <WhatIfView :data="data" @jump="jumpToActivity" />
+        <WhatIfView :data="dataFor('whatif')" @jump="jumpToActivity" />
       </div>
 
       <!-- Working copy: a derived .xer with a listed set of edits. The source file's bytes
