@@ -4,6 +4,27 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.33.0] - 2026-12-13
+
+Findings from a live check of 1.32.0 (issue #124).
+
+### Fixed
+- **The near-critical watchlist was still the file's.** It was built from the stored schedule while the banner said the
+  Critical path view is recalculated, so a reader could not tell whose floats they were reading, and 1.25.1's marks
+  never reached it. It is built from the recalculated schedule now, with the marks. The check that was meant to
+  guard this passed when the table was absent; it now uses a file whose stored float puts an activity on the
+  watchlist that the recalculation takes off.
+- **The risk simulation was a dead end for a file whose stored dates are out of date**, with copy that named the
+  wrong tool and no button left to press. With Recalculate on it runs from XERlock's recalculation, as the what-if
+  does: the plan is the recalculation, nothing is checked against the stale dates, and the view and the result say
+  so. The refusal before recalculating names both tools. `basis: "recalculated"` is a new option of the simulation.
+- **"Works offline" claimed more than it can prove**: there is no service worker, so reloading the page needs the
+  network. The chip says "No network once loaded" and the sentence says that reloading does need it.
+- The statement of whose values these are had no space after its full stops ("P6.Settings used"); a space is in the
+  text now, for readers and for copy and paste.
+- The sidebar's headline figures are no longer cut short ("115 MILESTO…"): they wrap instead of sharing two columns.
+- A disabled "Review report" in the export menu says why: it needs a review note.
+
 ## [1.32.0] - 2026-12-13
 
 The visual details that were left (step 6 of the visual-language work).

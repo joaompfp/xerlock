@@ -212,7 +212,7 @@
 
       <!-- Risk simulation (QSRA) -->
       <div v-if="opened.includes('risk')" v-show="tab === 'risk'" class="section section-full">
-        <RiskView :data="data" @jump="jumpToActivity" />
+        <RiskView :data="dataFor('risk')" @jump="jumpToActivity" />
       </div>
 
       <!-- What-if sandbox -->
@@ -566,7 +566,7 @@ export default defineComponent({
       if (!this.data) return []
       // Completed activities can't become critical — a watchlist entry for finished work
       // is pure noise to a reviewer.
-      return this.data.activities
+      return this.dataFor('story').activities
         .filter(a => a.status !== 'TK_Complete' && !a.is_critical && a.total_float_hrs != null && a.total_float_hrs > 0 && a.total_float_hrs <= 80)
         .sort((a, b) => a.total_float_hrs! - b.total_float_hrs!)
         .slice(0, 15)

@@ -45,8 +45,8 @@
       <ul class="privacy-chips" aria-label="Privacy">
         <li><Icon name="lock" :size="13" />Parsed on this device</li>
         <li><Icon name="check" :size="13" />Never uploaded</li>
-        <li><Icon name="check" :size="13" />Works offline</li>
-        <li class="privacy-more"><InfoTip><span class="hint">XERlock reviews a schedule without changing it: the file you load is never modified and never stored. <strong>It is parsed on this computer and never uploaded</strong>: it works with the network unplugged.</span></InfoTip></li>
+        <li><Icon name="check" :size="13" />No network once loaded</li>
+        <li class="privacy-more"><InfoTip><span class="hint">XERlock reviews a schedule without changing it: the file you load is never modified and never stored. <strong>It is parsed on this computer and never uploaded</strong>: once the page has loaded it keeps working with the network unplugged (reloading the page does need the network).</span></InfoTip></li>
       </ul>
       <!-- Not definitions: an exception to the promise above, and what this browser did with the last file. -->
       <p v-if="parserMode === 'hybrid'" class="hint">One exception: a Microsoft Project <code>.mpp</code> needs Java to read, so that format alone is sent to the server, converted in memory and discarded, never stored. Save it as Project XML to keep it on this computer.</p>

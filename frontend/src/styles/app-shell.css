@@ -26,13 +26,13 @@
 
 .sb-collapse { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: var(--radius-sm); background: none; color: var(--nav-ink-3); cursor: pointer; padding: 0; }
 .sb-collapse:hover { background: var(--nav-2); color: var(--nav-ink); }
-.sb-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: var(--space-3); }
+.sb-metrics { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: var(--space-3); }
 .sb-metric { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; min-width: 0; }
 .sb-metric b { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--nav-ink); }
 .sb-metric b.is-crit { color: var(--crit-bright); }
 .sb-metric b.is-ok { color: var(--ok-bright); }
-.sb-metric span { font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; color: var(--nav-ink-3); overflow: hidden; text-overflow: ellipsis; }
-.sb-metric-pct, .sb-metric-wide { grid-column: 1 / -1; }
+.sb-metric span { font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; color: var(--nav-ink-3); }
+.sb-metric-pct, .sb-metric-wide { flex-basis: 100%; }
 .sb-metric-pct .tb-bar { flex: 1; align-self: center; background: var(--nav-2); }
 .sb-actions { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-2); }
 .sb-load:disabled { opacity: 0.5; cursor: default; }

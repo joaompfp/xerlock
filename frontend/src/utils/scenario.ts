@@ -25,6 +25,8 @@ export interface QsraResult {
   supported: boolean
   reason: string | null
   self_check: ScenarioSelfCheck
+  /** 'file': the baseline reproduces the file's own dates. 'recalculated': it is XERlock's recalculation of a stale file. */
+  basis?: 'file' | 'recalculated'
   iterations: number
   seed: number
   factors: { low: number; mode: number; high: number }
@@ -120,6 +122,8 @@ export interface QsraOptions {
   low: number
   mode: number
   high: number
+  /** 'recalculated' starts from XERlock's recalculation of a file whose stored dates are out of date. */
+  basis?: 'file' | 'recalculated'
 }
 
 /**
@@ -146,7 +150,7 @@ export function scenarioSupport(data: Schedule, onRecalculated = false): { ok: b
       ok: false,
       reason: `The recalculation differs from the file on ${recalc.differing} ` +
         `${recalc.differing === 1 ? 'activity' : 'activities'}, so a scenario would describe a different programme. ` +
-        'Recalculate the file (the notice above) to run a what-if from XERlock\'s recalculation instead.',
+        'Recalculate the file (the notice above) to run a what-if or a risk simulation from XERlock\'s recalculation instead.',
     }
   }
   return { ok: true, reason: null }

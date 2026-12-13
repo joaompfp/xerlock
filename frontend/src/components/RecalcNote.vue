@@ -1,8 +1,8 @@
 <template>
   <div v-if="lines.length" class="recalc-note" role="note">
     <strong>{{ lines[0] }}</strong>
-    <span v-for="l in lines.slice(1)" :key="l"> {{ l }}</span>
-    <span v-if="health"> Checks that read dates, float or critical flags ran on these values; the Recalculation and Critical Path Test sections describe the file as exported.</span>
+    <span v-for="l in lines.slice(1)" :key="l" class="rn-line">{{ ' ' + l }}</span>
+    <span v-if="health" class="rn-line">{{ ' ' }}Checks that read dates, float or critical flags ran on these values; the Recalculation and Critical Path Test sections describe the file as exported.</span>
   </div>
 </template>
 
