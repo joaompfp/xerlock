@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.31.0] - 2026-12-13
+
+The first visit, in pictures (step 5 of the visual-language work).
+
+### Changed
+- **What the tool does is six tiles** (Gantt, Critical path, Health checks, Compare, Risk, Working copy), each an
+  icon and two words, in place of a line of seven phrases.
+- **The privacy promise is three chips** (parsed on this device, never uploaded, works offline). A newcomer still
+  reads the whole sentence; a returning visitor gets it behind the "?". What must not be hidden is not: the
+  `.mpp` exception (that format alone goes to the server) and what this browser did with the last file stay as words.
+- The licence explanation moved behind a "?" beside the version and the AGPL notice, which stay on the page.
+
+### Added
+- **"Start here"**: after the sample is opened for the first time, a row of three links (Review, Health check,
+  Gantt) in the order a reviewer would look. It shows once, and not again after a link or the close button.
+- A check for the first visit (`npm run check:onboarding`, in CI).
+
 ## [1.30.0] - 2026-12-13
 
 Charts that carry their own annotations (step 4b of the visual-language work).

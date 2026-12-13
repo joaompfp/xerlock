@@ -1,5 +1,5 @@
 <template>
-  <span v-if="explain.on" class="info-inline"><slot /></span>
+  <span v-if="explain.on && !folded" class="info-inline"><slot /></span>
   <span v-else class="info-tip">
     <button class="info-btn" type="button" :aria-expanded="open ? 'true' : 'false'" :aria-controls="id" @click.stop="open = !open"><Icon name="help" :size="15" label="Explain" /></button>
     <span v-if="open" :id="id" class="info-panel" role="note"><slot /></span>
@@ -18,6 +18,8 @@ let nextId = 0
 export default defineComponent({
   name: 'InfoTip',
   components: { Icon },
+  /** Always behind the "?", whatever the Explain layer says: for words that are never the point of the page. */
+  props: { folded: { type: Boolean, default: false } },
   setup() {
     return { explain: inject<{ on: boolean }>('explain', { on: true }) }
   },

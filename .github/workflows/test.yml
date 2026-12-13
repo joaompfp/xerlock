@@ -96,6 +96,8 @@ jobs:
         working-directory: frontend
       - run: npm run check:chart-annotations -- http://localhost:8000/
         working-directory: frontend
+      - run: npm run check:onboarding -- http://localhost:8000/
+        working-directory: frontend
       - run: npm run check:reschedule -- http://localhost:8000/
         working-directory: frontend
       - run: npm run check:progress-edits -- http://localhost:8000/
