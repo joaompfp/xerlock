@@ -2,10 +2,10 @@
   <div class="wc-wrap">
     <div class="view-bar">
       <div class="strip-title">
-        <span class="strip-sub">
+        <span class="strip-sub"><InfoTip>
           A derived file: the source .xer's own lines, with only the listed cells rewritten. Nothing else moves,
           and the manifest records both hashes and the diff that proves it.
-        </span>
+        </InfoTip></span>
       </div>
       <div class="wc-actions" v-if="support.ok && file">
         <button class="wc-btn" @click="addRow">Add a change</button>
@@ -103,6 +103,7 @@
 
       <template v-if="result">
         <p v-if="result.manifest.rescheduled" class="recalc-note"><strong>{{ result.manifest.rescheduled.statement }}</strong> Settings: {{ result.manifest.rescheduled.options.progress_mode }} progress mode, {{ result.manifest.rescheduled.options.float_type }} float, data date {{ result.manifest.rescheduled.options.data_date }}; read back with {{ result.manifest.rescheduled.round_trip.differing }} differences.</p>
+        <PipelineSteps :steps="pipeline" />
         <div class="wc-headline">
           <span class="wc-h-k">{{ result.summary.edits }} {{ result.summary.edits === 1 ? 'edit' : 'edits' }}</span>
           <span class="wc-h-k">{{ result.summary.activities }} {{ result.summary.activities === 1 ? 'activity' : 'activities' }}</span>
@@ -177,6 +178,8 @@
 
 <script lang="ts">
 import RescheduledCopy from './RescheduledCopy.vue'
+import InfoTip from './ui/InfoTip.vue'
+import PipelineSteps, { type PipelineStep } from './ui/PipelineSteps.vue'
 import { defineComponent, type PropType } from 'vue'
 import { activityByCode } from '../utils/scenario'
 import ProgressEditFields from './ProgressEditFields.vue'
@@ -207,7 +210,7 @@ let seq = 0
 
 export default defineComponent({
   name: 'WorkingCopyView',
-  components: { RescheduledCopy, ProgressEditFields },
+  components: { RescheduledCopy, ProgressEditFields, InfoTip, PipelineSteps },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     /** The File the schedule was parsed from. Null when the page was reloaded and the
@@ -262,6 +265,19 @@ export default defineComponent({
       return out.length && this.alsoReschedule ? [...out, { op: 'reschedule' }] : out
     },
     ready(): boolean { return this.edits.length > 0 },
+    /** What went in, what was done, what came out, and what checked it: the working copy's own audit trail, as steps. */
+    pipeline(): PipelineStep[] {
+      const r = this.result
+      if (!r) return []
+      const m = r.manifest
+      const steps: PipelineStep[] = [
+        { label: 'Source .xer', sub: this.short(m.source.sha256) },
+        { label: `${r.summary.edits} ${r.summary.edits === 1 ? 'edit' : 'edits'}`, sub: `${r.summary.activities} ${r.summary.activities === 1 ? 'activity' : 'activities'}` },
+        { label: 'Working copy', sub: this.short(m.result.sha256) },
+      ]
+      if (m.rescheduled) steps.push({ label: 'Read back', sub: `${m.rescheduled.round_trip.differing} differences`, ok: m.rescheduled.round_trip.differing === 0 })
+      return steps
+    },
     share(): string {
       const v = this.result?.manifest.verification.unchanged_line_share
       return v == null ? '' : `${(v * 100).toFixed(2)}% of the source's lines are byte-identical`

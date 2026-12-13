@@ -39,6 +39,8 @@ export default defineComponent({
 </script>
 
 <style scoped>
+/* The bars are colour: a printed or saved page must keep it. */
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .wf { display: grid; gap: 3px; margin: var(--space-2) 0 var(--space-3); max-width: 640px; }
 .wf-row { display: grid; grid-template-columns: 150px 1fr 56px; align-items: center; gap: var(--space-3); font: var(--text-small); }
 .wf-label { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

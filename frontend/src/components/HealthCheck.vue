@@ -76,7 +76,7 @@
       >
         <template #head><th>Issue</th><th>WBS</th></template>
         <template #cells="{ row: a }">
-              <td><span class="issue-badge" :class="a.bothOpen ? 'issue-severe' : 'issue-warn'">{{ a.bothOpen ? 'Both ends open' : (a.openStart ? (a.dangling ? 'Dangling start (FF/SF only)' : 'No predecessor') : (a.dangling ? 'Dangling finish (SS/SF only)' : 'No successor')) }}</span></td>
+              <td><OpenEndsGlyph :open-start="!!(a.bothOpen || a.openStart)" :open-finish="!!(a.bothOpen || !a.openStart)" /><span class="issue-badge" :class="a.bothOpen ? 'issue-severe' : 'issue-warn'">{{ a.bothOpen ? 'Both ends open' : (a.openStart ? (a.dangling ? 'Dangling start (FF/SF only)' : 'No predecessor') : (a.dangling ? 'Dangling finish (SS/SF only)' : 'No successor')) }}</span></td>
               <td class="wbs-cell">{{ a.wbs_path }}</td>
         </template>
       </ActivityListTable>
@@ -162,7 +162,7 @@
       >
         <template #head><th class="num">Float</th><th class="num">Finish</th></template>
         <template #cells="{ row: a }">
-              <td class="num-cell lag-neg">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="num-cell lag-neg"><FloatBar :days="floatDays(a)" :max-abs="floatMax(negativeFloatList)" />{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
               <td class="num-cell">{{ formatDate(a.early_end) }}</td>
         </template>
       </ActivityListTable>
@@ -183,7 +183,7 @@
       >
         <template #head><th class="num">Float</th><th>WBS</th></template>
         <template #cells="{ row: a }">
-              <td class="num-cell">{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="num-cell"><FloatBar :days="floatDays(a)" :max-abs="floatMax(highFloatList)" />{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
               <td class="wbs-cell">{{ a.wbs_path }}</td>
         </template>
       </ActivityListTable>
@@ -434,6 +434,8 @@ import CollapsibleSection from './CollapsibleSection.vue'
 import HealthConfigPanel from './HealthConfigPanel.vue'
 import HealthRelationships from './HealthRelationships.vue'
 import Icon from './Icon.vue'
+import FloatBar from './ui/FloatBar.vue'
+import OpenEndsGlyph from './ui/OpenEndsGlyph.vue'
 import HealthRecalculation from './HealthRecalculation.vue'
 import { activityOf, codeOf } from '../utils/activityLookup'
 import HealthCriticalPathTest from './HealthCriticalPathTest.vue'
@@ -448,7 +450,7 @@ import type { Annotations } from '../utils/annotations'
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { Icon, JumpButton, RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthCriticalPathTest },
+  components: { FloatBar, OpenEndsGlyph, Icon, JumpButton, RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthCriticalPathTest },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
@@ -692,6 +694,10 @@ export default defineComponent({
     document.removeEventListener('mousedown', this.onDocMousedown)
   },
   methods: {
+    /** An activity's total float in working days, for the bars. */
+    floatDays(a: Activity): number { return (a.total_float_hrs ?? 0) / (a.calendar_hrs_per_day || 8) },
+    /** The largest float of a list, so its bars share one scale. */
+    floatMax(list: Activity[]): number { return Math.max(0, ...list.map(a => Math.abs(this.floatDays(a)))) },
     fmtPoints,
     formatDate,
     formatHours,

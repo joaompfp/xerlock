@@ -25,6 +25,8 @@ export default defineComponent({
 </script>
 
 <style scoped>
+/* The bars are colour: a printed or saved page must keep it. */
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .stack { position: relative; display: flex; height: 10px; border-radius: 2px; background: var(--chip); overflow: visible; }
 .stack-seg { display: block; height: 100%; }
 .stack-seg:first-child { border-radius: 2px 0 0 2px; }

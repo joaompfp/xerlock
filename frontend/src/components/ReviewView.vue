@@ -51,7 +51,8 @@
       <h3>Verdict</h3>
       <div class="rv-verdict">
         <div class="rv-score" :class="scoreClass">{{ r.score }}%</div>
-        <div>
+        <div class="rv-verdict-body">
+          <StackBar class="rv-score-bar" :segs="scoreSegs" :label="`Of 100 points, ${fmt(r.pointsLost)} were lost to failing checks and ${fmt(100 - r.pointsLost)} kept`" />
           <p class="rv-score-text">{{ r.checksPassing }} of {{ r.checksIncluded }} schedule-quality checks pass: 100 − {{ fmt(r.pointsLost) }} points lost, each check weighted as configured in the Health check.</p>
           <p v-if="!r.findings.length" class="rv-ok">Every included check passes.</p>
         </div>
@@ -79,13 +80,14 @@
     <section v-if="r.milestonesAhead.length" class="rv-section">
       <h3>Milestones ahead <em>{{ r.milestonesAchieved }} achieved</em></h3>
       <table class="rv-table">
-        <thead><tr><th>Milestone</th><th class="num">Target</th><th class="num">Forecast</th><th class="num">Variance</th><th>Status</th></tr></thead>
+        <thead><tr><th>Milestone</th><th class="num">Target</th><th class="num">Forecast</th><th class="num">Variance</th><th class="rv-mv">Move</th><th>Status</th></tr></thead>
         <tbody>
           <tr v-for="m in r.milestonesAhead.slice(0, 8)" :key="m.task_id">
             <td><span class="code">{{ m.task_code }}</span> {{ m.task_name }}</td>
             <td class="num">{{ m.target ? formatDate(m.target) : '—' }}</td>
             <td class="num">{{ m.forecast ? formatDate(m.forecast) : '—' }}</td>
             <td class="num" :class="{ bad: (m.varianceDays ?? 0) > 0 }">{{ m.varianceDays == null ? '—' : (m.varianceDays > 0 ? '+' : '') + m.varianceDays + 'd' }}</td>
+            <td class="rv-mv"><DumbbellBar v-if="m.target && m.forecast" :from="ms(m.target)" :to="ms(m.forecast)" :min="msDomain.min" :max="msDomain.max" :late="(m.varianceDays ?? 0) > 0" :label="`Target ${formatDate(m.target)}, forecast ${formatDate(m.forecast)}`" /></td>
             <td><span class="rv-chip" :class="'st-' + m.status">{{ statusLabels[m.status] }}</span></td>
           </tr>
         </tbody>
@@ -131,10 +133,13 @@ import { buildReview, type Review } from '../utils/review'
 import { formatDate } from '../utils/format'
 import { downloadFile, standaloneHtml } from '../utils/exportHtml'
 import RecalcNote from './RecalcNote.vue'
+import StackBar, { type StackSegment } from './ui/StackBar.vue'
+import DumbbellBar from './ui/DumbbellBar.vue'
+import { segments } from '../utils/microcharts'
 
 export default defineComponent({
   name: 'ReviewView',
-  components: { RecalcNote },
+  components: { RecalcNote, StackBar, DumbbellBar },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     /** Recalculate mode is on in the app: this view says when it keeps the file's own values anyway. */
@@ -156,6 +161,20 @@ export default defineComponent({
     return { relinking: null as string | null, relinkQuery: '', relinkError: '', statusLabels: MILESTONE_STATUS_LABELS, severityLabels: SEVERITY_LABELS as Record<string, string> }
   },
   computed: {
+    /** The 100 points as one bar, beside the sentence that says the same: what each failing check cost, and what was kept. */
+    scoreSegs(): StackSegment[] {
+      const lost = this.r.findings.map(f => ({ key: f.key as string, value: f.pointsLost }))
+      const parts = [...lost, { key: 'kept', value: Math.max(0, 100 - this.r.pointsLost) }]
+      const names = new Map(this.r.findings.map(f => [f.key as string, f.label]))
+      return segments(parts).map(s => s.key === 'kept'
+        ? { key: s.key, share: s.share, cls: 'seg-ok', title: `${this.fmt(s.value)} points kept` }
+        : { key: s.key, share: s.share, cls: 'seg-crit', title: `${names.get(s.key)}: ${this.fmt(s.value)} points lost` })
+    },
+    /** One axis for the milestones listed, so their dumbbells can be compared. */
+    msDomain(): { min: number; max: number } {
+      const xs = this.r.milestonesAhead.slice(0, 8).flatMap(m => [m.target, m.forecast]).filter((d): d is string => !!d).map(d => new Date(d).getTime()).filter(x => !isNaN(x))
+      return xs.length ? { min: Math.min(...xs), max: Math.max(...xs) } : { min: 0, max: 0 }
+    },
     r(): Review {
       void this.refreshKey
       return buildReview(this.data, loadHealthConfig(), this.annotations, this.compareData)
@@ -173,6 +192,7 @@ export default defineComponent({
     },
   },
   methods: {
+    ms(d: string): number { return new Date(d).getTime() },
     formatDate,
     provenanceText,
     startRelink(code: string) {
@@ -215,6 +235,10 @@ export default defineComponent({
 .rv-section h3 { margin: 0 0 var(--space-2); font-size: 15px; }
 .rv-section h3 em { font-style: normal; font-weight: 400; color: var(--ink-3); margin-left: 6px; font-size: 13px; }
 .rv-verdict { display: flex; align-items: center; gap: var(--space-4); }
+.rv-verdict-body { flex: 1; min-width: 0; }
+.rv-score-bar { margin-bottom: var(--space-2); }
+.rv-mv { width: 24%; min-width: 100px; }
+@media (max-width: 640px) { .rv-mv { display: none; } }
 .rv-score { font-family: var(--font-mono); font-size: 40px; font-weight: 800; }
 .rv-score.good { color: var(--ok); } .rv-score.mid { color: var(--near); } .rv-score.bad { color: var(--crit); }
 .rv-score-text { margin: 0; font: var(--text-small); color: var(--ink-2); max-width: 640px; }

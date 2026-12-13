@@ -30,6 +30,8 @@ export default defineComponent({
 </script>
 
 <style scoped>
+/* The bars are colour: a printed or saved page must keep it. */
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .db { position: relative; display: block; width: 100%; min-width: 90px; height: 14px; }
 .db::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--chip); }
 .db-link { position: absolute; top: 5px; height: 4px; border-radius: 2px; }

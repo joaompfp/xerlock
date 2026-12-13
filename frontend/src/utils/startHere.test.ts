@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { START_HERE_KEY, markStartHereDone, shouldShowStartHere } from './startHere'
+import { START_HERE_KEY, gestureHintVisits, markStartHereDone, shouldShowStartHere } from './startHere'
 
 const store = (init: Record<string, string> = {}) => {
   const m = { ...init }
@@ -15,4 +15,12 @@ describe('the Start here row', () => {
     expect(shouldShowStartHere(store({ [START_HERE_KEY]: 'done' }))).toBe(false)
   })
   it('is not shown when storage is unavailable, so it cannot nag', () => expect(shouldShowStartHere(null)).toBe(false))
+})
+
+describe('the gesture hint', () => {
+  it('counts visits, this one included', () => {
+    const s = store()
+    expect([gestureHintVisits(s), gestureHintVisits(s), gestureHintVisits(s), gestureHintVisits(s)]).toEqual([1, 2, 3, 4])
+  })
+  it('is always the first visit without storage', () => expect(gestureHintVisits(null)).toBe(1))
 })

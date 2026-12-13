@@ -4,6 +4,24 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.32.0] - 2026-12-13
+
+The visual details that were left (step 6 of the visual-language work).
+
+### Added
+- **Float as a bar out from zero** in the Health check's Negative Float and High Float lists, beside the number:
+  negative to the left in the failing colour, slack to the right in the warning one.
+- **Open ends as a line with a dot at each end**: filled where the activity is tied into the logic, hollow where it
+  is not, with the word beside it as before and a name for assistive technology.
+- **The Review draws its 100 points as one bar and its milestones as dumbbells**, beside the sentences, which are
+  unchanged: the Review is the page that gets forwarded, so the pictures are added to the words, never instead. The
+  bars keep their colour when printed or saved as HTML. The dumbbell column is left out on a phone, where the dates
+  and the variance still say the same.
+- **The working copy shows how it was made as steps**: source and its hash, the edits, the copy and its hash, and
+  the read-back (ticked when it found no differences). The sentence that explained it is behind the "?".
+- **The network's gestures as icons** (scroll, drag, Esc) for the first three visits, then they get out of the way.
+- A check for these (`npm run check:visual-details`, in CI), and the working copy's steps in `check:progress-edits`.
+
 ## [1.31.0] - 2026-12-13
 
 The first visit, in pictures (step 5 of the visual-language work).
