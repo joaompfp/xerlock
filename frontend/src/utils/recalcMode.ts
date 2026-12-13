@@ -7,7 +7,7 @@
 // fields that differ, and the copy's project says so. A surface that cannot show that marking is
 // given the original instead (App.vue decides which), and nothing is replaced silently.
 
-import type { Activity, RecalculatedBy, Schedule } from '../types/schedule'
+import type { Activity, RecalculatedBy, Relationship, Schedule } from '../types/schedule'
 import { slim } from './scenario'
 import { formatDate } from './format'
 
@@ -67,11 +67,28 @@ export function staleStoredDates(data: Schedule): number {
 
 /** A copy of `data` whose recalculated activities carry the engine's values and `recalc`. */
 export function applyRecalculated(data: Schedule, result: RecalculatedResult, engineVersion: string): Schedule {
+  // Which relationships drive, as the engine found them. The relationship values the file stored (driving,
+  // free float) were computed from its stored dates, so on any relationship that touches a recalculated
+  // activity they are replaced: `driving` from the recalculation, and the relationship's free float, which
+  // the engine does not compute link by link, withdrawn rather than shown as if it still held.
+  const placed = (id: number) => result.activities[String(id)]
+  const drives = (pred: number, succ: number) => placed(succ)?.driving.includes(pred) ?? false
+  const rels = (rs: Relationship[], mine: number, mineIsSucc: boolean): Relationship[] => rs.map(rel => {
+    const other = rel.task_id
+    const [pred, succ] = mineIsSucc ? [other, mine] : [mine, other]
+    if (!placed(pred) && !placed(succ)) return rel
+    return { ...rel, driving: placed(succ) ? drives(pred, succ) : rel.driving, free_float_hrs: null }
+  })
   const activities: Activity[] = data.activities.map(a => {
     const r = result.activities[String(a.task_id)]
-    if (!r) return a
+    const predecessors = rels(a.predecessors || [], a.task_id, true)
+    const successors = rels(a.successors || [], a.task_id, false)
+    // An activity nothing about which was recalculated is the very same object, so nothing is copied for it.
+    if (!r && predecessors.every((x, i) => x === a.predecessors[i]) && successors.every((x, i) => x === a.successors[i])) return a
+    if (!r) return { ...a, predecessors, successors }
     return {
       ...a,
+      predecessors, successors,
       early_start: r.es, early_end: r.ef, late_start: r.ls, late_end: r.lf,
       total_float_hrs: r.tf, free_float_hrs: r.ff ?? a.free_float_hrs,
       is_critical: r.critical,

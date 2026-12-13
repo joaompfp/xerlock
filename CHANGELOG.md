@@ -8,6 +8,11 @@ snapshots rely on, is a major version.
 
 Phase 1 of issue #102, closed: the network and the what-if work from the recalculation.
 
+### Fixed
+- The detail panel no longer shows which links drive, or a link's free float, from the file's stale dates:
+  `driving` follows the recalculation, and a link's own free float, which the engine does not compute link by
+  link, is withdrawn on any link touching a recalculated activity rather than shown as current.
+
 ### Added
 - **Critical path network in Recalculate mode**: recalculated boxes are dashed, with a key entry and a hover;
   the panel that opens on an activity (in any view) says its dates and float, and its neighbours', are the
