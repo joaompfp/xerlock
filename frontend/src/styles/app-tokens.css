@@ -26,6 +26,12 @@
   --accent: #2456E6;
   --accent-soft: #E8EDFD;
 
+  /* Provenance (values XERlock computed): neutral on purpose. Hue means state and --accent means "you can
+     act on this", so "not the file's" is carried by line style and an R mark, in the ink colours, which keeps it
+     legible in greyscale print and re-themes with them. */
+  --prov: var(--ink-2);
+  --prov-soft: var(--chip);
+
   /* Semantic state */
   --crit: #B4291B;
   --crit-soft: #FBE7E3;

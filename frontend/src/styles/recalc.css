@@ -3,7 +3,7 @@
    stored wrongly is stronger than one the recalculation merely re-derived. Global, not scoped: the
    marks sit inside other components' cells. */
 
-.recalc-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--space-3); margin-bottom: var(--space-4); padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); font: var(--text-small); color: var(--ink); }
+.recalc-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--space-3); margin-bottom: var(--space-4); padding: 8px 12px; border: 1px solid var(--prov); border-radius: var(--radius-sm); background: var(--prov-soft); font: var(--text-small); color: var(--ink); }
 .recalc-banner strong { font-weight: 600; }
 .recalc-banner .recalc-where { color: var(--ink-soft); }
 .recalc-banner .recalc-actions { margin-left: auto; display: flex; gap: var(--space-2); }
@@ -12,16 +12,19 @@
 .recalc-banner > span:not(.recalc-actions) { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 600px) { .recalc-banner { flex-direction: column; align-items: stretch; } .recalc-banner .recalc-actions { margin-left: 0; } }
 
-.recalc-val { color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: help; }
-.recalc-val.differs { background: var(--accent-soft); border-bottom-style: solid; font-weight: 600; }
-.recalc-val::after { content: "R"; font-size: 0.62em; vertical-align: super; margin-left: 1px; opacity: 0.8; }
+.recalc-val { border-bottom: 1px dotted var(--prov); cursor: help; }
+.recalc-val.differs { background: var(--prov-soft); font-weight: 600; }
+/* The R is a real mark, not a superscript: it prints, survives greyscale and has a name for a screen reader.
+   Filled where the file's own value was wrong. The first declaration is for a browser without alt text. */
+.recalc-val::after { content: "R"; content: "R" / "recalculated by XERlock"; display: inline-block; margin-left: 3px; padding: 0 3px; border: 1px solid var(--prov); border-radius: 3px; color: var(--prov); font: 600 9px/12px var(--font-mono); vertical-align: 1px; font-style: normal; }
+.recalc-val.differs::after { background: var(--prov); color: var(--panel); content: "R"; content: "R" / "recalculated by XERlock; the file stored a different value"; }
 
-/* On the Gantt: a recalculated bar or milestone is dashed; where the file's value was wrong it also wears the accent ring. */
+/* On the Gantt: a recalculated bar or milestone is dashed; where the file's value was wrong it also wears a heavier ring. */
 .g-bar.recalc, .g-milestone.recalc { border-style: dashed !important; }
-.g-bar.recalc-differs, .g-milestone.recalc-differs { box-shadow: 0 0 0 1.5px var(--accent); }
-.lg-recalc { background: transparent !important; border-style: dashed !important; border-color: var(--accent) !important; }
+.g-bar.recalc-differs, .g-milestone.recalc-differs { box-shadow: 0 0 0 1.5px var(--prov); }
+.lg-recalc { background: transparent !important; border-style: dashed !important; border-color: var(--prov) !important; }
 
-.recalc-note { margin: 0 0 var(--space-4); padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); font: var(--text-small); color: var(--ink); }
+.recalc-note { margin: 0 0 var(--space-4); padding: 8px 12px; border-left: 3px solid var(--prov); background: var(--prov-soft); font: var(--text-small); color: var(--ink); }
 
 .wc-also { display: flex; gap: var(--space-2); align-items: baseline; margin: var(--space-3) 0; font: var(--text-small); color: var(--ink-soft); }
 .wc-date { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 8px; background: var(--panel); color: var(--ink); font: var(--text-small); }

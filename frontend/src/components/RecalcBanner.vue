@@ -2,8 +2,10 @@
   <div v-if="state === 'on'" class="recalc-banner" role="status">
     <strong>Recalculated by XERlock v{{ version }}</strong>
     <span>stored dates differ in {{ differing }} {{ differing === 1 ? 'activity' : 'activities' }}</span>
-    <span class="recalc-legend">Values marked <span class="recalc-val">like this</span> are XERlock's, not the file's; <span class="recalc-val differs">stronger</span> where the file's stored value was wrong. Hover for what the file stored.</span>
-    <span class="recalc-where">Shown recalculated in: {{ shownIn }}. Every other view shows the file's own values.</span>
+    <InfoTip>
+      <span class="recalc-legend">Values marked <span class="recalc-val">like this</span> are XERlock's, not the file's; <span class="recalc-val differs">filled</span> where the file's stored value was wrong. Hover for what the file stored, or add the "As stored" columns to the Activity table.</span>
+      <span class="recalc-where"> Shown recalculated in: {{ shownIn }}. Every other view shows the file's own values.</span>
+    </InfoTip>
     <span class="recalc-actions"><button class="btn-tiny-light" @click="$emit('off')">Show the file's values</button></span>
   </div>
   <div v-else-if="state === 'offer'" class="recalc-banner offer" role="status">
@@ -16,12 +18,14 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
+import InfoTip from './ui/InfoTip.vue'
 
 /** The persistent notice of Recalculate mode: when the file's stored dates are out of date it offers to
  *  recalculate; once recalculated it says so on every view, names the views that show recalculated
  *  values, and explains the marking. Nothing is recalculated without this being visible. */
 export default defineComponent({
   name: 'RecalcBanner',
+  components: { InfoTip },
   props: {
     state: { type: String as PropType<'off' | 'offer' | 'on'>, required: true },
     differing: { type: Number, default: 0 },

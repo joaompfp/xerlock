@@ -23,6 +23,7 @@
         <option v-for="c in codeValuesByType.get(t)" :key="c" :value="c">{{ c }}</option>
       </select>
     </span>
+    <button v-if="hasRecalc" class="btn-outline stored-toggle" :class="{ active: showStored }" :aria-pressed="showStored ? 'true' : 'false'" title="Add what the file stored for start, end and float beside the recalculated values" @click="showStored = !showStored">As stored</button>
     <button class="btn-outline btn-export-view" @click="$emit('export-view', filteredActivities)">
       Export view (.csv)
     </button>
@@ -39,16 +40,17 @@
           <th @click="sortBy('early_start')" class="sortable num">Start {{ sortIcon('early_start') }}</th>
           <th @click="sortBy('early_end')" class="sortable num">End {{ sortIcon('early_end') }}</th>
           <th @click="sortBy('total_float_hrs')" class="sortable num">Float {{ sortIcon('total_float_hrs') }}</th>
+          <template v-if="storedShown"><th class="num stored-col">File's start</th><th class="num stored-col">File's end</th><th class="num stored-col">File's float</th></template>
         </tr>
       </thead>
       <tbody>
         <tr v-if="filteredActivities.length === 0" class="table-empty-row">
-          <td :colspan="8">
+          <td :colspan="colCount">
             <span class="table-empty">No activities match the current filters.</span>
           </td>
         </tr>
         <!-- Only the rows in view are drawn; these keep the scroll height of the rest. -->
-        <tr v-if="padTop" class="vt-pad" aria-hidden="true"><td colspan="8" :style="{ height: padTop + 'px' }"></td></tr>
+        <tr v-if="padTop" class="vt-pad" aria-hidden="true"><td :colspan="colCount" :style="{ height: padTop + 'px' }"></td></tr>
         <tr
           v-for="act in shownActivities"
           :key="act.task_id"
@@ -72,10 +74,15 @@
           <td class="num-cell"><span :class="markClass(act, 'es')" :title="markTitle(act, 'es')">{{ formatDate(displayStart(act)) }}</span></td>
           <td class="num-cell"><span :class="markClass(act, 'ef')" :title="markTitle(act, 'ef')">{{ formatDate(displayEnd(act)) }}</span></td>
           <td class="num-cell" :class="floatClass(act.total_float_hrs)"><span :class="markClass(act, 'tf')" :title="markTitle(act, 'tf')">{{ formatFloat(act.total_float_hrs, act.calendar_hrs_per_day) }}</span></td>
+          <template v-if="storedShown">
+            <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_start) : '' }}</td>
+            <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_end) : '' }}</td>
+            <td class="num-cell stored-col">{{ act.recalc ? formatFloat(act.recalc.stored.total_float_hrs, act.calendar_hrs_per_day) : '' }}</td>
+          </template>
         </tr>
-        <tr v-if="padBottom" class="vt-pad" aria-hidden="true"><td colspan="8" :style="{ height: padBottom + 'px' }"></td></tr>
+        <tr v-if="padBottom" class="vt-pad" aria-hidden="true"><td :colspan="colCount" :style="{ height: padBottom + 'px' }"></td></tr>
         <tr v-if="selectedAct" class="rel-row">
-          <td colspan="8">
+          <td :colspan="colCount">
             <div class="rel-wbs-path" v-if="selectedAct.wbs_path">{{ selectedAct.wbs_path }}</div>
             <div class="rel-panel">
               <div class="rel-col">
@@ -144,6 +151,8 @@ export default defineComponent({
   data() {
     return {
       search: '',
+      /** Recalculate mode: show what the file stored beside each recalculated value (off by default). */
+      showStored: false,
       statusFilter: '',
       showCriticalOnly: false,
       sortField: 'total_float_hrs' as SortField,
@@ -157,6 +166,10 @@ export default defineComponent({
     }
   },
   computed: {
+    hasRecalc(): boolean { return this.data.activities.some(a => !!a.recalc) },
+    /** The "As stored" columns are drawn only while the schedule is recalculated: with the mode off there is nothing stored beside it. */
+    storedShown(): boolean { return this.hasRecalc && this.showStored },
+    colCount(): number { return this.storedShown ? 11 : 8 },
     filteredActivities(): Activity[] {
       let acts = [...this.data.activities]
       if (this.search) {
@@ -272,6 +285,8 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.stored-col { color: var(--ink-3); background: var(--panel-2); }
+.stored-toggle.active { background: var(--chip); color: var(--ink); }
 .vt-pad td { padding: 0; border: 0; }
 .data-table tbody tr.vt-pad:hover td { background: none; }
 </style>
