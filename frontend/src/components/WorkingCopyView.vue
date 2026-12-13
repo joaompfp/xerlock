@@ -53,6 +53,7 @@
                 <option value="add_link">Add a relationship</option>
                 <option value="remove_link">Remove a relationship</option>
                 <option value="set_note" :disabled="!noteSupport.ok">Add a notebook note</option>
+                <option v-for="p in progressOps" :key="p.op" :value="p.op">{{ p.label }}</option>
               </select>
             </td>
             <td class="wc-fields">
@@ -69,7 +70,8 @@
                 </template>
               </template>
               <template v-else>
-                <label>Activity <input :list="listId" v-model="row.code" placeholder="Activity ID" class="wc-code" /></label>
+                <label v-if="needsActivity(row.op) || !isProgress(row.op)">Activity <input :list="listId" v-model="row.code" placeholder="Activity ID" class="wc-code" /></label>
+                <ProgressEditFields v-if="isProgress(row.op)" :row="row" />
                 <label v-if="row.op === 'set_name'">New name <input v-model="row.name" class="wc-name" maxlength="255" /></label>
                 <label v-if="row.op === 'set_duration'">
                   Remaining (working days) <input type="number" min="0" step="0.5" v-model.number="row.days" class="wc-num" />
@@ -91,10 +93,16 @@
         </tbody>
       </table>
 
+      <label v-if="rows.length" class="wc-also">
+        <input type="checkbox" v-model="alsoReschedule" />
+        Then recalculate every date with XERlock, so the dates follow these edits. The copy then says its dates are XERlock's, not P6's.
+      </label>
+
       <div v-if="running" class="wc-running"><span class="spinner"></span>{{ stage || 'Writing…' }}</div>
       <p v-if="error" class="wc-error">{{ error }}</p>
 
       <template v-if="result">
+        <p v-if="result.manifest.rescheduled" class="recalc-note"><strong>{{ result.manifest.rescheduled.statement }}</strong> Settings: {{ result.manifest.rescheduled.options.progress_mode }} progress mode, {{ result.manifest.rescheduled.options.float_type }} float, data date {{ result.manifest.rescheduled.options.data_date }}; read back with {{ result.manifest.rescheduled.round_trip.differing }} differences.</p>
         <div class="wc-headline">
           <span class="wc-h-k">{{ result.summary.edits }} {{ result.summary.edits === 1 ? 'edit' : 'edits' }}</span>
           <span class="wc-h-k">{{ result.summary.activities }} {{ result.summary.activities === 1 ? 'activity' : 'activities' }}</span>
@@ -171,6 +179,8 @@
 import RescheduledCopy from './RescheduledCopy.vue'
 import { defineComponent, type PropType } from 'vue'
 import { activityByCode } from '../utils/scenario'
+import ProgressEditFields from './ProgressEditFields.vue'
+import { PROGRESS_OPS, isProgressOp, needsActivity, progressEdit, progressProblem, type ProgressRow } from '../utils/progressEdits'
 import { downloadJson } from '../utils/export'
 import {
   APP_VERSION, downloadBytes, notebookSupport, sha256Hex, workingCopySupport,
@@ -178,7 +188,7 @@ import {
 } from '../utils/workingCopy'
 import type { Activity, Schedule } from '../types/schedule'
 
-interface Row {
+interface Row extends ProgressRow {
   op: WorkingCopyOp
   code: string
   name: string
@@ -197,7 +207,7 @@ let seq = 0
 
 export default defineComponent({
   name: 'WorkingCopyView',
-  components: { RescheduledCopy },
+  components: { RescheduledCopy, ProgressEditFields },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     /** The File the schedule was parsed from. Null when the page was reloaded and the
@@ -210,6 +220,9 @@ export default defineComponent({
     return {
       listId: `wc-activities-${++seq}`,
       rows: [] as Row[],
+      progressOps: PROGRESS_OPS,
+      // Recalculate every date in the same copy, after the edits (the writer's 'reschedule').
+      alsoReschedule: false,
       running: false,
       stage: '',
       error: null as string | null,
@@ -236,13 +249,17 @@ export default defineComponent({
             : { op: row.op, pred: pred.task_id, succ: succ.task_id })
           continue
         }
+        if (isProgressOp(row.op)) {
+          out.push(progressEdit(row, needsActivity(row.op) ? act(row.code)!.task_id : null))
+          continue
+        }
         const a = act(row.code)!
         if (row.op === 'set_name') out.push({ op: row.op, task_id: a.task_id, name: row.name.trim() })
         else if (row.op === 'set_duration') out.push({ op: row.op, task_id: a.task_id, days: row.days ?? 0 })
         else if (row.op === 'set_note') out.push({ op: row.op, task_id: a.task_id, text: row.text.trim() })
         else out.push({ op: row.op, task_id: a.task_id })
       }
-      return out
+      return out.length && this.alsoReschedule ? [...out, { op: 'reschedule' }] : out
     },
     ready(): boolean { return this.edits.length > 0 },
     share(): string {
@@ -252,12 +269,13 @@ export default defineComponent({
   },
   watch: {
     'data.project.proj_short_name'() { this.reset() },
+    alsoReschedule() { this.result = null; this.bytes = null; this.error = null; this.verifyResult = null },
     rows: { deep: true, handler() { this.result = null; this.bytes = null; this.error = null; this.verifyResult = null } },
   },
   methods: {
     reset() { this.rows = []; this.result = null; this.bytes = null; this.error = null; this.verifyResult = null },
     addRow() {
-      this.rows.push({ op: 'set_name', code: '', name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: '' })
+      this.rows.push({ op: 'set_name', code: '', name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: '', date: '', start: '', pct: null, cstr: '' })
     },
     removeRow(i: number) { this.rows.splice(i, 1) },
     /** Open review notes become P6 notebook topics, one per activity, oldest first. */
@@ -265,10 +283,13 @@ export default defineComponent({
       const already = new Set(this.rows.filter(r => r.op === 'set_note').map(r => r.code))
       for (const n of this.notes) {
         if (already.has(n.code)) continue
-        this.rows.push({ op: 'set_note', code: n.code, name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: n.text })
+        this.rows.push({ op: 'set_note', code: n.code, name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: n.text, date: '', start: '', pct: null, cstr: '' })
       }
     },
+    isProgress: isProgressOp,
+    needsActivity,
     isEmptyRow(row: Row): boolean {
+      if (row.op === 'set_data_date') return false
       if (row.op === 'add_link' || row.op === 'remove_link') return !row.pred.trim() && !row.succ.trim()
       return !row.code.trim()
     },
@@ -286,6 +307,8 @@ export default defineComponent({
         return null
       }
       const a = act(row.code)
+      if (needsActivity(row.op) && !a) return 'No activity has that ID in this file.'
+      if (isProgressOp(row.op)) return progressProblem(row)
       if (!a) return 'No activity has that ID in this file.'
       if (row.op === 'set_name' && !row.name.trim()) return 'Enter the new name.'
       if (row.op === 'set_duration') {

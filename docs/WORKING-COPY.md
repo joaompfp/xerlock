@@ -73,9 +73,31 @@ conversion the what-if sandbox uses. `set_note` writes the text as a P6 notebook
 under the export's task notebook type (preferring `General`), prefixed with the app version and
 date so a topic that travels alone says where it came from.
 
+## Progress edits
+
+Five edits for the state of the work rather than its logic (issue #102, phase 3). Dates are
+`YYYY-MM-DD HH:MM`, always in full: a date with no time of day would be a time the writer invented.
+
+| Edit | Writes | Rules |
+|---|---|---|
+| `{"op": "set_data_date", "date": ...}` | `PROJECT.last_recalc_date` | A warning, not a refusal, if actual dates in the file are after it |
+| `{"op": "set_actual_start", "task_id": n, "date": ...}` | `act_start_date`; `status_code` to `TK_Active` if it was not started | Not after the data date; not after a completed activity's own finish |
+| `{"op": "set_actual_finish", "task_id": n, "date": ..., "start": ...}` | `act_end_date`, `status_code` to `TK_Complete`, `remain_drtn_hr_cnt` to 0, `phys_complete_pct` to 100 (not for percent by duration) | Needs an actual start (the edit's `start` gives one for work that has none); not before the start, not after the data date |
+| `{"op": "set_percent_complete", "task_id": n, "pct": ...}` | By physical %: `phys_complete_pct`, remaining untouched. By duration %: `remain_drtn_hr_cnt` = original duration x (1 - pct) | Only on work in progress, strictly between 0 and 100 (the actual start is 0%, the actual finish 100%); **refused for percent by units**, which depend on resources the writer does not model |
+| `{"op": "set_constraint", "task_id": n, "type": ..., "date": ...}` | `cstr_type`, `cstr_date` (the primary constraint) | The nine P6 types; every type but ALAP needs a date, ALAP takes none; not on completed work; a warning that P6 ignores a start constraint on started work |
+
+None of these touches suspend and resume, expected finish or resource-driven progress. Each is
+validated before anything is written, and one refusal aborts the whole batch.
+
+**Edit, then recalculate.** `reschedule` may follow any of the above (and the older edits) in the
+same copy, wherever it is listed: it runs last, reads the file as the edits leave it, and writes the
+engine's dates, so the dates follow the progress. The copy then carries the same manifest block and
+the same gate as a copy that only reschedules, and says its dates are XERlock's, not P6's. Without
+`reschedule` the copy keeps the source's dates and the manifest says so.
+
 ## The rescheduled working copy
 
-`{"op": "reschedule"}`, on its own (a list with any other edit is refused). For a file exported
+`{"op": "reschedule"}`, alone or last in a list of the edits above. For a file exported
 without a recalculation in P6: the same .xer with the dates, float and longest-path flags of every
 activity that is not complete rewritten from XERlock's engine, cell by cell, in the cells P6 fills:
 `early_start_date`, `early_end_date`, `late_start_date`, `late_end_date`, `restart_date`,

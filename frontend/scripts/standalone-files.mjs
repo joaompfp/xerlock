@@ -6,5 +6,5 @@
 export const STANDALONE_PYTHON_FILES = [
   'model.py', 'schedule.py', 'xer.py', 'pmxml.py', 'mspdi.py', 'analysis.py', 'worktime.py',
   'cpm_core.py', 'cpm.py', 'recalc.py', 'cpm_msp.py', 'recalc_msp.py',
-  'scenario.py', 'qsra.py', 'whatif.py', 'recalculated.py', 'rescheduled.py', 'xerwrite.py',
+  'scenario.py', 'qsra.py', 'whatif.py', 'recalculated.py', 'rescheduled.py', 'xerprogress.py', 'xerwrite.py',
 ]

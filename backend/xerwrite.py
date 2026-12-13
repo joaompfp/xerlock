@@ -28,6 +28,8 @@ from datetime import datetime, timezone
 from html import escape
 from typing import Any, Optional, TypedDict
 
+from backend import xerprogress
+
 # The formats this can edit. A Project XML or .mpp is a different document with a
 # different writer; refusing is better than producing a file that only looks right.
 EDITABLE = ("xer",)
@@ -407,14 +409,11 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
     warnings: list[str] = []
     rescheduled: Optional[dict] = None
 
-    if any(isinstance(e, dict) and e.get("op") == "reschedule" for e in edits):
-        # Every date in the file is rewritten from the engine, so a name or a note beside it would be a
-        # second, unrelated change in the same journal: this copy stands on its own.
-        if len(edits) != 1:
-            raise EditRefused("A rescheduled working copy is made on its own; take other edits in a separate copy.")
-        rescheduled = _reschedule(doc, project, journal, version)
-        warnings.extend(rescheduled["warnings"])
-        edits = []
+    # A reschedule reads the file as the other edits leave it, so it runs after them whatever its place in the list.
+    reschedule_wanted = sum(1 for e in edits if isinstance(e, dict) and e.get("op") == "reschedule")
+    if reschedule_wanted > 1:
+        raise EditRefused("A working copy is rescheduled once; list 'reschedule' once.")
+    edits = [e for e in edits if not (isinstance(e, dict) and e.get("op") == "reschedule")]
 
     for n, edit in enumerate(edits, 1):
         if not isinstance(edit, dict):
@@ -490,6 +489,9 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
                 }, f"{where}: the note"))
                 entry["detail"] = "notebook topic added: " + _short(text)
 
+        elif op in xerprogress.OPS:
+            xerprogress.apply(doc, edit, where, entry, warnings, project)
+
         elif op in ("add_link", "remove_link"):
             pred_id = _int_id(edit.get("pred"), f"{where}: the predecessor")
             succ_id = _int_id(edit.get("succ"), f"{where}: the successor")
@@ -552,6 +554,10 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
             raise EditRefused(f"{where}: unknown operation '{op}'.")
 
         journal.append(entry)
+
+    if reschedule_wanted:
+        rescheduled = _reschedule(doc, project, journal, version)
+        warnings.extend(rescheduled["warnings"])
 
     records = doc._records()
     derived = b"\n".join(text for kind, text, _i in records if kind != "-")
@@ -690,7 +696,7 @@ def _plan_from(doc: "XerDoc", project: dict, version: str) -> dict:
     fd, path = tempfile.mkstemp(suffix=".xer")
     try:
         with os.fdopen(fd, "wb") as fh:
-            fh.write(doc.raw)
+            fh.write(doc.render())      # the file as the edits before this one leave it
         schedule = parse_schedule(path, project.get("proj_id"))
     except ValueError as e:
         raise EditRefused(f"The file could not be read to reschedule it: {e}")
@@ -718,7 +724,7 @@ def _reschedule(doc: "XerDoc", project: dict, journal: list, version: str) -> di
     plan = _plan_from(doc, project, version)
     fields = doc.table("TASK")["fields"]
     code_i = doc.field_index("TASK", "task_code")
-    n = 0
+    n = len(journal)      # the journal goes on from the edits that came before
 
     def write(task_id: int, cells: dict, label: str) -> bool:
         rows = doc.rows_where("TASK", "task_id", task_id)
