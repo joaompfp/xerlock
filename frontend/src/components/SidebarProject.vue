@@ -19,6 +19,7 @@
         <i class="tb-bar"><u :style="{ width: project.pct_complete + '%' }"></u></i>
       </div>
     </div>
+    <div v-if="recalculated" class="sb-file-figures">These figures are the file's own, not the recalculation's.</div>
   </div>
 </template>
 
@@ -38,7 +39,13 @@ export default defineComponent({
     completeCount: { type: Number, required: true },
     /** The tooltip on the TF ≤ 0 figure: what inflates it. */
     criticalTip: { type: String, required: true },
+    /** Recalculate mode is on: these headline figures are still the file's, and say so. */
+    recalculated: { type: Boolean, default: false },
   },
   methods: { formatDate },
 })
 </script>
+
+<style scoped>
+.sb-file-figures { margin-top: 6px; font: var(--text-micro); color: var(--ink-soft); }
+</style>

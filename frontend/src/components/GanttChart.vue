@@ -308,7 +308,7 @@ import { usableHeightPx } from '../utils/paper'
 import {
   type Zoom,
   timelineRange, unionRange, dayWidthFor, totalWidth,
-  dateToX, yearTicks, monthTicks, monthBandTicks, weekTicks, dayTicks, weekendRects,
+  dateToX, thinTicks, yearTicks, monthTicks, monthBandTicks, weekTicks, dayTicks, weekendRects,
   rowsPerPrintPage, printPageRanges, zoomForDayWidth,
   type Tick,
 } from '../utils/ganttGeometry'
@@ -573,9 +573,9 @@ export default defineComponent({
       return this.printing || this.dayWidthOverride ? zoomForDayWidth(this.dayWidth) : this.zoom
     },
     bandTicks(): Tick[] {
-      return this.tickZoom === 'day' || this.tickZoom === 'week'
+      return thinTicks(this.tickZoom === 'day' || this.tickZoom === 'week'
         ? monthBandTicks(this.rangeStart, this.rangeEnd, this.dayWidth)
-        : yearTicks(this.rangeStart, this.rangeEnd, this.dayWidth)
+        : yearTicks(this.rangeStart, this.rangeEnd, this.dayWidth), 8)
     },
     monthTicks(): Tick[] {
       return monthTicks(this.rangeStart, this.rangeEnd, this.dayWidth)
@@ -587,9 +587,9 @@ export default defineComponent({
       return dayTicks(this.rangeStart, this.rangeEnd, this.dayWidth)
     },
     detailTicks(): Tick[] {
-      if (this.tickZoom === 'month' || this.tickZoom === 'quarter') return this.monthTicks
-      if (this.tickZoom === 'week') return this.weekTicks
-      return this.dayTicks
+      if (this.tickZoom === 'month' || this.tickZoom === 'quarter') return thinTicks(this.monthTicks)
+      if (this.tickZoom === 'week') return thinTicks(this.weekTicks)
+      return thinTicks(this.dayTicks)
     },
     secondaryMonthGridlines(): Tick[] {
       return this.tickZoom === 'day' || this.tickZoom === 'week' ? this.monthTicks : []

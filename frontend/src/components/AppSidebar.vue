@@ -13,7 +13,7 @@
       </button>
     </div>
 
-    <SidebarProject :project="project" :activity-count="activityCount" :complete-count="completeCount" :critical-tip="criticalTip" />
+    <SidebarProject :recalculated="recalculated" :project="project" :activity-count="activityCount" :complete-count="completeCount" :critical-tip="criticalTip" />
 
     <SidebarNav
       :groups="groups"
@@ -32,6 +32,7 @@
         :annotation-count="annotationCount"
         :exporting="exporting"
         :export-state="exportState"
+        :recalculated="recalculated"
         @update:open="v => $emit('update:exportMenuOpen', v)"
         @export="kind => $emit('export', kind)"
       />
@@ -79,6 +80,8 @@ export default defineComponent({
     exportMenuOpen: { type: Boolean, default: false },
     exporting: { type: Boolean, default: false },
     exportState: { type: String as PropType<'idle' | 'working' | 'done'>, default: 'idle' },
+    /** Recalculate mode is on: the export menu says what the files will say about it. */
+    recalculated: { type: Boolean, default: false },
     theme: { type: String, required: true },
     themeOptions: { type: Object as PropType<Record<string, string>>, required: true },
     releaseUrl: { type: String, required: true },

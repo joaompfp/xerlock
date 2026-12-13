@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, Relationship, Schedule } from '../types/schedule'
-import { applyRecalculated, provenanceStatement, viewData, recalculatedNote, differsFromFile, isRecalculated, showsRecalculated, staleStoredDates, RECALCULATED_VIEWS, type RecalculatedResult } from './recalcMode'
+import { applyRecalculated, provenanceStatement, viewData, recalculatedNote, differsFromFile, isRecalculated, markClass, markTitle, showsRecalculated, staleStoredDates, RECALCULATED_VIEWS, type RecalculatedResult } from './recalcMode'
 
 const act = (id: number, over: Partial<Activity> = {}): Activity => ({
   task_id: id, task_code: `A${id}`, task_name: `Activity ${id}`, early_start: '2026-03-02 08:00', early_end: '2026-03-03 16:00',
@@ -179,5 +179,30 @@ describe('provenanceStatement', () => {
     expect(lines.join(' ')).toMatch(/retained progress mode.*FT_FF float.*rcal_Predecessor.*total float <= 0 h.*2026-03-02 08:00/)
     expect(lines.join(' ')).toContain('differ from this recalculation in 1 activity')
     expect(lines).toContain('Note: check this.')
+  })
+})
+
+describe('the mark on a value', () => {
+  const rec = (over: Partial<Activity> = {}) => applyRecalculated(data([act(1, over)]), result(), '1.26.0').activities[0]
+
+  it('marks a recalculated start and says what the file stored', () => {
+    const a = rec()
+    expect(markClass(a, 'es')).toEqual(['recalc-val', { differs: true }])
+    expect(markTitle(a, 'es')).toContain('The file stored: ')
+    expect(markTitle(a, 'es')).toContain('(wrong)')
+  })
+
+  it('does not mark a start or finish that is an actual date: the cell shows the file\'s value, so it must not claim otherwise', () => {
+    const a = rec({ act_start: '2026-03-01 08:00', status: 'TK_Active' })
+    expect(markClass(a, 'es')).toBeNull()
+    expect(markTitle(a, 'es')).toBe('Actual start: from the file, not recalculated')
+    // the finish of the same activity is still the recalculated early finish
+    expect(markClass(a, 'ef')).toEqual(['recalc-val', { differs: true }])
+    expect(markClass(rec({ act_end: '2026-03-04 16:00' }), 'ef')).toBeNull()
+  })
+
+  it('marks nothing on the file\'s own values', () => {
+    expect(markClass(act(1), 'tf')).toBeNull()
+    expect(markTitle(act(1), 'tf')).toBeUndefined()
   })
 })

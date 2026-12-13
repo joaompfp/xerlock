@@ -76,6 +76,19 @@ function xOf(date: Date, rangeStart: Date, dayWidth: number): number {
   return Math.round(((date.getTime() - rangeStart.getTime()) / MS_PER_DAY) * dayWidth)
 }
 
+/** The ticks whose labels fit: one that would run into the label before it (a narrow screen, a zoomed-out
+ *  chart) is dropped, so the labels that remain can be read. The tick's line is not drawn from this list. */
+export function thinTicks(ticks: Tick[], charPx = 7, padPx = 10): Tick[] {
+  const kept: Tick[] = []
+  let free = -Infinity
+  for (const t of ticks) {
+    if (t.x < free) continue
+    kept.push(t)
+    free = t.x + t.label.length * charPx + padPx
+  }
+  return kept
+}
+
 export function yearTicks(rangeStart: Date, rangeEnd: Date, dayWidth: number): Tick[] {
   const ticks: Tick[] = []
   for (let y = rangeStart.getFullYear(); y <= rangeEnd.getFullYear(); y++) {

@@ -4,6 +4,26 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.25.1] - 2026-12-13
+
+Provenance gaps in Recalculate mode found by a live check of 1.25.0 (issue #114).
+
+### Fixed
+- The near-critical watchlist under the critical-path network showed recalculated float and end with no mark
+  and no hover. Both now carry the mark and what the file stored, like the Activity table.
+- An in-progress activity's Start (its actual start, from the file) was marked as recalculated, and its hover
+  called it "the same" as a different stored date. A start or finish that has actually happened is no longer
+  marked; its hover says it is the file's.
+- Value-level marks now cover the activity panel (float, start, finish, the driving chain's float and dates)
+  and the float and dates inside the network's boxes, not only the Activity table.
+- The Review, while it is set against an earlier file, and the Compare view now say in their own page that
+  they keep the file's values although Recalculate is on, and the sidebar says its headline figures are the
+  file's.
+- The export menu says what the exported files will say about the recalculation (the Provenance sheet, the
+  "Dates from" column, the statement that opens the report and the JSON).
+- On a narrow screen the Recalculate banner reads as a sentence, and the Gantt's header labels that would run
+  into each other are dropped instead of overlapping.
+
 ## [1.25.0] - 2026-12-13
 
 Phase 3 of issue #102, which closes the spec: progress edits, and edit-then-recalculate.

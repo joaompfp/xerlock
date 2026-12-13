@@ -8,7 +8,9 @@
 .recalc-banner .recalc-where { color: var(--ink-soft); }
 .recalc-banner .recalc-actions { margin-left: auto; display: flex; gap: var(--space-2); }
 .recalc-banner.offer { background: var(--near-tint); border-color: var(--near); }
-.recalc-legend { display: inline-flex; align-items: baseline; gap: 10px; color: var(--ink-soft); }
+.recalc-legend { display: inline; color: var(--ink-soft); }
+.recalc-banner > span:not(.recalc-actions) { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 600px) { .recalc-banner { flex-direction: column; align-items: stretch; } .recalc-banner .recalc-actions { margin-left: 0; } }
 
 .recalc-val { color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: help; }
 .recalc-val.differs { background: var(--accent-soft); border-bottom-style: solid; font-weight: 600; }
