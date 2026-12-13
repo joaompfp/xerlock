@@ -22,6 +22,8 @@ browser under Pyodide, where the file never leaves the machine.
 
 import base64
 import hashlib
+import os
+import tempfile
 from datetime import datetime, timezone
 from html import escape
 from typing import Any, Optional, TypedDict
@@ -403,6 +405,16 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
 
     journal: list[_Entry] = []
     warnings: list[str] = []
+    rescheduled: Optional[dict] = None
+
+    if any(isinstance(e, dict) and e.get("op") == "reschedule" for e in edits):
+        # Every date in the file is rewritten from the engine, so a name or a note beside it would be a
+        # second, unrelated change in the same journal: this copy stands on its own.
+        if len(edits) != 1:
+            raise EditRefused("A rescheduled working copy is made on its own; take other edits in a separate copy.")
+        rescheduled = _reschedule(doc, project, journal, version)
+        warnings.extend(rescheduled["warnings"])
+        edits = []
 
     for n, edit in enumerate(edits, 1):
         if not isinstance(edit, dict):
@@ -564,6 +576,13 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
             "No file was produced.")
 
     warnings.extend(_warnings(doc, journal))
+    if rescheduled is not None:
+        rt = _round_trip(derived, project.get("proj_id"))
+        if rt["differing"]:
+            raise EditRefused(
+                f"The rescheduled copy did not read back as XERlock's own dates ({rt['differing']} differences in "
+                f"{rt['compared']} activities), so no file was produced. This is a bug in the writer, not in your file.")
+        rescheduled["round_trip"] = rt
 
     when = generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     result_name = _default_name(source_name)
@@ -596,14 +615,11 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
                       "identify each file.",
             "unchanged_line_share": round(1 - (n_replaced + n_deleted) / max(1, len(doc.lines)), 6),
         },
-        "notes": [
-            "Dates are the source's. P6 recalculates when the file is opened with "
-            "scheduling or on F9; this working copy changes data, not the schedule.",
-            "Nothing about the source file changed: this is a derived file, and the "
-            "source's hash above identifies the file it came from.",
-        ],
+        "notes": _notes(rescheduled),
         "warnings": warnings,
     }
+    if rescheduled is not None:
+        manifest["rescheduled"] = _manifest_block(rescheduled, version)
     payload = {
         "schema": "xerlock.workingcopy/1",
         "manifest": manifest,
@@ -623,6 +639,136 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
         "xer_base64": base64.b64encode(derived).decode("ascii"),
     }
     return payload, derived
+
+
+# ── Rescheduled copy ─────────────────────────────────────────────────────────
+
+
+def _notes(rescheduled: Optional[dict]) -> list:
+    if rescheduled is None:
+        return [
+            "Dates are the source's. P6 recalculates when the file is opened with "
+            "scheduling or on F9; this working copy changes data, not the schedule.",
+            "Nothing about the source file changed: this is a derived file, and the "
+            "source's hash above identifies the file it came from.",
+        ]
+    return [
+        "Dates, float and longest-path flags in this copy were recalculated by XERlock, not by Primavera P6. "
+        "P6 will recalculate them itself on F9; the two should agree, and if they do not, P6's are the ones to rely on.",
+        "Nothing about the source file changed: this is a derived file, and the source's hash above identifies the file it came from.",
+    ]
+
+
+def _manifest_block(r: dict, version: str) -> dict:
+    return {
+        "engine_version": version,
+        "statement": "Dates were recalculated by XERlock, not by Primavera P6. Reimport this file into XERlock to "
+                     "see them read back as exactly the engine's own; open it in P6 and press F9 to check them against P6's.",
+        "options": r["options"],
+        "activities_changed": r["activities_changed"],
+        "stored_dates_that_differed": r["stored_dates_that_differed"],
+        "wbs_summaries_written": r["wbs_summaries"],
+        "warnings": r["warnings"],
+        "refusals": r["not_written"],
+        "round_trip": r["round_trip"],
+    }
+
+
+def _plan_from(doc: "XerDoc", project: dict, version: str) -> dict:
+    """The engine's plan for this file: the file is parsed as the page parses it, the recalculation run,
+    and what a copy would write laid out per activity. Refusals are raised here, before a line is touched."""
+    from backend import rescheduled
+    from backend.scenario import NotSupported
+    from backend.schedule import parse_schedule
+
+    if doc.has("TASKPRED") and "float_path" in doc.table("TASKPRED")["fields"]:
+        i = doc.field_index("TASKPRED", "float_path")
+        if any(doc.value(r, i).strip() for r in doc.table("TASKPRED")["row_list"]):
+            raise EditRefused(
+                "This file has float path numbers stored on its relationships (multiple float path calculation). "
+                "A rescheduled copy would have to carry them, and XERlock cannot write them, so it is not written.")
+    fd, path = tempfile.mkstemp(suffix=".xer")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(doc.raw)
+        schedule = parse_schedule(path, project.get("proj_id"))
+    except ValueError as e:
+        raise EditRefused(f"The file could not be read to reschedule it: {e}")
+    finally:
+        os.unlink(path)
+    opts = schedule["project"].get("schedule_options") or {}
+    if opts.get("use_expected_finish") and any(a.get("expect_end") for a in schedule["activities"]
+                                                if a.get("status") != "TK_Complete"):
+        raise EditRefused(
+            "This file schedules with expected finish dates. P6 then rewrites remaining durations to meet them, "
+            "which XERlock does not, so a rescheduled copy would disagree with the file's own durations. "
+            "Not written.")
+    if not schedule["project"].get("data_date"):
+        raise EditRefused("The project has no data date (PROJECT.last_recalc_date), so nothing can be rescheduled.")
+    try:
+        plan = rescheduled.plan(schedule, version)
+    except NotSupported as e:
+        raise EditRefused(f"This file cannot be rescheduled: {e}")
+    return plan
+
+
+def _reschedule(doc: "XerDoc", project: dict, journal: list, version: str) -> dict:
+    """Write the plan into the file's own rows, one cell at a time, only where the value differs, and
+    journal each activity. Returns what the manifest records."""
+    plan = _plan_from(doc, project, version)
+    fields = doc.table("TASK")["fields"]
+    code_i = doc.field_index("TASK", "task_code")
+    n = 0
+
+    def write(task_id: int, cells: dict, label: str) -> bool:
+        rows = doc.rows_where("TASK", "task_id", task_id)
+        if len(rows) != 1:
+            return False
+        row = rows[0]
+        done = []
+        for field, value in cells.items():
+            if field not in fields:
+                continue
+            if doc.value(row, fields.index(field)) == value:
+                continue
+            done.append(doc.set_cell("TASK", row, field, value, f"{label}: {field}"))
+        if not done:
+            return False
+        nonlocal n
+        n += 1
+        shown = ", ".join(f"{c['field']} {c['before'] or '(empty)'} -> {c['after'] or '(empty)'}"
+                          for c in done if c["field"] in ("early_start_date", "early_end_date", "total_float_hr_cnt"))
+        journal.append({"n": n, "op": "reschedule", "task_id": task_id, "task_code": doc.value(row, code_i),
+                        "detail": shown or f"{len(done)} cells", "cells": done})
+        return True
+
+    changed = sum(1 for tid, cells in plan["tasks"].items() if write(tid, cells, f"activity {tid}"))
+    wbs_written = sum(1 for tid, cells in plan["wbs"].items() if write(tid, cells, f"WBS summary {tid}"))
+    if doc.has("PROJECT") and plan["scd_end_date"] and "scd_end_date" in doc.table("PROJECT")["fields"]:
+        pid = project.get("proj_id")
+        prow = next((r for r in doc.table("PROJECT")["row_list"]
+                     if pid is None or doc.integer_field("PROJECT", "proj_id", r) == pid), None)
+        if prow is not None and doc.value(prow, doc.field_index("PROJECT", "scd_end_date")) != plan["scd_end_date"]:
+            cell = doc.set_cell("PROJECT", prow, "scd_end_date", plan["scd_end_date"], "the project finish")
+            n += 1
+            journal.append({"n": n, "op": "reschedule", "task_id": None, "task_code": None,
+                            "detail": f"project finish {cell['before'] or '(empty)'} -> {cell['after']}", "cells": [cell]})
+    return {**plan, "activities_changed": changed, "wbs_summaries": wbs_written}
+
+
+def _round_trip(derived: bytes, project_id) -> dict:
+    """Read the copy back the way the page reads any file: it must reproduce its own dates exactly."""
+    from backend.schedule import parse_schedule
+    fd, path = tempfile.mkstemp(suffix=".xer")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(derived)
+        rec = parse_schedule(path, project_id)["project"].get("recalculation") or {}
+    finally:
+        os.unlink(path)
+    if not rec.get("supported"):
+        return {"compared": 0, "differing": 1}
+    return {"compared": rec.get("compared", 0), "differing": rec.get("differing", 0)}
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────

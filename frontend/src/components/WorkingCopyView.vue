@@ -33,6 +33,7 @@
     </div>
 
     <div v-else class="wc-body">
+      <RescheduledCopy :data="data" :file="file" />
       <datalist :id="listId">
         <option v-for="a in data.activities" :key="a.task_id" :value="a.task_code">{{ a.task_name }}</option>
       </datalist>
@@ -167,6 +168,7 @@
 </template>
 
 <script lang="ts">
+import RescheduledCopy from './RescheduledCopy.vue'
 import { defineComponent, type PropType } from 'vue'
 import { activityByCode } from '../utils/scenario'
 import { downloadJson } from '../utils/export'
@@ -195,6 +197,7 @@ let seq = 0
 
 export default defineComponent({
   name: 'WorkingCopyView',
+  components: { RescheduledCopy },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     /** The File the schedule was parsed from. Null when the page was reloaded and the

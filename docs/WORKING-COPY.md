@@ -32,12 +32,13 @@ replaced or deleted, and the number of unchanged lines equals the source's count
 It changes data: `task_name`, `remain_drtn_hr_cnt` (and `target_drtn_hr_cnt` on an activity that
 has not started), constraint fields, `TASKPRED` rows, and `TASKMEMO` notebook topics.
 
-It does not reschedule. The early dates, late dates and floats in the file are P6's stored
-results; P6 recomputes them on open or on F9. Writing dates from this app's engine would put two
-different programmes in one file, and the engine's figures are its own reconstruction, not P6's.
-So the export keeps the source's dates and the manifest says so. Until the file is rescheduled,
-XERlock's own recalculation will report it as not reproducing its stored dates: that is the edit
-showing, not a fault.
+It does not reschedule, except in the one copy that exists to. The early dates, late dates and
+floats in the file are P6's stored results; P6 recomputes them on open or on F9. Writing dates from
+this app's engine into a copy that also carries edits would put two different programmes in one
+file, so every copy of the kinds below keeps the source's dates and the manifest says so. Until
+such a file is rescheduled, XERlock's own recalculation will report it as not reproducing its
+stored dates: that is the edit showing, not a fault. The exception is the **rescheduled working
+copy** (below), which does nothing else.
 
 ## Edits
 
@@ -71,6 +72,40 @@ Refusals name the edit and the reason:
 conversion the what-if sandbox uses. `set_note` writes the text as a P6 notebook topic, filed
 under the export's task notebook type (preferring `General`), prefixed with the app version and
 date so a topic that travels alone says where it came from.
+
+## The rescheduled working copy
+
+`{"op": "reschedule"}`, on its own (a list with any other edit is refused). For a file exported
+without a recalculation in P6: the same .xer with the dates, float and longest-path flags of every
+activity that is not complete rewritten from XERlock's engine, cell by cell, in the cells P6 fills:
+`early_start_date`, `early_end_date`, `late_start_date`, `late_end_date`, `restart_date`,
+`reend_date`, `rem_late_start_date`, `rem_late_end_date`, `total_float_hr_cnt`,
+`free_float_hr_cnt`, `driving_path_flag`; and `PROJECT.scd_end_date`, the project finish. That
+convention was read off a real P6 export: the remaining dates equal the early and late ones, and
+the project finish equals the latest early finish. WBS summary activities, where the file has them,
+are written as the span of their children (labelled unverified: no file checked has one). Only
+cells whose value changes are written, so a file that is already current produces an identical copy.
+
+What it does not write: completed activities (P6 gives them dates from the data date and the
+backward pass; that has not been checked against more than one export, so it is not claimed), the
+data date (`last_recalc_date` is the engine's input and stays), remaining durations, and anything
+about resources.
+
+**The gate.** Before a copy is handed over it is read back by the same reader the page uses, and
+must reproduce its own dates with zero differences; otherwise no file is produced. The manifest
+records that check (`rescheduled.round_trip`), the engine version, the settings used (progress mode,
+float type, lag calendar, critical basis, data date), how many activities were rewritten, how many
+stored dates were wrong, the warnings, and what was deliberately not written, and states in words
+that the dates were recalculated by XERlock and not by Primavera P6.
+
+**Refused**, by name, because XERlock would have to approximate: a file the engine does not model
+(resource-dependent activities, cross-project relationships, a logic loop, no data date), a file
+with float path numbers on its relationships, and a file that schedules with expected finish dates
+(P6 would have rewritten remaining durations to meet them).
+
+**Warned.** If many unconstrained activities not yet started are stored more than a day later than
+their logic puts them, the file may have been resource-levelled, which the copy drops; this is a
+heuristic and is labelled as one.
 
 ## The manifest
 
@@ -114,7 +149,7 @@ trusting the app that produced the file.
   different writer; the view says so instead of producing something that only looks right.
 - **No new or deleted activities.** Adding a TASK row means inventing a WBS id, calendar,
   numbering and dates; a working copy is for the changes a review actually asks for.
-- **No rescheduling**, as above.
+- **No rescheduling** except by the rescheduled copy, below, which stands alone.
 - **Comments need the export to carry notebook tables.** Most P6 exports do; a cut-down one does
   not, and the refusal says which table is missing. The view reads the file's raw tables, so the
   note option and "Carry review notes" are disabled with that reason before the batch is built,

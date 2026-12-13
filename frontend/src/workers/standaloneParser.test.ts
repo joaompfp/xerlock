@@ -66,4 +66,39 @@ describe('standalone parser (Pyodide)', () => {
     ) as string
     expect(JSON.parse(check)).toBe('Renamed in the browser')
   }, 120_000)
+
+  it('reschedules a stale file in the browser runtime and reads the copy back as its own', async () => {
+    const py = await loadPyodide()
+    py.FS.mkdirTree('/xerlock/backend')
+    for (const name of STANDALONE_PYTHON_FILES) {
+      py.FS.writeFile(`/xerlock/backend/${name}`, readFileSync(`${repo}backend/${name}`, 'utf8'))
+    }
+    py.runPython("import sys; sys.path.insert(0, '/xerlock')")
+    // The sample with one activity's stored dates pushed three days later: a file exported without F9.
+    let fields: string[] = [], table = ''
+    const stale = readFileSync(`${repo}examples/sample-schedule.xer`, 'utf8').split('\n').map(l => {
+      const p = l.split('\t')
+      if (p[0] === '%T') table = p[1]
+      if (p[0] === '%F') fields = p.slice(1)
+      if (p[0] === '%R' && table === 'TASK' && p[1 + fields.indexOf('task_code')] === 'ST-020') {
+        for (const f of ['early_start_date', 'early_end_date']) {
+          const i = 1 + fields.indexOf(f)
+          const d = new Date(p[i].replace(' ', 'T') + 'Z'); d.setUTCDate(d.getUTCDate() + 3)
+          p[i] = d.toISOString().slice(0, 16).replace('T', ' ')
+        }
+      }
+      return p.join('\t')
+    }).join('\n')
+    py.FS.writeFile('/tmp/stale.xer', new TextEncoder().encode(stale))
+    const json = py.runPython(
+      "import json\nfrom backend.xerwrite import build\n"
+      + "payload, derived = build(open('/tmp/stale.xer','rb').read(), [{'op': 'reschedule'}], source_name='stale.xer', version='test')\n"
+      + "json.dumps({'r': payload['manifest']['rescheduled'], 'cells': payload['summary']['cells_changed']})",
+    ) as string
+    const out = JSON.parse(json)
+    expect(out.r.round_trip.differing).toBe(0)
+    expect(out.r.stored_dates_that_differed).toBeGreaterThan(0)
+    expect(out.r.statement).toContain('recalculated by XERlock, not by Primavera P6')
+    expect(out.cells).toBeGreaterThan(0)
+  }, 180_000)
 })
