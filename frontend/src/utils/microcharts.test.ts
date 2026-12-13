@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { bullet, segments } from './microcharts'
+
+describe('bullet', () => {
+  it('puts the target inside the scale and says which side the value is on', () => {
+    const b = bullet(8.3, 5, 'lte', 'pct')
+    expect(b.fail).toBe(true)
+    expect(b.tick).toBeGreaterThan(0)
+    expect(b.tick).toBeLessThan(b.fill)
+    expect(b.fill).toBeLessThanOrEqual(1)
+  })
+  it('passes at or inside the target, for a limit and for a floor', () => {
+    expect(bullet(5, 5, 'lte', 'pct').fail).toBe(false)
+    expect(bullet(93, 90, 'gte', 'pct').fail).toBe(false)
+    expect(bullet(84, 90, 'gte', 'pct').fail).toBe(true)
+    expect(bullet(1.0, 0.95, 'gte', 'ratio').fail).toBe(false)
+    expect(bullet(0.8, 0.95, 'gte', 'ratio').fail).toBe(true)
+  })
+  it('never leaves the scale, whatever the value or the target', () => {
+    for (const [v, t] of [[0, 0], [250, 5], [-3, 5], [100, 100]] as const) {
+      const b = bullet(v, t, 'lte', 'pct')
+      for (const x of [b.fill, b.tick]) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(1) }
+    }
+  })
+})
+
+describe('segments', () => {
+  it('shares a whole out, dropping what is zero', () => {
+    const s = segments([{ key: 'a', value: 3 }, { key: 'b', value: 0 }, { key: 'c', value: 1 }])
+    expect(s.map(x => x.key)).toEqual(['a', 'c'])
+    expect(s.map(x => x.share)).toEqual([75, 25])
+  })
+  it('draws nothing for a whole of zero', () => expect(segments([{ key: 'a', value: 0 }])).toEqual([]))
+})

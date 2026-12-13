@@ -112,7 +112,7 @@
         <template #cells="{ row: a }">
               <td>{{ cstrLabels[a.cstr_type ?? ''] || a.cstr_type }}</td>
               <td class="num-cell">{{ formatDate(a.cstr_date) }}</td>
-              <td><span class="issue-badge" :class="a.hard ? 'issue-severe' : 'issue-warn'">{{ a.hard ? 'Hard' : 'Soft' }}</span></td>
+              <td><span class="issue-badge" :class="a.hard ? 'issue-severe' : 'issue-warn'"><Icon :name="a.hard ? 'lock' : 'unlock'" :size="12" /> {{ a.hard ? 'Hard' : 'Soft' }}</span></td>
               <td class="section-note-cell">{{ a.criticalOnlyByConstraint ? 'Critical only due to this constraint, not network logic' : '' }}</td>
         </template>
       </ActivityListTable>
@@ -674,6 +674,7 @@ export default defineComponent({
           section: d.section as SectionKey | null,
           state: !r.included ? 'excluded' : r.pass ? 'pass' : 'fail',
           targetText: r.included ? targetText : 'excluded',
+          bar: r.included && d.unit !== 'count' ? { value: d.unit === 'ratio' ? Number(r.display) || 0 : r.value, target: c.target, cmp: d.cmp, unit: d.unit } : null,
           tip: r.included
             ? `${d.label}: ${r.count} finding${r.count === 1 ? '' : 's'} · target ${targetText} · weight ${c.weight}`
             : `${d.label} is excluded from the score`,

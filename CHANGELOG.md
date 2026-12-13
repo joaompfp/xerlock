@@ -4,6 +4,22 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.28.0] - 2026-12-13
+
+The Health check says its verdict in pictures as well as words (step 3 of the visual-language work).
+
+### Added
+- **The 100 points as one bar.** One segment per failing check, as wide as the points it cost, hatched so the
+  colour is not the only signal, and what is left in green. A segment opens the section it is about. The sentence
+  that used to say the same stays for screen readers.
+- **A bar against the target on each failing card** (percentages and the CPLI): the value, a tick at the target,
+  the failing colour while it is on the wrong side. The figures stay on the card in words.
+- **The relationship mix as one bar** (FS, SS, FF, SF) with the DCMA 04 target at 90 % marked, replacing a
+  sentence that said where the schedule stood against it.
+- A lock or an open lock on a constraint's Hard or Soft badge.
+- `utils/microcharts.ts`, the tested geometry behind the small charts, and `ui/BulletBar.vue` and
+  `ui/StackBar.vue`; a check for it all (`npm run check:health-visuals`, in CI).
+
 ## [1.27.0] - 2026-12-13
 
 One look for "this value is XERlock's, not the file's" (step 2 of the visual-language work).

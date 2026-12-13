@@ -544,6 +544,8 @@ export interface ScorecardItem {
   section: SectionKey | null
   state: 'excluded' | 'pass' | 'fail'
   targetText: string
+  /** The measure and its target as numbers, for the bar: only a percentage or a ratio has one. */
+  bar: { value: number; target: number; cmp: 'lte' | 'gte'; unit: 'pct' | 'ratio' } | null
   tip: string
 }
 
