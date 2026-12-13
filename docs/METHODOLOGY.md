@@ -680,6 +680,34 @@ Because the earlier file's forecast is not a baseline, this reads delivery again
 submission said would happen. It does not detect a baseline that was quietly re-planned between
 submissions; compare the finish dates and the longest path for that.
 
+## Recalculated values
+
+A `.xer` exported without a recalculation (F9) in P6 stores dates and float that its own logic no
+longer produces. XERlock can recalculate such a file with the engine above, and show the result. The
+condition on which that is allowed, set by the person who asked for it, is that it is always
+unmistakable what XERlock computed and what came from the file:
+
+- **Nothing is replaced silently.** The file's values stay in the schedule that was loaded. Recalculate
+  mode is an explicit action, offered when the file's own recalculation report finds stored values that
+  differ, and it produces a *copy* in which each recalculated activity carries `recalc`: the values the
+  file stored and the fields (`es`, `ef`, `ls`, `lf`, `tf`, `ff`) where the stored value was wrong.
+- **A persistent notice on every view** says "Recalculated by XERlock vX.Y.Z", how many activities'
+  stored dates differ, and which views show recalculated values.
+- **Every recalculated value is marked** (accent colour, dotted underline and a superscript R; stronger
+  where the file's value was wrong), and its tooltip says what the file stored.
+- **A view that cannot mark its values is given the file's own**, whatever the mode. Today the Activity
+  table is the only view that shows recalculated values; the banner lists the views by name. The rest
+  follow, each one when it can carry the marking.
+- **Exports say where each date came from.** The Activity table's CSV gains *Dates from* (the file, or
+  "Recalculated by XERlock vX, not by P6") and the file's own start, finish and float beside them.
+
+What is recalculated is what the engine places: activities that are not complete and not WBS summaries.
+Completed work keeps the file's values (P6 stores none for it), and a WBS summary's dates are not
+recomputed yet. *Critical* follows the project's own definition (total float at or below its
+threshold, or the longest path); the basis used is recorded on the schedule. The engine's rules and
+their limits are those of the sections above, including what is unverified: a recalculated date is as
+good as the rule behind it, and the notice says whose it is.
+
 ## Not done
 
 - Modelling of resource-dependent activities, resource levelling, cross-project

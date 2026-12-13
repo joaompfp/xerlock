@@ -393,6 +393,13 @@ function downloadCsv(rows: unknown[][], filename: string): void {
 }
 
 /** CSV export of an activity list (used for both "all activities" and any filtered view). */
+/** The columns that say where an activity's dates came from, and what the file stored where they were replaced. */
+function provenanceCells(a: Activity, version: string): (string | number)[] {
+  if (!a.recalc) return ['The file', '', '', '']
+  const st = a.recalc.stored
+  return [`Recalculated by XERlock v${version}, not by P6`, st.early_start?.slice(0, 10) ?? '', st.early_end?.slice(0, 10) ?? '', floatDays(st.total_float_hrs, a.calendar_hrs_per_day)]
+}
+
 export function exportActivitiesCsv(data: Schedule, activities: Activity[], filename?: string): void {
   const wbsLevelsMap = buildWbsLevelsMap(data.wbs_tree)
   const maxDepth = maxWbsDepth(wbsLevelsMap)
@@ -402,6 +409,9 @@ export function exportActivitiesCsv(data: Schedule, activities: Activity[], file
     'Orig. Duration (d)', 'Start', 'Finish', 'Total Float (d)', 'Free Float (d)',
     'Calendar', 'Critical',
   ]
+  // A report must never present XERlock's recalculated dates as if they were the file's.
+  const by = data.project.recalculated_by
+  if (by) headers.push('Dates from', "File's Start", "File's Finish", "File's Total Float (d)")
   const rows = activities.map(a => {
     const levels = wbsLevelsMap.get(a.wbs_id) || []
     const wbsCells = Array.from({ length: maxDepth }, (_, i) => levels[i] || '')
@@ -418,6 +428,7 @@ export function exportActivitiesCsv(data: Schedule, activities: Activity[], file
       round1(a.free_float_hrs / (a.calendar_hrs_per_day || 8)),
       a.calendar || '',
       a.is_critical ? 'Yes' : '',
+      ...(by ? provenanceCells(a, by.engine_version) : []),
     ]
   })
   downloadCsv([headers, ...rows], filename || `${slug(data.project.proj_short_name)}-activities.csv`)

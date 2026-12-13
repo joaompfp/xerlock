@@ -16,7 +16,7 @@ export interface ParseRequest { id: number; action?: 'parse'; bytes?: ArrayBuffe
 export interface ScenarioRequest {
   id: number
   action: 'scenario'
-  kind: 'qsra' | 'whatif'
+  kind: 'qsra' | 'whatif' | 'recalculate'
   schedule: unknown
   options: Record<string, unknown>
 }
@@ -80,7 +80,7 @@ async function parse(py: PyodideInterface, bytes: ArrayBuffer, project: number |
 }
 
 async function scenario(py: PyodideInterface, req: ScenarioRequest, stage: (s: string) => void): Promise<string> {
-  stage(req.kind === 'qsra' ? 'Sampling durations and rescheduling on this computer…' : 'Rescheduling on this computer…')
+  stage(req.kind === 'qsra' ? 'Sampling durations and rescheduling on this computer…' : req.kind === 'recalculate' ? 'Recalculating on this computer…' : 'Rescheduling on this computer…')
   py.FS.writeFile('/tmp/scenario.json', new TextEncoder().encode(JSON.stringify({ kind: req.kind, schedule: req.schedule, options: req.options })))
   try {
     return py.runPython(

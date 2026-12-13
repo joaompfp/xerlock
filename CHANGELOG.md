@@ -4,6 +4,33 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.21.0] - 2026-12-13
+
+Phase 1 of issue #102, first slice: recalculate a file whose stored dates are out of date, with the
+provenance always visible.
+
+### Added
+- **Recalculate mode.** When a file's stored dates differ from a recalculation (typically an export
+  made without F9 in P6), a notice offers to recalculate it. Recalculated, a persistent notice on every
+  view says "Recalculated by XERlock vX.Y.Z", how many activities' stored dates were wrong, and which
+  views show recalculated values; the Activity table shows the engine's dates, float and critical
+  flags, each marked, stronger where the file was wrong, with what the file stored in the tooltip.
+  "Show the file's values" puts everything back. The file that was loaded is never edited, and a view
+  that cannot yet carry the marking keeps the file's own values.
+- The Activity table's CSV says where each date came from, and carries the file's own start, finish and
+  float beside the recalculated ones.
+- `recalculate` as a third analysis (`backend/recalculated.py`), in the browser worker and on
+  `/api/scenario`.
+- A browser check (`npm run check:recalculate`) that runs the whole flow on a stale file in CI.
+
+### Fixed
+- A file with more differences than the report lists (500) no longer has its unlisted fields shown as "the same": they are shown as unknown.
+
+### Changed
+- `scenario.prepare` is split in two: `rebuild` (the engine's input, for any file it models) and the
+  check that the rebuilt schedule reproduces the file, which the what-if sandbox and the risk
+  simulation still require; a stale file is still refused by them, by name.
+
 ## [1.20.0] - 2026-12-12
 
 Phase 0 of issue #102 (recalculate stale files, write back a rescheduled copy): no silent gaps left
