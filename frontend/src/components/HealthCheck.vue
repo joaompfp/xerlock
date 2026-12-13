@@ -162,7 +162,7 @@
       >
         <template #head><th class="num">Float</th><th class="num">Finish</th></template>
         <template #cells="{ row: a }">
-              <td class="num-cell lag-neg"><FloatBar :days="floatDays(a)" :max-abs="floatMax(negativeFloatList)" />{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="num-cell lag-neg"><FloatBar :days="floatDays(a)" :max-abs="negativeFloatMax" />{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
               <td class="num-cell">{{ formatDate(a.early_end) }}</td>
         </template>
       </ActivityListTable>
@@ -183,7 +183,7 @@
       >
         <template #head><th class="num">Float</th><th>WBS</th></template>
         <template #cells="{ row: a }">
-              <td class="num-cell"><FloatBar :days="floatDays(a)" :max-abs="floatMax(highFloatList)" />{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
+              <td class="num-cell"><FloatBar :days="floatDays(a)" :max-abs="highFloatMax" />{{ formatFloat(a.total_float_hrs, a.calendar_hrs_per_day) }}</td>
               <td class="wbs-cell">{{ a.wbs_path }}</td>
         </template>
       </ActivityListTable>
@@ -501,6 +501,9 @@ export default defineComponent({
     },
   },
   computed: {
+    /** The largest float in each list, worked out once, so the bars of a list share one scale however many rows are drawn. */
+    negativeFloatMax(): number { return this.largestFloat(this.negativeFloatList) },
+    highFloatMax(): number { return this.largestFloat(this.highFloatList) },
     state(): HealthState {
       return { cfg: this.cfg, profile: this.profile, criteria: this.criteria }
     },
@@ -695,9 +698,8 @@ export default defineComponent({
   },
   methods: {
     /** An activity's total float in working days, for the bars. */
+    largestFloat(list: Activity[]): number { return list.reduce((m, a) => Math.max(m, Math.abs(this.floatDays(a))), 0) },
     floatDays(a: Activity): number { return (a.total_float_hrs ?? 0) / (a.calendar_hrs_per_day || 8) },
-    /** The largest float of a list, so its bars share one scale. */
-    floatMax(list: Activity[]): number { return Math.max(0, ...list.map(a => Math.abs(this.floatDays(a)))) },
     fmtPoints,
     formatDate,
     formatHours,
