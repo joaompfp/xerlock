@@ -109,7 +109,7 @@
       <!-- Review: the one page to forward -->
       <div v-if="opened.includes('review')" v-show="tab === 'review'" class="section section-full">
         <ReviewView
-          :data="data"
+          :data="dataFor('review')"
           :annotations="annotations"
           :unmatched="unmatched"
           :relink-note="relinkUnmatchedNote"
@@ -126,7 +126,7 @@
       <!-- Gantt Chart (primary view) -->
       <div v-if="opened.includes('gantt')" v-show="tab === 'gantt'" class="section section-full">
         <GanttChart
-          :data="data"
+          :data="dataFor('gantt')"
           :baseline="compareData"
           :baseline-filename="compareFilename"
           :jump-to="pendingJump"
@@ -221,7 +221,7 @@
       <!-- Health Check -->
       <div v-if="opened.includes('health')" v-show="tab === 'health'" class="section section-full">
         <HealthCheck
-          :data="data"
+          :data="dataFor('health')"
           :annotations="annotations"
           @score="liveHealthScore = $event"
           @jump="jumpToActivity"
@@ -822,7 +822,7 @@ export default defineComponent({
     },
     // What each export button means: the sidebar says which was asked for, this does it.
     runExport(kind: ExportKind) {
-      const data = this.data!
+      const data = this.exportData()
       const jobs: Record<ExportKind, () => unknown> = {
         'review-notes': () => exportReviewReport(data, this.annotations, this.unmatched),
         'review-report': () => exportReviewReport(data, this.annotations, this.unmatched),
@@ -864,7 +864,7 @@ export default defineComponent({
     exportReviewReport,
     /** The review document both exports read: one assessment, two renderings. */
     buildAssessment() {
-      return buildReviewDocument(this.data!, loadHealthState(), this.annotations, this.unmatched)
+      return buildReviewDocument(this.exportData(), loadHealthState(), this.annotations, this.unmatched)
     },
     async exportAssessmentReport() {
       await exportAssessmentDocx(this.buildAssessment())

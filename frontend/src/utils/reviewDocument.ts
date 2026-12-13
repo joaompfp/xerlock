@@ -12,6 +12,7 @@ import { profileSummary, type CriterionEntry } from './criteria'
 import type { Annotations, UnmatchedNote } from './annotations'
 import { SEVERITY_LABELS, provenanceText } from './annotations'
 import { reportRowOrder } from './export'
+import { provenanceStatement } from './recalcMode'
 import type { ScheduleCore } from '../types/schedule'
 
 export const REVIEW_SCHEMA = 'xerlock.review/1'
@@ -55,6 +56,8 @@ export interface ReviewDocument {
   schema: string
   generated_at: string
   tool: { name: string; version: string; license: string; source: string }
+  /** Words saying the values below are XERlock's recalculation, not the file's; null when they are the file's. */
+  provenance: string[] | null
   project: {
     name: string
     data_date: string | null
@@ -172,6 +175,7 @@ export function buildReviewDocument(data: ScheduleCore, state: HealthState, anno
       license: 'AGPL-3.0-or-later',
       source: 'https://github.com/joaompfp/xerlock',
     },
+    provenance: provenanceStatement(p).length ? provenanceStatement(p) : null,
     project: {
       name: p.proj_short_name,
       data_date: p.data_date ?? null,

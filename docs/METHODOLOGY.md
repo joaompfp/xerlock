@@ -695,11 +695,20 @@ unmistakable what XERlock computed and what came from the file:
   stored dates differ, and which views show recalculated values.
 - **Every recalculated value is marked** (accent colour, dotted underline and a superscript R; stronger
   where the file's value was wrong), and its tooltip says what the file stored.
-- **A view that cannot mark its values is given the file's own**, whatever the mode. Today the Activity
-  table is the only view that shows recalculated values; the banner lists the views by name. The rest
-  follow, each one when it can carry the marking.
-- **Exports say where each date came from.** The Activity table's CSV gains *Dates from* (the file, or
-  "Recalculated by XERlock vX, not by P6") and the file's own start, finish and float beside them.
+- **A view that cannot mark its values is given the file's own**, whatever the mode. The Activity table,
+  the Gantt chart (recalculated bars are dashed, ringed where the file was wrong, with a key entry and a
+  hover that says what the file stored), the Health check and the Review show recalculated values; the
+  banner lists them by name. The Review is the one exception to its own rule: while an earlier file is
+  loaded it keeps the file's values, because its comparison would otherwise set XERlock's recalculated
+  dates against the earlier file's stored ones. The rest follow, each when it can carry the marking.
+- **Pages and reports state it inside themselves**, not only in the app's banner, which does not travel
+  when a page is printed or saved: the Review and the Health check open with the statement; the Health
+  check says its Recalculation and Critical Path Test sections describe the file as exported.
+- **Exports say where each date came from.** The Activity table's CSV gains *Dates from* and the file's
+  own start, finish and float beside the recalculated ones; the workbook and the review report gain a
+  *Dates from* column and the workbook a *Provenance* sheet; the assessment (.docx) opens with the
+  statement and the review document (.json) carries it as `provenance`, with the settings used. Exports
+  made while Recalculate mode is on hold the same values as the Review page they come from.
 
 What is recalculated is what the engine places: activities that are not complete and not WBS summaries.
 Completed work keeps the file's values (P6 stores none for it), and a WBS summary's dates are not

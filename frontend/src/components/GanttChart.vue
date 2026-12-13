@@ -1,6 +1,6 @@
 <template>
   <div class="gantt-wrap" :class="{ 'is-fullscreen': isFullscreen }" ref="wrapEl">
-    <GanttLegend :active="active" :inline="isFullscreen" :basis="criticalBasis" :baseline="!!baseline && showBaseline" :states="legendStates" />
+    <GanttLegend :active="active" :inline="isFullscreen" :basis="criticalBasis" :baseline="!!baseline && showBaseline" :recalculated="!!data.project.recalculated_by" :states="legendStates" />
 
     <!-- Phones: the two control rows fold away behind one toggle so the chart gets the screen. -->
     <button class="g-controls-toggle" :aria-expanded="controlsOpen ? 'true' : 'false'" @click="controlsOpen = !controlsOpen">

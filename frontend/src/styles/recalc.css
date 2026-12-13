@@ -13,3 +13,10 @@
 .recalc-val { color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: help; }
 .recalc-val.differs { background: var(--accent-soft); border-bottom-style: solid; font-weight: 600; }
 .recalc-val::after { content: "R"; font-size: 0.62em; vertical-align: super; margin-left: 1px; opacity: 0.8; }
+
+/* On the Gantt: a recalculated bar or milestone is dashed; where the file's value was wrong it also wears the accent ring. */
+.g-bar.recalc, .g-milestone.recalc { border-style: dashed !important; }
+.g-bar.recalc-differs, .g-milestone.recalc-differs { box-shadow: 0 0 0 1.5px var(--accent); }
+.lg-recalc { background: transparent !important; border-style: dashed !important; border-color: var(--accent) !important; }
+
+.recalc-note { margin: 0 0 var(--space-4); padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); font: var(--text-small); color: var(--ink); }

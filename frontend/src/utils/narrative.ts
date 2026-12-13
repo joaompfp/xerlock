@@ -96,6 +96,8 @@ export async function exportAssessmentDocx(doc: ReviewDocument): Promise<void> {
     children: [new TextRun({ text: 'Schedule review', font: FONT, size: 40, bold: true, color: '111827' })],
   }))
   children.push(p(pr.name, { size: 26, bold: true, after: 40 }))
+  // A review of recalculated values says so before anything else is read.
+  for (const [i, line] of (doc.provenance ?? []).entries()) children.push(p(line, { bold: i === 0, after: i === (doc.provenance!.length - 1) ? 160 : 40 }))
   children.push(p(
     `${pr.activities} activities · ${pr.milestones} milestones · data date ${pr.data_date ? formatDate(pr.data_date) : 'none'} · ${pr.source_format ? pr.source_format.toUpperCase() : 'P6'} file`,
     { size: SMALL, after: 40 },

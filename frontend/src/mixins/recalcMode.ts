@@ -9,11 +9,11 @@ import { defineComponent } from 'vue'
 import type { Schedule } from '../types/schedule'
 import { APP_VERSION } from '../utils/workingCopy'
 import {
-  applyRecalculated, RECALCULATED_VIEWS, runRecalculated, showsRecalculated, staleStoredDates,
+  applyRecalculated, RECALCULATED_VIEWS, runRecalculated, staleStoredDates, viewData,
   type RecalculatedResult,
 } from '../utils/recalcMode'
 
-interface RecalcHost { data: Schedule | null }
+interface RecalcHost { data: Schedule | null; compareData: Schedule | null }
 
 export default defineComponent({
   data() {
@@ -46,8 +46,14 @@ export default defineComponent({
     /** The schedule a view is given: the recalculated one only on a view that marks recalculated values
      *  (RECALCULATED_VIEWS); every other view keeps the file's own, whatever the mode. */
     dataFor(tabId: string): Schedule {
-      const data = (this as unknown as RecalcHost).data as Schedule
-      return showsRecalculated(tabId) && this.recalculatedData ? this.recalculatedData : data
+      const host = this as unknown as RecalcHost
+      return viewData(tabId, host.data as Schedule, this.recalculatedData, !!host.compareData)
+    },
+    /** What an export holds: the recalculated schedule while Recalculate mode is on, so a report matches the
+     *  page it was made from, and carries the statement of whose values they are. */
+    exportData(): Schedule {
+      const host = this as unknown as RecalcHost
+      return this.dataFor('review') === this.recalculatedData ? this.recalculatedData as Schedule : host.data as Schedule
     },
     resetRecalculated() {
       this.recalcResult = null; this.recalcOn = false; this.recalcError = ''

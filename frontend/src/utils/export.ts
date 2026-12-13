@@ -4,6 +4,7 @@ import { relTypeLabel, displayStart, displayEnd } from './p6'
 import { provenanceText, type Annotation, type Annotations, type UnmatchedNote } from './annotations'
 import type { Activity, Schedule, WbsNode } from '../types/schedule'
 import type { WhatIfResult } from './scenario'
+import { provenanceStatement } from './recalcMode'
 import type { Workbook, Worksheet, Column } from 'exceljs'
 
 type WbsLevelsMap = Map<number, string[]>
@@ -116,6 +117,16 @@ function styleHeaderRow(ws: Worksheet): void {
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columns.length } }
 }
 
+/** A sheet that says, in words, whose values the workbook holds: present only when they are XERlock's. */
+function addProvenanceSheet(wb: Workbook, data: Schedule): void {
+  const lines = provenanceStatement(data.project)
+  if (!lines.length) return
+  const ws = wb.addWorksheet('Provenance')
+  ws.columns = [{ header: 'Where these values come from', key: 'line', width: 120 }]
+  lines.forEach(l => ws.addRow({ line: l }))
+  styleHeaderRow(ws)
+}
+
 function addActivitiesSheet(
   wb: Workbook,
   activities: Activity[],
@@ -124,6 +135,7 @@ function addActivitiesSheet(
   sheetName: string,
 ): Worksheet {
   const ws = wb.addWorksheet(sheetName)
+  const recalculated = activities.some(a => a.recalc)
   ws.columns = [
     { header: 'Activity ID', key: 'task_code', width: 14 },
     { header: 'Activity Name', key: 'task_name', width: 44 },
@@ -139,6 +151,7 @@ function addActivitiesSheet(
     { header: 'Free Float (d)', key: 'free_float_d', width: 11 },
     { header: 'Calendar', key: 'calendar', width: 16 },
     { header: 'Critical', key: 'critical_label', width: 9 },
+    ...(recalculated ? [{ header: 'Dates from', key: 'source', width: 34 }] : []),
   ]
   activities.forEach(a => {
     ws.addRow({
@@ -154,6 +167,7 @@ function addActivitiesSheet(
       free_float_d: round1(a.free_float_hrs / (a.calendar_hrs_per_day || 8)),
       calendar: a.calendar || '',
       critical_label: a.is_critical ? 'Yes' : '',
+      source: a.recalc ? 'Recalculated by XERlock, not P6' : 'The file',
     })
   })
   styleHeaderRow(ws)
@@ -239,6 +253,7 @@ export async function exportWorkbook(data: Schedule): Promise<void> {
   addActivitiesSheet(wb, data.activities, wbsLevelsMap, maxDepth, 'Activities')
   addActivitiesSheet(wb, critical, wbsLevelsMap, maxDepth, 'Critical Path')
   addRelationshipsSheet(wb, data.activities, actLookup, 'Relationships')
+  addProvenanceSheet(wb, data)
 
   await downloadWorkbook(wb, `${slug(data.project.proj_short_name)}-schedule.xlsx`)
 }
@@ -253,6 +268,7 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
   const wb = await newWorkbook()
   const actLookup = new Map(data.activities.map(a => [a.task_id, a]))
   const wbsLevelsMap = buildWbsLevelsMap(data.wbs_tree)
+  const recalculated = !!data.project.recalculated_by
 
   const ws = wb.addWorksheet('Review Report')
   ws.columns = [
@@ -270,6 +286,7 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
     // Added in 1.17: appended, so every column a macro or lookup already relies on keeps its position.
     { header: 'Status', key: 'status', width: 9 },
     { header: 'Raised / closed in', key: 'provenance', width: 44 },
+    ...(recalculated ? [{ header: 'Dates from', key: 'source', width: 34 }] : []),
   ]
 
   ws.mergeCells('A1:K1')
@@ -281,6 +298,11 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
     `${Object.keys(annotations).length} annotated activities (${Object.values(annotations).filter(a => a.status === 'open').length} open), ${unmatched.length} unmatched notes, generated ${new Date().toLocaleString('en-GB')}`
   ws.getCell('A2').font = { italic: true, color: { argb: 'FF6B7280' } }
   ws.addRow([])
+  if (recalculated) {
+    ws.mergeCells('A3:K3')
+    ws.getCell('A3').value = provenanceStatement(data.project).slice(0, 2).join(' ')
+    ws.getCell('A3').font = { bold: true, color: { argb: 'FF1D4ED8' } }
+  }
 
   const headerRowNum = 4
   ws.spliceRows(headerRowNum, 0, ws.columns.map(c => c.header))
@@ -309,6 +331,7 @@ export async function exportReviewReport(data: Schedule, annotations: Annotation
       float_d: floatDays(a.total_float_hrs, a.calendar_hrs_per_day),
       note: ann.note || '',
       updated: ann.updatedAt ? new Date(ann.updatedAt) : null,
+      source: a.recalc ? 'Recalculated by XERlock, not P6' : 'The file',
     })
     const fill = ann.status === 'closed' ? CLOSED_FILL : SEVERITY_FILL[ann.severity ?? '']
     if (fill) {

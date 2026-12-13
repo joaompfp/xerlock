@@ -9,6 +9,7 @@
 
 import type { Activity, RecalculatedBy, Schedule } from '../types/schedule'
 import { slim } from './scenario'
+import { formatDate } from './format'
 
 export interface RecalculatedActivity {
   es: string | null; ef: string | null; ls: string | null; lf: string | null
@@ -33,10 +34,22 @@ export interface RecalculatedResult {
  *  recalculated values". The banner lists these by name. */
 export const RECALCULATED_VIEWS: { id: string; label: string }[] = [
   { id: 'table', label: 'Activity table' },
+  { id: 'gantt', label: 'Gantt chart' },
+  { id: 'health', label: 'Health check' },
+  { id: 'review', label: 'Review (when no earlier file is loaded)' },
 ]
 
 export function showsRecalculated(tabId: string): boolean {
   return RECALCULATED_VIEWS.some(v => v.id === tabId)
+}
+
+/** The schedule a view is given. The recalculated one only on a view that marks recalculated values, and
+ *  never on the Review while an earlier file is loaded: its comparison would set XERlock's recalculated
+ *  dates against the earlier file's stored ones, which is not a like-for-like difference. */
+export function viewData(tabId: string, stored: Schedule, recalculated: Schedule | null, hasEarlierFile: boolean): Schedule {
+  if (!recalculated || !showsRecalculated(tabId)) return stored
+  if (tabId === 'review' && hasEarlierFile) return stored
+  return recalculated
 }
 
 /** Whether the file's stored dates differ from a recalculation in at least one activity, so the page
@@ -76,6 +89,28 @@ export function applyRecalculated(data: Schedule, result: RecalculatedResult, en
 /** True when this activity's value for `field` (es, ef, ls, lf, tf, ff) is recalculated and the file's differs. */
 export function differsFromFile(a: Activity, field: string): boolean {
   return !!a.recalc && a.recalc.differs.includes(field)
+}
+
+/** The line a hover text adds to say a value is XERlock's and what the file stored: empty for a value that is the file's. */
+export function recalculatedNote(a: Activity): string {
+  if (!a.recalc) return ''
+  const st = a.recalc.stored
+  const wrong = a.recalc.differs.length > 0
+  return `\nRecalculated by XERlock, not P6. The file stored: ${formatDate(st.early_start)} → ${formatDate(st.early_end)}` +
+    (wrong ? ' (differs)' : a.recalc.differs_known ? ' (the same)' : ' (whether it differs is not known)')
+}
+
+/** The words every report, export and page uses to say its values are XERlock's. Empty when they are the file's. */
+export function provenanceStatement(project: { recalculated_by?: RecalculatedBy }): string[] {
+  const by = project.recalculated_by
+  if (!by) return []
+  const o = by.options
+  return [
+    `Dates, float and critical flags here were recalculated by XERlock v${by.engine_version}, not by Primavera P6.`,
+    `Settings used: ${o.progress_mode} progress mode, ${o.float_type} float, lag on the ${o.lag_calendar} calendar, critical = ${o.critical_basis}, data date ${o.data_date ?? 'none'}.`,
+    `The dates stored in the file differ from this recalculation in ${by.differing} ${by.differing === 1 ? 'activity' : 'activities'}.`,
+    ...by.warnings.map(w => `Note: ${w}.`),
+  ]
 }
 
 export function isRecalculated(a: Activity): boolean {

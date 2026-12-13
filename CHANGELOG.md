@@ -4,6 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.22.0] - 2026-12-13
+
+Phase 1 of issue #102, second slice: the Gantt chart, the Health check and the Review show recalculated
+values, and every export says whose values it holds.
+
+### Added
+- **Gantt chart in Recalculate mode.** Recalculated bars and milestones are dashed, ringed where the file's
+  stored date was wrong; the key says what dashed means; a bar's hover says whose dates they are and what the
+  file stored.
+- **Health check and Review in Recalculate mode**, each opening with the statement that its values are
+  XERlock's, inside the page so it survives printing and "Download as HTML". The Health check says which of
+  its sections describe the file as exported. While an earlier file is loaded the Review keeps the file's own
+  values, so it never compares recalculated dates with the earlier file's stored ones.
+- **Exports carry the provenance.** Workbook: a *Provenance* sheet and a *Dates from* column. Review
+  report: the statement above the table and a *Dates from* column. Assessment (.docx): the statement at the
+  top. Review document (.json): `provenance`, with the settings used.
+
 ## [1.21.0] - 2026-12-13
 
 Phase 1 of issue #102, first slice: recalculate a file whose stored dates are out of date, with the
