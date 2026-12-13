@@ -84,6 +84,8 @@
         <span v-if="!currentFile" class="project-switch__hint">Reopened from this browser: load the file again to switch.</span>
       </div>
 
+      <StartHere v-if="startHere" @go="startHereGo" @dismiss="dismissStartHere" />
+
       <!-- Opening another project of this file can fail; the schedule stays open, so the
            reason has to be shown here and not only on the (hidden) landing page. -->
       <div v-if="load.phase === 'failed'" class="upload-error load-banner" role="alert">
@@ -344,6 +346,8 @@ import ActivityTable from './components/ActivityTable.vue'
 import RecalcBanner from './components/RecalcBanner.vue'
 import NearCriticalWatchlist from './components/NearCriticalWatchlist.vue'
 import Icon from './components/Icon.vue'
+import StartHere from './components/StartHere.vue'
+import { shouldShowStartHere, markStartHereDone } from './utils/startHere'
 import { readExplain, writeExplain, foldAfterFirstFile } from './utils/explain'
 import recalcMode from './mixins/recalcMode'
 import ReviewView from './components/ReviewView.vue'
@@ -411,12 +415,14 @@ function applyTheme(theme: Theme): void {
 export default defineComponent({
   name: 'App',
   mixins: [recalcMode],
-  components: { Icon, RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  components: { Icon, StartHere, RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
   provide() { return { explain: this.explain } },
   data() {
     return {
       /** The Explain layer (utils/explain.ts): provided to every section and InfoTip. */
       explain: { on: readExplain(localStorage) },
+      /** The "Start here" row, after the sample is opened for the first time (utils/startHere.ts). */
+      startHere: false,
       data: null as StoredSchedule | null,
       // The two "read a file" jobs (the schedule itself; the one to compare against) are
       // separate machines: each has its own progress line and its own error.
@@ -685,6 +691,7 @@ export default defineComponent({
         const res = await fetch(import.meta.env.BASE_URL + name)
         const blob = await res.blob()
         await this.uploadFile(new File([blob], name))
+        this.startHere = !!this.data && shouldShowStartHere(localStorage)
       } catch {
         this.failLoad('Could not load the sample project.')
       }
@@ -768,12 +775,21 @@ export default defineComponent({
       await clearLastFile()
       this.lastFile = null
     },
+    startHereGo(tab: string) {
+      this.dismissStartHere()
+      this.selectTab(tab)
+    },
+    dismissStartHere() {
+      this.startHere = false
+      markStartHereDone(localStorage)
+    },
     toggleExplain() {
       this.explain.on = !this.explain.on
       writeExplain(localStorage, this.explain.on)
     },
     closeFile() {
       this.explain.on = foldAfterFirstFile(localStorage)
+      this.startHere = false
       this.data = null
       // An old failure must not greet the next visit to the landing page.
       this.dispatchLoad({ type: 'dismiss' })
