@@ -4,6 +4,32 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.26.0] - 2026-12-13
+
+Less text on screen, the same words one tap away (step 1 of the visual-language work).
+
+### Added
+- **An Explain layer.** The one-line definitions under each section of the Health check, Compare and Progress
+  are words for someone new, and fold behind a "?" that opens the same words in place (it works on touch and
+  from the keyboard; it is not a floating tooltip). A quiet "Explain" toggle at the end of the top bar switches
+  them all, and the choice is remembered. A browser that never chose sees them until its first file is closed.
+  On the sample's Health check at phone width the visible text goes from 912 to 585 words.
+- Icons with a name for assistive technology: help, check, warning, failure, external link, settings, close,
+  arrow, lock and unlock join the line icons, and an icon can now carry a label.
+- A check for the layer (`npm run check:explain`, in CI).
+
+### Changed
+- The "show in Gantt" arrow at the end of a table row, the Configure gear and the table inspector's warning are
+  icons rather than text characters whose look depended on the font (the gear and the warning sign could turn
+  into colour emoji on a phone).
+- A warning about a scheduling setting in the Health check is written out beside the settings, with a warning
+  icon on the setting, and no longer only appears when hovering it (there is no hover on touch).
+- The Review no longer prints a line of instructions above its buttons; the page itself says what it is.
+
+### Fixed
+- The Health check's relationship and lag section existed twice, as a component nobody used and as a copy of
+  it inside the Health check. The component is used now: the file is 42 KB instead of 48.
+
 ## [1.25.1] - 2026-12-13
 
 Provenance gaps in Recalculate mode found by a live check of 1.25.0 (issue #114).

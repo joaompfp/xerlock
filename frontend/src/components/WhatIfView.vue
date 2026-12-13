@@ -125,7 +125,7 @@
                 <td class="num-cell">{{ float(c.tf_before, c.task_id) }}</td>
                 <td class="num-cell">{{ float(c.tf_after, c.task_id) }}</td>
                 <td class="num-cell" :class="deltaTone(c.es_delta_hrs)">{{ signedDays(c.es_delta_hrs, c.task_id) }}</td>
-                <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', c.task_id)">↗</button></td>
+                <td class="tg-cell"><JumpButton @jump="$emit('jump', c.task_id)" /></td>
               </tr>
             </tbody>
           </table>
@@ -148,6 +148,7 @@
 </template>
 
 <script lang="ts">
+import JumpButton from './JumpButton.vue'
 import { defineComponent, type PropType } from 'vue'
 import { formatDate } from '../utils/format'
 import { activityByCode, runWhatIf, scenarioSupport, type WhatIfOp, type WhatIfResult } from '../utils/scenario'
@@ -162,7 +163,7 @@ let rowSeq = 0
 
 export default defineComponent({
   name: 'WhatIfView',
-  components: { RecalcNote },
+  components: { JumpButton, RecalcNote },
   props: { data: { type: Object as PropType<Schedule>, required: true } },
   emits: ['jump'],
   data() {

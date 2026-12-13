@@ -10,7 +10,7 @@
     <section class="progress-section">
       <div class="section-head-static">
         <span class="section-title">Milestone Tracker <em>({{ milestoneList.length }})</em></span>
-        <span class="section-hint">Forecast vs target date for every milestone</span>
+        <span class="section-hint"><InfoTip>Forecast vs target date for every milestone</InfoTip></span>
       </div>
       <div class="section-body">
         <div v-if="milestoneList.length === 0" class="empty-state">No milestones found.</div>
@@ -35,7 +35,7 @@
     <section class="progress-section">
       <div class="section-head-static">
         <span class="section-title">Look-ahead Window <em>({{ lookaheadList.length }})</em></span>
-        <span class="section-hint">Incomplete activities overlapping the next {{ lookaheadWeeks }} weeks from the data date</span>
+        <span class="section-hint"><InfoTip>Incomplete activities overlapping the next {{ lookaheadWeeks }} weeks from the data date</InfoTip></span>
         <div class="week-toggle">
           <button :class="{ active: lookaheadWeeks === 4 }" @click="lookaheadWeeks = 4">4 weeks</button>
           <button :class="{ active: lookaheadWeeks === 8 }" @click="lookaheadWeeks = 8">8 weeks</button>
@@ -66,14 +66,14 @@
     <section class="progress-section">
       <div class="section-head-static">
         <span class="section-title">Progress S-Curve</span>
-        <span class="section-hint">Cumulative % of the programme's original duration (working days): planned, earned (original less remaining) and forecast (remaining work on its early dates)</span>
+        <span class="section-hint"><InfoTip>Cumulative % of the programme's original duration (working days): planned, earned (original less remaining) and forecast (remaining work on its early dates)</InfoTip></span>
       </div>
       <div class="section-body">
-        <p class="section-note">
+        <InfoTip><p class="section-note">
           Weighted by duration across {{ curve ? curve.totalDays : 0 }} working days of task work; milestones and level of effort excluded.
           "Planned" uses {{ isProject ? "the file's Baseline 0 dates" : "this file's P6 planned dates, not a locked baseline" }}.
           <template v-if="curve && curve.skipped">{{ curve.skipped }} activities without planned dates are left out of the planned line.</template>
-        </p>
+        </p></InfoTip>
         <div v-if="!curve || curve.points.length < 2" class="empty-state warn">Not enough date data to draw a trend.</div>
         <svg v-else :viewBox="`0 0 ${chartW} ${chartH}`" class="scurve-svg">
           <!-- Two gridlines, not six: 0% and 100% are the only ones that carry meaning.
@@ -108,6 +108,7 @@ import { durationSCurve, type SCurve, type SCurvePoint } from '../utils/sCurve'
 import type { Activity, Schedule } from '../types/schedule'
 import { isProjectFile } from '../utils/source'
 import rowLimitMixin from '../mixins/rowLimit'
+import InfoTip from './ui/InfoTip.vue'
 import { milestoneTracker, MILESTONE_STATUS_LABELS, type Milestone } from '../utils/milestones'
 
 const fmtMonthYear = dateFormat({ month: 'short', year: '2-digit' })
@@ -118,6 +119,7 @@ const STATUS_LABELS = MILESTONE_STATUS_LABELS
 
 export default defineComponent({
   name: 'ProgressView',
+  components: { InfoTip },
   mixins: [rowLimitMixin],
   props: {
     data: { type: Object as PropType<Schedule>, required: true },

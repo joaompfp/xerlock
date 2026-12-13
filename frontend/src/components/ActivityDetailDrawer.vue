@@ -10,7 +10,7 @@
         <h3 class="detail-name">{{ activity.task_name }}</h3>
         <div v-if="activity.wbs_path" class="detail-wbs-path">{{ activity.wbs_path }}</div>
         <slot name="actions"></slot>
-        <button v-if="showJump" class="btn-tiny-light drawer-gantt" @click="$emit('jump', activity.task_id)">Show in Gantt ↗</button>
+        <button v-if="showJump" class="btn-tiny-light drawer-gantt" @click="$emit('jump', activity.task_id)">Show in Gantt <Icon name="external" :size="13" /></button>
       </div>
 
       <p v-if="activity.recalc" class="recalc-note drawer-recalc">
@@ -158,6 +158,7 @@ import { formatDate, formatHours, formatFloat, formatLag, statusLabel } from '..
 import { relTypeLabel, cstrLabel, displayStart, displayEnd } from '../utils/p6'
 import { markClass, markTitle } from '../utils/recalcMode'
 import AnnotationEditor from './AnnotationEditor.vue'
+import Icon from './Icon.vue'
 import type { Activity, Relationship } from '../types/schedule'
 import type { Annotations } from '../utils/annotations'
 
@@ -167,7 +168,7 @@ type RelSide = 'preds' | 'succs'
 
 export default defineComponent({
   name: 'ActivityDetailDrawer',
-  components: { AnnotationEditor },
+  components: { AnnotationEditor, Icon },
   props: {
     activity: { type: Object as PropType<Activity | null>, default: null },
     // task_id → activity, for enriching predecessor/successor entries

@@ -37,7 +37,7 @@
               <td class="num-cell">{{ formatRecalcValue(d.field, d.computed, d.activity) }}</td>
               <td class="num-cell">{{ formatRecalcValue(d.field, d.stored, d.activity) }}</td>
               <td class="num-cell" :title="isDateField(d.field) ? 'Clock hours' : 'Working hours'">{{ d.delta_hrs == null ? '—' : (d.delta_hrs > 0 ? '+' : '') + d.delta_hrs + 'h' }}</td>
-              <td class="tg-cell"><button class="to-gantt" title="Show in Gantt" @click.stop="$emit('jump', d.activity.task_id)">↗</button></td>
+              <td class="tg-cell"><JumpButton @jump="$emit('jump', d.activity.task_id)" /></td>
             </tr>
           </tbody>
         </table>
@@ -47,6 +47,7 @@
 </template>
 
 <script lang="ts">
+import JumpButton from './JumpButton.vue'
 import { defineComponent, type PropType } from 'vue'
 import type { Activity } from '../types/schedule'
 import type { Checks } from '../utils/healthChecks'
@@ -57,7 +58,7 @@ import CollapsibleSection from './CollapsibleSection.vue'
  *  tool stored: a difference means an edit without a reschedule, or a feature the engine does not model. */
 export default defineComponent({
   name: 'HealthRecalculation',
-  components: { CollapsibleSection },
+  components: { JumpButton, CollapsibleSection },
   props: {
     recalculation: { type: Object as PropType<NonNullable<Checks['recalculation']>>, required: true },
     differences: { type: Array as PropType<Checks['recalcDifferences']>, required: true },
