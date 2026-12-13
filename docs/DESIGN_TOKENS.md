@@ -138,3 +138,23 @@ is why it has its own `--nav*` scale.
 
 `--print-w` / `--print-h` are set per render as inline style from the chosen paper size,
 so they intentionally have no `:root` definition.
+
+## Visual language (one channel per meaning)
+
+| Channel | Means, and only this |
+|---|---|
+| Hue (`--crit`, `--near`, `--ok`, `--ms`) | State: critical, near-critical, fine, milestone |
+| `--accent` | Interaction: links, buttons, focus, selection |
+| Line style and an **R** mark in `--prov` | Provenance: the value is XERlock's, not the file's |
+| Shape and a word | Severity: a mark is never the only signal |
+
+**Provenance** (`--prov`, `--prov-soft`, `styles/recalc.css`) is deliberately neutral, the ink colours, so it
+does not read as clickable and survives greyscale print. A value XERlock computed is dotted-underlined with a
+small boxed **R**; the **R** is filled where the file's own value was wrong. A bar or box is dashed, and ringed
+where the file's value was wrong. The file's own values carry no mark, so most screens stay quiet. Every mark has
+a name for assistive technology (the **R** carries it as alt text) and a text path to what the file stored: the
+hover, the activity panel, and the Activity table's off-by-default "As stored" columns, which also work on touch.
+
+**Definitions** (`components/ui/InfoTip.vue`, `CollapsibleSection`, `utils/explain.ts`) are one line of words
+while the Explain layer is on, and a "?" that opens the same words in place when it is off. Warnings and
+data-quality notices never go behind one.

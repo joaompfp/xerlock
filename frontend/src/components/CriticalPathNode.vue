@@ -68,7 +68,7 @@ export default defineComponent({
 .node.recalc .node-rect { stroke-dasharray: 6 3; }
 /* The float and dates inside a recalculated box are XERlock's: the same dotted underline the tables use (an SVG text cannot take the R superscript). */
 .node-recalc-val { text-decoration: underline dotted; text-underline-offset: 2px; }
-.node.recalc-differs .node-rect { filter: drop-shadow(0 0 2px var(--accent)); }
+.node.recalc-differs .node-rect { filter: drop-shadow(0 0 2px var(--prov)); }
 .node .node-rect { fill: var(--gray-100); stroke: var(--gray-300); stroke-width: 1.5; transition: filter 0.15s, opacity 0.15s; }
 .node.critical .node-rect { fill: var(--crit-tint); stroke: var(--crit); stroke-width: 2.5; }
 .node.near-critical .node-rect { fill: var(--near-tint); stroke: var(--near); stroke-width: 2; }

@@ -81,6 +81,13 @@ ok('the sidebar says its headline figures are still the file\'s', /the file's ow
 await p.locator('.tb-export button').first().click()
 ok('the export menu says what the files will say about the recalculation', /Provenance sheet/.test(await p.locator('.export-recalc').innerText()))
 await p.locator('.tb-export button').first().click()
+// A touch and keyboard path to what the file stored: columns beside the recalculated values, off by default.
+ok('the stored columns are off until asked for', (await p.locator('.stored-col').count()) === 0)
+await p.getByRole('button', { name: 'As stored' }).click()
+ok('"As stored" adds what the file stored beside the recalculated values', (await row.locator('td').nth(9).innerText()).trim() === storedEnd)
+await p.getByRole('button', { name: 'As stored' }).click()
+ok('and removes them again', (await p.locator('.stored-col').count()) === 0)
+ok('the mark is neutral, not the colour of a link', await p.evaluate(() => { const v = document.querySelector('.recalc-val'); return !!v && getComputedStyle(v, '::after').color !== getComputedStyle(document.documentElement).getPropertyValue('--accent') }))
 await nav(p, 'Review')
 ok('the banner stays on every view', (await p.locator('.recalc-banner:not(.offer)').count()) === 1)
 await nav(p, 'Gantt chart')

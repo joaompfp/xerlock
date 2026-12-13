@@ -4,6 +4,25 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.27.0] - 2026-12-13
+
+One look for "this value is XERlock's, not the file's" (step 2 of the visual-language work).
+
+### Changed
+- **Provenance has its own colour.** Recalculated values were marked in the same blue as links and buttons, so
+  they looked clickable. The mark is now neutral (`--prov`, the ink colours): a dotted underline and a small
+  boxed **R**, filled where the file's own value was wrong. The R is a real mark with a name for a screen
+  reader, and it survives greyscale print. Bars and boxes stay dashed, ringed where the file was wrong.
+- The Recalculate banner is one line (version, how many dates were wrong, the button). The legend and the list
+  of views that show recalculated values sit behind the "?", like the other definitions.
+- The near-critical watchlist's note is a "?" too.
+
+### Added
+- **"As stored" columns in the Activity table** while Recalculate is on, off by default: what the file stored for
+  start, end and float, beside the recalculated values. It is a way to see what the file said that works on touch
+  and from the keyboard, where the hover does not.
+- A "Visual language" section in `docs/DESIGN_TOKENS.md`: which channel means what.
+
 ## [1.26.0] - 2026-12-13
 
 Less text on screen, the same words one tap away (step 1 of the visual-language work).
