@@ -119,6 +119,8 @@ def tasks_of(schedule: dict) -> list:
             cstr_type2=a.get("cstr_type2") or "",
             cstr_date2=_dt(a.get("cstr_date2")),
             expect_end=_dt(a.get("expect_end")),
+            suspend_date=_dt(a.get("suspend_date")),
+            resume_date=_dt(a.get("resume_date")),
         ))
     return out
 

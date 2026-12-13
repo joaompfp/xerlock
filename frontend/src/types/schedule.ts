@@ -83,6 +83,9 @@ export interface Activity {
   deadline?: P6Date | null
   /** P6 only: the expected finish a "use expected finish dates" schedule honours. */
   expect_end?: P6Date | null
+  /** P6 only, when set: work paused after it started. With both, the remaining work restarts at the resume date. */
+  suspend_date?: P6Date | null
+  resume_date?: P6Date | null
   /** Present only in Recalculate mode (utils/recalcMode.ts), on an activity whose dates, float and
    *  critical flag above are XERlock's recalculation, not the file's. Whatever shows such a value
    *  must say so, and may show `stored`, which is what the file held. */

@@ -515,6 +515,12 @@ def read_tables(raw_tables: dict[str, RawTable], calendars: list, project_id: Op
             "activity_codes": task_codes_map.get(task_id, []),
             "resource_names": sorted(task_rsrc.get(task_id, ())),
         })
+        # Work paused after it started: with both dates, the remaining work restarts at the resume date
+        # (backend/cpm.py). Carried only when set, so a file without suspensions serves what it always did.
+        for key in ("suspend_date", "resume_date"):
+            value = _date(row.get(key))
+            if value:
+                activities[-1][key] = value  # type: ignore[literal-required]
 
     # P6 commonly exports Windows-1252 rather than UTF-8. The file was decoded as such
     # above, which is right for P6's own exports; say so, since a file from elsewhere

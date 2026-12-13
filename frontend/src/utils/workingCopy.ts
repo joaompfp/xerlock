@@ -16,6 +16,8 @@ export type WorkingCopyOp =
   | 'add_link'
   | 'remove_link'
   | 'set_note'
+  /** On its own: every date, float and longest-path flag rewritten from XERlock's engine (issue #102, phase 2). */
+  | 'reschedule'
 
 export interface WorkingCopyEdit {
   op: WorkingCopyOp
@@ -70,6 +72,20 @@ export interface WorkingCopyManifest {
   verification: { method: string; unchanged_line_share: number }
   notes: string[]
   warnings: string[]
+  /** Present only on a rescheduled copy: whose dates these are, on what settings, and what was and was not written. */
+  rescheduled?: RescheduledBlock
+}
+
+export interface RescheduledBlock {
+  engine_version: string
+  statement: string
+  options: { progress_mode: string; float_type: string; lag_calendar: string; critical_basis: string; data_date: string | null }
+  activities_changed: number
+  stored_dates_that_differed: number
+  wbs_summaries_written: number
+  warnings: string[]
+  refusals: string[]
+  round_trip: { compared: number; differing: number }
 }
 
 export interface WorkingCopyPayload {

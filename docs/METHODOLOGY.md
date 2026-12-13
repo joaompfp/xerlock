@@ -724,6 +724,22 @@ threshold, or the longest path); the basis used is recorded on the schedule. The
 their limits are those of the sections above, including what is unverified: a recalculated date is as
 good as the rule behind it, and the notice says whose it is.
 
+## Rescheduled working copy
+
+The write-back of Recalculated values (issue #102, phase 2); the file format and the gate are in
+docs/WORKING-COPY.md. What belongs here is what it rests on. The engine's rules are the ones above
+and carry their limits: a rescheduled copy is as good as the least verified rule it used, and it says
+so. The copy is not P6's F9 and is never presented as one. Its gate is internal (read back, zero
+differences): it proves the copy is the engine's own result, not that the engine agrees with P6.
+That agreement is checked where P6 is the oracle: open a rescheduled copy in P6, press F9, and see
+whether anything moves; until that has been done on real files the statement in the manifest, that
+the dates are XERlock's and not P6's, is the whole of the claim.
+
+On real P6 exports read for this work the engine and the stored dates disagreed on a share of the
+activities, mostly by one working day. Whether that is files that were not recalculated or a rule the
+engine does not reproduce is exactly what the F9 check settles; the recalculation report lists every
+difference so the two can be told apart activity by activity.
+
 ## Not done
 
 - Modelling of resource-dependent activities, resource levelling, cross-project
