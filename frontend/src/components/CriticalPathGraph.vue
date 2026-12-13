@@ -39,7 +39,9 @@
           <button class="zbtn" @click="resetView">Fit</button>
           <button class="zbtn" @click="zoomBy(1.3)">+</button>
         </div>
-        <span class="gesture-hint">Scroll or +/− to zoom &middot; drag or arrows to pan &middot; Esc closes</span>
+        <span v-if="showGestures" class="gesture-hint" title="Scroll or +/− to zoom · drag or arrows to pan · Esc closes">
+          <span><Icon name="zoom-in" :size="13" />scroll</span><span><Icon name="fit" :size="13" />drag</span><span><Icon name="close" :size="13" />Esc</span>
+        </span>
       </div>
     </div>
 
@@ -132,6 +134,8 @@ import { layerNetwork } from '../utils/networkLayout'
 import CriticalPathNode from './CriticalPathNode.vue'
 import { layoutGraph, type GraphLayout, type GraphNode, type GraphEdge, type EdgeMeta, type Point, type RankedNode } from '../utils/graphLayout'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
+import Icon from './Icon.vue'
+import { gestureHintVisits } from '../utils/startHere'
 import { formatDate, formatHours, formatLag, statusLabel, formatFloat, } from '../utils/format'
 import fullscreenMixin from '../mixins/fullscreen'
 import { relTypeLabel, cstrLabel, displayStart, displayEnd } from '../utils/p6'
@@ -180,9 +184,11 @@ export default defineComponent({
     projectName: { type: String, default: '' },
   },
   emits: ['annotate', 'unannotate'],
-  components: { CriticalPathNode, ActivityDetailDrawer },
+  components: { CriticalPathNode, ActivityDetailDrawer, Icon },
   data() {
     return {
+      /** The gesture icons show for the first few visits to the graph, then get out of the way. */
+      showGestures: gestureHintVisits(localStorage) <= 3,
       expandedExtra: new Set<number>(), // task_ids manually revealed beyond the current scope
       // Replaces a "Reset to critical path" button that only made sense after you had
       // already expanded something.
@@ -694,7 +700,8 @@ export default defineComponent({
 .btn-isolate:hover { background: var(--accent-soft); }
 .trace-hint { display: block; font-size: 13px; color: var(--accent); font-weight: 600; background: var(--accent-soft); border-radius: var(--radius-sm); padding: 6px 9px; }
 .paper-size-select { min-width: 0; }
-.gesture-hint { font: var(--text-micro); color: var(--gray-500); margin-left: var(--space-2); }
+.gesture-hint { display: inline-flex; gap: var(--space-3); font: var(--text-micro); color: var(--gray-500); margin-left: var(--space-2); }
+.gesture-hint span { display: inline-flex; align-items: center; gap: 4px; }
 .zoom-adjust { display: flex; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); overflow: hidden; }
 .zbtn { padding: 4px 10px; border: none; border-right: 1px solid var(--gray-300); background: var(--white); cursor: pointer; font: var(--text-small); font-weight: 700; color: var(--gray-700); }
 .zbtn:last-child { border-right: none; }
