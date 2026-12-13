@@ -229,7 +229,8 @@ export default defineComponent({
       const st = a.recalc.stored
       const stored = field === 'es' ? formatDate(st.early_start) : field === 'ef' ? formatDate(st.early_end)
         : formatFloat(st.total_float_hrs, a.calendar_hrs_per_day)
-      return `Recalculated by XERlock. The file stored: ${stored || '—'}${differsFromFile(a, field) ? ' (wrong)' : ' (the same)'}`
+      const verdict = differsFromFile(a, field) ? ' (wrong)' : a.recalc.differs_known ? ' (the same)' : ' (this file has too many differences to list, so whether it differs is not known)'
+      return `Recalculated by XERlock. The file stored: ${stored || '—'}${verdict}`
     },
     noteClass,
     sortBy(field: SortField) {

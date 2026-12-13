@@ -106,6 +106,9 @@ export interface ActivityRecalc {
   }
   /** The fields (es, ef, ls, lf, tf, ff) where the file's stored value was wrong. */
   differs: string[]
+  /** False when the file's differences were too many to list (backend/recalc.py caps them), so a field
+   *  not in `differs` is not known to match: it is shown as unknown, never as the same. */
+  differs_known: boolean
 }
 
 export interface ScheduleOptions {

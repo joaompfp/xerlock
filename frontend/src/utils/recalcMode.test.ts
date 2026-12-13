@@ -60,6 +60,16 @@ describe('applyRecalculated', () => {
   })
 })
 
+describe('a file with more differences than the report lists', () => {
+  it('does not claim the unlisted fields match: they are unknown', () => {
+    const out = applyRecalculated(data([act(1), act(2)]), result({ differs_truncated: true, activities: { ...result().activities, '2': result().activities['1'] } }), 'x')
+    expect(out.activities.every(a => a.recalc?.differs_known === false)).toBe(true)
+  })
+  it('knows them when the report was complete', () => {
+    expect(applyRecalculated(data([act(1)]), result(), 'x').activities[0].recalc?.differs_known).toBe(true)
+  })
+})
+
 describe('differsFromFile', () => {
   it('is true only for the fields the file got wrong', () => {
     const a = applyRecalculated(data([act(1)]), result(), 'x').activities[0]

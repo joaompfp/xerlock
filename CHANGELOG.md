@@ -23,6 +23,9 @@ provenance always visible.
   `/api/scenario`.
 - A browser check (`npm run check:recalculate`) that runs the whole flow on a stale file in CI.
 
+### Fixed
+- A file with more differences than the report lists (500) no longer has its unlisted fields shown as "the same": they are shown as unknown.
+
 ### Changed
 - `scenario.prepare` is split in two: `rebuild` (the engine's input, for any file it models) and the
   check that the rebuilt schedule reproduces the file, which the what-if sandbox and the risk

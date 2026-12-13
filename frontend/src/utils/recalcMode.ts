@@ -63,6 +63,7 @@ export function applyRecalculated(data: Schedule, result: RecalculatedResult, en
           total_float_hrs: a.total_float_hrs, free_float_hrs: a.free_float_hrs, is_critical: a.is_critical,
         },
         differs: result.differs[String(a.task_id)] || [],
+        differs_known: !result.differs_truncated,
       },
     }
   })
