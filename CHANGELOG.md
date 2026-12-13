@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.30.0] - 2026-12-13
+
+Charts that carry their own annotations (step 4b of the visual-language work).
+
+### Added
+- **The risk histogram marks its landmarks on the axis**: the plan (solid), P50, P80 and P90 (dashed, in their own
+  colours) and the target (dotted) as lines through the bars, each labelled below in a row that clears its
+  neighbours. The sentence about where the plan sits is one short line now ("The plan sits at P63: ..."). A target
+  that falls outside the simulated range is not drawn; its date stays in the text under the chart.
+- **A "Move" column in the milestone tracker**: each milestone's target and forecast as a dumbbell on one shared
+  axis, a hollow mark for the target and a filled one for the forecast, red when later.
+- **What-if: each start move is a bar out from a centre line** beside the number, later to the right.
+- `placeMarkers`, `axisPct` and `deltaSpan` in `utils/microcharts.ts` (tested), `ui/DeltaBar.vue`,
+  `ui/DumbbellBar.vue`, and a check for it all (`npm run check:chart-annotations`, in CI).
+
 ## [1.29.0] - 2026-12-13
 
 A waterfall for the finish move in Compare (step 4a of the visual-language work).

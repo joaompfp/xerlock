@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bullet, segments, waterfall } from './microcharts'
+import { bullet, segments, waterfall, placeMarkers, axisPct, deltaSpan } from './microcharts'
 
 describe('bullet', () => {
   it('puts the target inside the scale and says which side the value is on', () => {
@@ -47,5 +47,35 @@ describe('waterfall', () => {
   it('keeps zero on the axis, and lets a step go below it', () => {
     const w = waterfall([{ key: 'a', label: 'A', value: -3 }], 'Total')
     expect([w.min, w.max]).toEqual([-3, 0])
+  })
+})
+
+describe('placeMarkers', () => {
+  it('puts points on the axis in order', () => {
+    const m = placeMarkers([{ key: 'b', label: 'B', x: 50 }, { key: 'a', label: 'A', x: 10 }], 0, 100)
+    expect(m.map(x => [x.key, x.pct, x.row])).toEqual([['a', 10, 0], ['b', 50, 0]])
+  })
+  it('stacks labels that would collide into rows, and reuses a row once it has cleared', () => {
+    const m = placeMarkers([{ key: 'a', label: 'A', x: 10 }, { key: 'b', label: 'B', x: 15 }, { key: 'c', label: 'C', x: 18 }, { key: 'd', label: 'D', x: 60 }], 0, 100)
+    expect(m.map(x => x.row)).toEqual([0, 1, 2, 0])
+  })
+  it('drops what is off the axis, and draws nothing on an empty one', () => {
+    expect(placeMarkers([{ key: 'a', label: 'A', x: 500 }], 0, 100)).toEqual([])
+    expect(placeMarkers([{ key: 'a', label: 'A', x: 5 }], 5, 5)).toEqual([])
+  })
+})
+
+describe('axisPct and deltaSpan', () => {
+  it('places a point on its axis and keeps it inside', () => {
+    expect(axisPct(25, 0, 100)).toBe(25)
+    expect(axisPct(-5, 0, 100)).toBe(0)
+    expect(axisPct(500, 0, 100)).toBe(100)
+    expect(axisPct(3, 5, 5)).toBe(50)
+  })
+  it('draws a signed value from the middle, later to the right', () => {
+    expect(deltaSpan(5, 10)).toEqual({ side: 'later', width: 25 })
+    expect(deltaSpan(-10, 10)).toEqual({ side: 'earlier', width: 50 })
+    expect(deltaSpan(0, 10).side).toBe('none')
+    expect(deltaSpan(3, 0).side).toBe('none')
   })
 })

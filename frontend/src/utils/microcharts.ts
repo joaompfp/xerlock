@@ -45,3 +45,35 @@ export function waterfall(steps: { key: string; label: string; value: number }[]
   const all = rows.flatMap(r => [r.from, r.to, 0])
   return { rows, min: Math.min(...all), max: Math.max(...all) }
 }
+
+export interface PlacedMarker { key: string; label: string; pct: number; row: number }
+
+/** Labelled points on an axis, as percentages of it, each in the first row where its label clears the one before:
+ *  two markers close together stack into rows instead of printing over each other. A point outside the axis is dropped. */
+export function placeMarkers(items: { key: string; label: string; x: number }[], min: number, max: number, minGapPct = 14): PlacedMarker[] {
+  const span = max - min
+  if (!(span > 0)) return []
+  const placed = items
+    .map(i => ({ key: i.key, label: i.label, pct: (100 * (i.x - min)) / span }))
+    .filter(i => i.pct >= -0.5 && i.pct <= 100.5)
+    .sort((a, b) => a.pct - b.pct)
+  const lastInRow: number[] = []
+  return placed.map(m => {
+    let row = lastInRow.findIndex(last => m.pct - last >= minGapPct)
+    if (row === -1) row = lastInRow.length
+    lastInRow[row] = m.pct
+    return { ...m, pct: Math.min(100, Math.max(0, m.pct)), row }
+  })
+}
+
+/** A point's place on an axis as a percentage, clamped to it; 50 when the axis has no extent. */
+export function axisPct(x: number, min: number, max: number): number {
+  if (!(max > min)) return 50
+  return Math.min(100, Math.max(0, (100 * (x - min)) / (max - min)))
+}
+
+/** A signed value as a bar from the middle: how far to the right (positive) or left (negative) of the largest magnitude, 0 to 50. */
+export function deltaSpan(value: number, maxAbs: number): { side: 'later' | 'earlier' | 'none'; width: number } {
+  if (!value || !(maxAbs > 0)) return { side: 'none', width: 0 }
+  return { side: value > 0 ? 'later' : 'earlier', width: Math.min(50, (50 * Math.abs(value)) / maxAbs) }
+}
