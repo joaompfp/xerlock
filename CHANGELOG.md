@@ -21,6 +21,10 @@ Phase 3 of issue #102, which closes the spec: progress edits, and edit-then-reca
   recalculate every date" box. Without it the copy keeps the source's dates and says so.
 - `npm run check:progress-edits`: the whole flow in a real browser, in CI.
 
+### Fixed (before release)
+- A progress edit on a cut-down export that lacks a column it needs is refused, naming the column, instead of
+  being applied in part with the journal saying it was applied.
+
 ### Changed
 - A rescheduled copy used to be made on its own; it is now "alone or last", with one `reschedule` per list.
 

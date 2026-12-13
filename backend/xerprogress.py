@@ -73,9 +73,15 @@ def apply(doc, edit: dict, where: str, entry: Any, warnings: list, project: dict
     status = doc.value(task, doc.field_index("TASK", "status_code"))
     dd = _data_date(doc, project)
 
-    def put(field: str, value: str, what: str) -> None:
-        if field in fields:
-            entry["cells"].append(doc.set_cell("TASK", task, field, value, f"{where}: {what}"))
+    def put(field: str, value: str, what: str, optional: bool = False) -> None:
+        """Write a cell. A column the export does not have is a refusal, never a silent skip: an edit that is
+        applied in part, with the journal saying it was applied, would be a lie about the file."""
+        if field not in fields:
+            if optional:
+                return
+            raise EditRefused(f"{where}: this export's TASK table has no '{field}' column, so {what} cannot be written. "
+                              "It looks like a cut-down export; re-export from P6 with the full data.")
+        entry["cells"].append(doc.set_cell("TASK", task, field, value, f"{where}: {what}"))
 
     def cell(field: str) -> str:
         return doc.value(task, doc.field_index("TASK", field)).strip() if field in fields else ""
@@ -110,7 +116,7 @@ def apply(doc, edit: dict, where: str, entry: Any, warnings: list, project: dict
         put("status_code", "TK_Complete", "the status")
         put("remain_drtn_hr_cnt", "0", "the remaining duration")
         if cell("complete_pct_type") != "CP_Drtn":      # by duration the percent follows the remaining, which is now none
-            put("phys_complete_pct", "100", "the percent complete")
+            put("phys_complete_pct", "100", "the percent complete", optional=True)
         entry["detail"] = f"{code} finished {date}" + (f" (started {start})" if start != cell("act_start_date") else "")
 
     elif op == "set_percent_complete":

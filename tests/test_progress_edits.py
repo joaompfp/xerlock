@@ -194,3 +194,36 @@ def test_a_refused_edit_in_the_batch_writes_no_file():
     with pytest.raises(EditRefused):
         run([{"op": "set_actual_start", "task_id": tid("ST-020"), "date": "2026-03-02 08:00"},
              {"op": "set_percent_complete", "task_id": tid("EW-030"), "pct": 100}, {"op": "reschedule"}])
+
+
+# ── Cut-down exports ──────────────────────────────────────────────────────────
+
+def without_column(table, field):
+    x = Xer()
+    t = x.tables[table]
+    i = t["fields"].index(field)
+    t["fields"].pop(i)
+    for r in t["rows"]:
+        r.pop(i)
+    return x
+
+
+@pytest.mark.parametrize("edit, missing", [
+    ({"op": "set_actual_start", "date": "2026-03-02 08:00"}, "act_start_date"),
+    ({"op": "set_actual_start", "date": "2026-03-02 08:00"}, "status_code"),
+    ({"op": "set_actual_finish", "date": "2026-03-02 08:00", "start": "2026-02-27 08:00"}, "act_end_date"),
+    ({"op": "set_constraint", "type": "CS_MSO", "date": "2026-04-01 08:00"}, "cstr_date"),
+    ({"op": "set_percent_complete", "pct": 50}, "phys_complete_pct"),
+])
+def test_an_edit_that_needs_a_column_the_export_lacks_is_refused_by_name_and_writes_nothing(edit, missing):
+    x = without_column("TASK", missing)
+    code = "ST-020" if edit["op"] != "set_percent_complete" else "EW-030"
+    edit = {**edit, "task_id": int(task(x, code)["task_id"])}
+    with pytest.raises(EditRefused, match=missing):
+        run([edit], x)
+
+
+def test_a_column_that_only_decorates_an_edit_may_be_absent():
+    x = without_column("TASK", "phys_complete_pct")
+    p, _ = run([{"op": "set_actual_finish", "task_id": tid("EW-030"), "date": "2026-03-02 08:00"}], x)
+    assert ("TASK", "status_code") in cells(p) and ("TASK", "phys_complete_pct") not in cells(p)
