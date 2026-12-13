@@ -14,7 +14,8 @@ const data = (activities: Activity[], recalculation: unknown = { supported: true
 const result = (over: Partial<RecalculatedResult> = {}): RecalculatedResult => ({
   schema: 'xerlock.recalculated/1',
   options: { progress_mode: 'retained', float_type: 'FT_FF', lag_calendar: 'rcal_Predecessor', critical_basis: 'total float <= 0 h', data_date: '2026-03-02 08:00' },
-  activities: { '1': { es: '2026-03-05 08:00', ef: '2026-03-06 16:00', ls: '2026-03-05 08:00', lf: '2026-03-06 16:00', tf: 16, ff: 8, critical: false, driving: [] } },
+  activities: { '1': { es: '2026-03-05 08:00', ef: '2026-03-06 16:00', ls: '2026-03-05 08:00', lf: '2026-03-06 16:00', tf: 16, ff: 8, critical: false, longest: false, driving: [] } },
+  project: { earliest_start: '2026-03-05 08:00', latest_end: '2026-03-06 16:00', total_critical: 0, total_longest_path: 0, total_negative_float: 0, cpli: null },
   differing: 1, differs: { '1': ['es', 'ef'] }, differs_truncated: false, warnings: [], ...over,
 })
 
@@ -79,6 +80,19 @@ describe('recalculatedNote', () => {
   it('does not say "the same" when it is not known', () => {
     const a = applyRecalculated(data([act(1)]), result({ differs: {}, differs_truncated: true }), 'x').activities[0]
     expect(recalculatedNote(a)).toContain('not known')
+  })
+})
+
+describe('the project figures', () => {
+  it('are the recalculated ones, so the project agrees with its activities and the Gantt\'s range holds the moved dates', () => {
+    const d = { ...data([act(1)]), project: { ...data([]).project, earliest_start: '2026-03-02 08:00', latest_end: '2026-03-03 16:00', total_critical: 1 } } as unknown as Schedule
+    const p = applyRecalculated(d, result(), 'x').project
+    expect(p).toMatchObject({ earliest_start: '2026-03-05 08:00', latest_end: '2026-03-06 16:00', total_critical: 0 })
+  })
+  it('flag the longest path from the recalculation, not the stored flag', () => {
+    const r = result({ activities: { '1': { ...result().activities['1'], longest: true } } })
+    const a = applyRecalculated(data([act(1, { is_longest_path: false })]), r, 'x').activities[0]
+    expect(a.is_longest_path).toBe(true)
   })
 })
 

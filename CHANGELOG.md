@@ -10,6 +10,11 @@ Phase 1 of issue #102, second slice: the Gantt chart, the Health check and the R
 values, and every export says whose values it holds.
 
 ### Added
+- **Project figures follow the recalculation.** The range (earliest start, latest end), the counts of critical,
+  longest-path and negative-float activities and the CPLI are recomputed from the recalculated activities, as the
+  parser derives them, and each activity's longest-path flag is the recalculated one. Before, the Review's finish
+  and counts could contradict its recalculated activities, and the Gantt's range could clip bars that moved
+  beyond it.
 - **Gantt chart in Recalculate mode.** Recalculated bars and milestones are dashed, ringed where the file's
   stored date was wrong; the key says what dashed means; a bar's hover says whose dates they are and what the
   file stored.

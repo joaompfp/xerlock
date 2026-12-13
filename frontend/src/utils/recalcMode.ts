@@ -15,6 +15,8 @@ export interface RecalculatedActivity {
   es: string | null; ef: string | null; ls: string | null; lf: string | null
   tf: number | null; ff: number | null
   critical: boolean
+  /** On the Longest Path as the parser traces it. */
+  longest: boolean
   driving: number[]
 }
 
@@ -23,6 +25,8 @@ export interface RecalculatedResult {
   schema: 'xerlock.recalculated/1'
   options: { progress_mode: string; float_type: string; lag_calendar: string; critical_basis: string; data_date: string | null }
   activities: Record<string, RecalculatedActivity>
+  /** The project figures the parser derives from the activities, recomputed from the recalculated ones. */
+  project: Pick<Schedule['project'], 'earliest_start' | 'latest_end' | 'total_critical' | 'total_longest_path' | 'total_negative_float' | 'cpli'>
   differing: number
   differs: Record<string, string[]>
   differs_truncated: boolean
@@ -69,6 +73,8 @@ export function applyRecalculated(data: Schedule, result: RecalculatedResult, en
       early_start: r.es, early_end: r.ef, late_start: r.ls, late_end: r.lf,
       total_float_hrs: r.tf, free_float_hrs: r.ff ?? a.free_float_hrs,
       is_critical: r.critical,
+      is_longest_path: r.longest,
+      driving_path_flag: r.longest,
       is_negative_float: r.tf !== null && r.tf < 0,
       recalc: {
         stored: {
@@ -83,7 +89,9 @@ export function applyRecalculated(data: Schedule, result: RecalculatedResult, en
   const recalculated_by: RecalculatedBy = {
     engine_version: engineVersion, options: result.options, differing: result.differing, warnings: result.warnings,
   }
-  return { ...data, activities, project: { ...data.project, recalculated_by } }
+  // The project's own figures are derived from the activities: left as the file has them they would
+  // contradict the activities beside them, and a chart drawn on the file's range would clip moved dates.
+  return { ...data, activities, project: { ...data.project, ...result.project, recalculated_by } }
 }
 
 /** True when this activity's value for `field` (es, ef, ls, lf, tf, ff) is recalculated and the file's differs. */
