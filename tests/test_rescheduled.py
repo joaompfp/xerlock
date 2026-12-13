@@ -195,3 +195,32 @@ def test_the_source_bytes_are_never_modified(source):
 def test_the_op_cannot_be_mixed_with_others(source):
     with pytest.raises(EditRefused, match="on its own"):
         build(source, RESCHEDULE + [{"op": "set_name", "task_id": 1, "name": "x"}], source_name="x.xer", version="9.9.9")
+
+
+# ── Suspended work ────────────────────────────────────────────────────────────
+
+def suspended_xer() -> Xer:
+    """The sample with an activity in progress suspended and resumed after the data date."""
+    x = Xer()
+    where = ("task_code", "EW-030")
+    x.set("TASK", "suspend_date", "2026-02-27 16:00", where=where)
+    x.set("TASK", "resume_date", "2026-03-06 08:00", where=where)
+    return x
+
+
+def test_suspend_and_resume_survive_the_trip_through_the_served_structure(tmp_path):
+    """The recalculation the page runs on the served structure and the one the parser runs on the raw
+    tables must agree, or a suspended file recalculates one way and reschedules another."""
+    served = parsed(to_bytes(suspended_xer()), tmp_path)
+    a = next(a for a in served["activities"] if a["task_code"] == "EW-030")
+    assert a["suspend_date"].startswith("2026-02-27") and a["resume_date"].startswith("2026-03-06")
+    assert not any("suspend_date" in b for b in served["activities"] if b["task_code"] != "EW-030")  # only where set
+    placed = recalculated.run(served)["activities"][str(a["task_id"])]
+    assert placed["es"] == "2026-03-06 08:00"                               # restarts at the resume date
+
+
+def test_a_suspended_file_reschedules_and_reads_back_as_its_own(tmp_path):
+    payload, derived = build(to_bytes(suspended_xer()), RESCHEDULE, source_name="susp.xer", version="9.9.9")
+    assert payload["manifest"]["rescheduled"]["round_trip"]["differing"] == 0
+    again = parsed(derived, tmp_path)["project"]["recalculation"]
+    assert again["supported"] and again["differing"] == 0

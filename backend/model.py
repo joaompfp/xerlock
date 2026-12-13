@@ -63,6 +63,8 @@ class _ActivityOptional(TypedDict, total=False):
     # A .xer carries expect_end; only Microsoft Project files carry the rest. (Split into two
     # classes rather than NotRequired, which needs Python 3.11; the README supports 3.10.)
     expect_end: datetime | None
+    suspend_date: datetime | None
+    resume_date: datetime | None
     manual: bool
     deadline: datetime | None
     critical: bool

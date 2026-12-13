@@ -17,6 +17,9 @@ Phase 2 of issue #102: the rescheduled working copy.
   its own dates with zero differences, or no file is produced. The manifest records the engine version, the
   settings used, what was rewritten and what was not, the warnings, the round-trip result, and states that the
   dates were recalculated by XERlock, not by P6. The diff lists every changed cell.
+- **Suspend and resume now reach the structure the page and the what-if work from** (`suspend_date`, `resume_date`
+  on an activity, served only where set), so a suspended file recalculates, reschedules and reads back the same
+  way whichever path computes it. Before, the engine honoured them but the served structure dropped them.
 - Refused by name rather than approximated: a file with float path numbers on its relationships, one that
   schedules with expected finish dates, plus whatever the engine does not model. A heuristic warning when the
   pattern looks like resource levelling, which the copy would drop.
