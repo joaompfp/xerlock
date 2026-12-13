@@ -192,9 +192,18 @@ def test_the_source_bytes_are_never_modified(source):
     assert source == keep
 
 
-def test_the_op_cannot_be_mixed_with_others(source):
-    with pytest.raises(EditRefused, match="on its own"):
-        build(source, RESCHEDULE + [{"op": "set_name", "task_id": 1, "name": "x"}], source_name="x.xer", version="9.9.9")
+def test_it_can_follow_other_edits_wherever_it_is_listed_and_goes_on_numbering_the_journal(source, tmp_path):
+    payload, derived = build(source, RESCHEDULE + [{"op": "set_name", "task_id": 1, "name": "Renamed"}],
+                             source_name="x.xer", version="9.9.9")
+    ops = [e["op"] for e in payload["journal"]]
+    assert ops[0] == "set_name" and set(ops[1:]) == {"reschedule"}
+    assert [e["n"] for e in payload["journal"]] == list(range(1, len(ops) + 1))
+    assert parsed(derived, tmp_path)["project"]["recalculation"]["differing"] == 0
+
+
+def test_it_may_be_listed_only_once(source):
+    with pytest.raises(EditRefused, match="once"):
+        build(source, RESCHEDULE + RESCHEDULE, source_name="x.xer", version="9.9.9")
 
 
 # ── Suspended work ────────────────────────────────────────────────────────────

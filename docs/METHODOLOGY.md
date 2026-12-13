@@ -740,6 +740,17 @@ activities, mostly by one working day. Whether that is files that were not recal
 engine does not reproduce is exactly what the F9 check settles; the recalculation report lists every
 difference so the two can be told apart activity by activity.
 
+## Progress edits
+
+What a progress edit writes is P6's convention for the same state (an activity in progress has an actual start
+and a status; a completed one an actual finish, no remaining duration and 100%; percent by duration is the
+share of the original duration, and by physical percent changes no duration). Edits that depend on rules this
+engine does not reproduce are refused, not approximated: percent by units, and suspend and resume as an edit
+(the engine reads them from a file; nothing writes them). The check on an edited copy is the one on any
+rescheduled copy: it reads back as its own. That proves the copy is the engine's result for the edited file,
+not that P6 would reach the same one; the F9 check of the previous section is what tests that, and the
+edited copies are as unverified as the rules they rest on.
+
 ## Not done
 
 - Modelling of resource-dependent activities, resource levelling, cross-project

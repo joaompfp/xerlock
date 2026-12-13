@@ -4,6 +4,30 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.25.0] - 2026-12-13
+
+Phase 3 of issue #102, which closes the spec: progress edits, and edit-then-recalculate.
+
+### Added
+- **Progress edits in a working copy** (`backend/xerprogress.py`): set the data date, record an actual start,
+  record an actual finish (completing the activity and clearing what remained), set percent complete (physical:
+  the percent; by duration: the remaining duration derived from the original; by units: refused, because units
+  depend on resources the writer does not model), set a constraint (nine types, ALAP without a date). Dates are
+  always full, never a date with an invented time. Each is validated before anything is written, probed by its own
+  test, and one refusal aborts the batch.
+- **Edit, then recalculate**: `reschedule` can now follow other edits, in any position, and runs last on the
+  file as they leave it, so the dates follow the progress; the copy keeps the manifest block, the read-back gate
+  and the statement that its dates are XERlock's. The Working copy view has the five edits and a "Then
+  recalculate every date" box. Without it the copy keeps the source's dates and says so.
+- `npm run check:progress-edits`: the whole flow in a real browser, in CI.
+
+### Fixed (before release)
+- A progress edit on a cut-down export that lacks a column it needs is refused, naming the column, instead of
+  being applied in part with the journal saying it was applied.
+
+### Changed
+- A rescheduled copy used to be made on its own; it is now "alone or last", with one `reschedule` per list.
+
 ## [1.24.0] - 2026-12-13
 
 Phase 2 of issue #102: the rescheduled working copy.

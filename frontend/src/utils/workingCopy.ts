@@ -18,6 +18,12 @@ export type WorkingCopyOp =
   | 'set_note'
   /** On its own: every date, float and longest-path flag rewritten from XERlock's engine (issue #102, phase 2). */
   | 'reschedule'
+  /** Progress edits (issue #102, phase 3): the writer's backend/xerprogress.py. */
+  | 'set_data_date'
+  | 'set_actual_start'
+  | 'set_actual_finish'
+  | 'set_percent_complete'
+  | 'set_constraint'
 
 export interface WorkingCopyEdit {
   op: WorkingCopyOp
@@ -29,6 +35,11 @@ export interface WorkingCopyEdit {
   type?: string
   lag_days?: number
   text?: string
+  /** 'YYYY-MM-DD HH:MM'. */
+  date?: string
+  /** An actual finish on work that has not started also needs its start. */
+  start?: string
+  pct?: number
 }
 
 export interface JournalCell {
