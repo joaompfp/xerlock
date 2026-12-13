@@ -19,7 +19,7 @@
       ></div>
       <div
         class="g-milestone"
-        :class="row.cls"
+        :class="[row.cls, markClass]"
         :style="{ left: row.x + 'px' }"
         :title="title"
         @click="$emit('select', row.activity)"
@@ -40,7 +40,7 @@
       ></div>
       <div
         class="g-bar"
-        :class="[row.cls, { selected: row.activity.task_id === selectedId }]"
+        :class="[row.cls, markClass, { selected: row.activity.task_id === selectedId }]"
         :style="{ left: row.x + 'px', width: row.w + 'px' }"
         :title="title"
         @click="$emit('select', row.activity)"
@@ -97,6 +97,11 @@ export default defineComponent({
     'toggle-callout': (_taskId: number) => true,
   },
   computed: {
+    /** XERlock's own value, not the file's (styles/recalc.css): a dashed outline, stronger where the file was wrong. */
+    markClass(): string[] {
+      if (this.row.type !== 'activity' || !this.row.activity.recalc) return []
+      return this.row.activity.recalc.differs.length ? ['recalc', 'recalc-differs'] : ['recalc']
+    },
     taskId(): number {
       return this.row.type === 'activity' ? this.row.activity.task_id : -1
     },

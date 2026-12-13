@@ -8,6 +8,7 @@
 
     <header class="rv-head">
       <h2>{{ data.project.proj_short_name }}</h2>
+      <RecalcNote :project="data.project" />
       <p class="rv-sub">{{ r.kind }}<template v-if="filename"> &middot; {{ filename }}</template> &middot; data date {{ r.dataDate ? formatDate(r.dataDate) : 'not set' }}</p>
       <div class="rv-figures">
         <div><b>{{ r.activities }}</b><span>activities</span></div>
@@ -126,9 +127,11 @@ import { MILESTONE_STATUS_LABELS } from '../utils/milestones'
 import { buildReview, type Review } from '../utils/review'
 import { formatDate } from '../utils/format'
 import { downloadFile, standaloneHtml } from '../utils/exportHtml'
+import RecalcNote from './RecalcNote.vue'
 
 export default defineComponent({
   name: 'ReviewView',
+  components: { RecalcNote },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },

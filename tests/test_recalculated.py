@@ -105,3 +105,32 @@ def test_the_scenario_tools_still_refuse_a_stale_file(served):
 
 def test_the_shared_entry_point_knows_the_new_kind(served):
     assert scenario.analyse("recalculate", served)["schema"] == "xerlock.recalculated/1"
+
+
+def test_a_current_file_recalculates_to_its_own_project_figures(served):
+    """The figures the parser derives from the activities (the range, the counts, the CPLI), recomputed the
+    same way from the recalculated ones: for a current file they are the file's own."""
+    out = recalculated.run(served)["project"]
+    p = served["project"]
+    assert out["earliest_start"][:16] == p["earliest_start"][:16] and out["latest_end"][:16] == p["latest_end"][:16]
+    assert (out["total_critical"], out["total_longest_path"], out["total_negative_float"]) == \
+           (p["total_critical"], p["total_longest_path"], p["total_negative_float"])
+    assert out["cpli"]["value"] == pytest.approx(p["cpli"]["value"], abs=1e-3)
+    assert out["cpli"]["finish_task_id"] == p["cpli"]["finish_task_id"]
+
+
+def test_the_longest_path_is_flagged_per_activity_as_the_parser_traces_it(served):
+    out = recalculated.run(served)
+    by_id = {a["task_id"]: a for a in served["activities"]}
+    assert {int(t) for t, r in out["activities"].items() if r["longest"]} == \
+           {int(t) for t in out["activities"] if by_id[int(t)]["is_longest_path"]}
+
+
+def test_a_stale_files_project_figures_follow_the_recalculation_not_what_it_stores(served):
+    """The project range and the finish come from the dates the engine places: a file whose stored dates
+    put the last activity three days late has a latest end the recalculation brings back."""
+    s = copy.deepcopy(served)
+    last = max((a for a in s["activities"] if a["early_end"]), key=lambda a: a["early_end"])
+    last["early_end"] = (datetime.fromisoformat(last["early_end"]) + timedelta(days=9)).isoformat(sep=" ", timespec="minutes")
+    s["project"]["latest_end"] = last["early_end"]
+    assert recalculated.run(s)["project"]["latest_end"][:16] == served["project"]["latest_end"][:16]

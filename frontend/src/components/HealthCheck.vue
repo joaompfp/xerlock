@@ -1,5 +1,6 @@
 <template>
   <div class="health-wrap">
+    <RecalcNote :project="data.project" health />
     <div class="view-bar">
       <div class="strip-title">
         <span class="strip-sub">{{ data.activities.length }} activities &middot; 13 of the 14 DCMA points (the Baseline Execution Index needs a baseline and is in Compare), plus XERlock's own &middot; see the methodology for every definition</span>
@@ -475,6 +476,7 @@ import type { CheckDef, CheckKey, CheckResult, Checks, ScorecardItem, SectionKey
 import { normaliseCriteria, type CriteriaProfileMeta, type CriterionEntry, } from '../utils/criteria'
 import { } from '../utils/export'
 import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
+import RecalcNote from './RecalcNote.vue'
 import CollapsibleSection from './CollapsibleSection.vue'
 import HealthConfigPanel from './HealthConfigPanel.vue'
 import HealthRelationships from './HealthRelationships.vue'
@@ -492,7 +494,7 @@ import type { Annotations } from '../utils/annotations'
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthCriticalPathTest },
+  components: { RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthCriticalPathTest },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },

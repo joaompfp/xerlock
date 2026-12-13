@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, Schedule } from '../types/schedule'
-import { applyRecalculated, differsFromFile, isRecalculated, showsRecalculated, staleStoredDates, RECALCULATED_VIEWS, type RecalculatedResult } from './recalcMode'
+import { applyRecalculated, provenanceStatement, viewData, recalculatedNote, differsFromFile, isRecalculated, showsRecalculated, staleStoredDates, RECALCULATED_VIEWS, type RecalculatedResult } from './recalcMode'
 
 const act = (id: number, over: Partial<Activity> = {}): Activity => ({
   task_id: id, task_code: `A${id}`, task_name: `Activity ${id}`, early_start: '2026-03-02 08:00', early_end: '2026-03-03 16:00',
@@ -14,7 +14,8 @@ const data = (activities: Activity[], recalculation: unknown = { supported: true
 const result = (over: Partial<RecalculatedResult> = {}): RecalculatedResult => ({
   schema: 'xerlock.recalculated/1',
   options: { progress_mode: 'retained', float_type: 'FT_FF', lag_calendar: 'rcal_Predecessor', critical_basis: 'total float <= 0 h', data_date: '2026-03-02 08:00' },
-  activities: { '1': { es: '2026-03-05 08:00', ef: '2026-03-06 16:00', ls: '2026-03-05 08:00', lf: '2026-03-06 16:00', tf: 16, ff: 8, critical: false, driving: [] } },
+  activities: { '1': { es: '2026-03-05 08:00', ef: '2026-03-06 16:00', ls: '2026-03-05 08:00', lf: '2026-03-06 16:00', tf: 16, ff: 8, critical: false, longest: false, driving: [] } },
+  project: { earliest_start: '2026-03-05 08:00', latest_end: '2026-03-06 16:00', total_critical: 0, total_longest_path: 0, total_negative_float: 0, cpli: null },
   differing: 1, differs: { '1': ['es', 'ef'] }, differs_truncated: false, warnings: [], ...over,
 })
 
@@ -70,6 +71,31 @@ describe('a file with more differences than the report lists', () => {
   })
 })
 
+describe('recalculatedNote', () => {
+  it('is empty for a value that is the file\'s', () => expect(recalculatedNote(act(1))).toBe(''))
+  it('says whose the value is and what the file stored', () => {
+    const a = applyRecalculated(data([act(1)]), result(), 'x').activities[0]
+    expect(recalculatedNote(a)).toMatch(/Recalculated by XERlock, not P6\. The file stored: .* \(differs\)/)
+  })
+  it('does not say "the same" when it is not known', () => {
+    const a = applyRecalculated(data([act(1)]), result({ differs: {}, differs_truncated: true }), 'x').activities[0]
+    expect(recalculatedNote(a)).toContain('not known')
+  })
+})
+
+describe('the project figures', () => {
+  it('are the recalculated ones, so the project agrees with its activities and the Gantt\'s range holds the moved dates', () => {
+    const d = { ...data([act(1)]), project: { ...data([]).project, earliest_start: '2026-03-02 08:00', latest_end: '2026-03-03 16:00', total_critical: 1 } } as unknown as Schedule
+    const p = applyRecalculated(d, result(), 'x').project
+    expect(p).toMatchObject({ earliest_start: '2026-03-05 08:00', latest_end: '2026-03-06 16:00', total_critical: 0 })
+  })
+  it('flag the longest path from the recalculation, not the stored flag', () => {
+    const r = result({ activities: { '1': { ...result().activities['1'], longest: true } } })
+    const a = applyRecalculated(data([act(1, { is_longest_path: false })]), r, 'x').activities[0]
+    expect(a.is_longest_path).toBe(true)
+  })
+})
+
 describe('differsFromFile', () => {
   it('is true only for the fields the file got wrong', () => {
     const a = applyRecalculated(data([act(1)]), result(), 'x').activities[0]
@@ -91,8 +117,37 @@ describe('staleStoredDates', () => {
 
 describe('where recalculated values are shown', () => {
   it('only on views that mark them: the rest keep the file\'s own values', () => {
-    expect(RECALCULATED_VIEWS.map(v => v.id)).toEqual(['table'])
+    expect(RECALCULATED_VIEWS.map(v => v.id)).toEqual(['table', 'gantt', 'health', 'review'])
     expect(showsRecalculated('table')).toBe(true)
-    for (const t of ['review', 'gantt', 'health', 'story', 'whatif', 'workingcopy', 'compare']) expect(showsRecalculated(t)).toBe(false)
+    expect(showsRecalculated('gantt')).toBe(true)
+    for (const t of [ 'story', 'whatif', 'workingcopy', 'compare']) expect(showsRecalculated(t)).toBe(false)
+  })
+})
+
+describe('viewData', () => {
+  const stored = data([act(1)])
+  const rec = applyRecalculated(stored, result(), 'x')
+  it('gives a marking view the recalculated schedule, and every other view the file\'s', () => {
+    expect(viewData('gantt', stored, rec, false)).toBe(rec)
+    for (const t of ['story', 'whatif', 'compare', 'workingcopy', 'risk', 'calendars']) expect(viewData(t, stored, rec, false)).toBe(stored)
+  })
+  it('gives everything the file\'s own when nothing is recalculated', () => {
+    expect(viewData('gantt', stored, null, false)).toBe(stored)
+  })
+  it('keeps the Review on the file\'s own values while an earlier file is loaded, so no like-for-like lie is told', () => {
+    expect(viewData('review', stored, rec, true)).toBe(stored)
+    expect(viewData('review', stored, rec, false)).toBe(rec)
+    expect(viewData('gantt', stored, rec, true)).toBe(rec)
+  })
+})
+
+describe('provenanceStatement', () => {
+  it('is empty for the file\'s own values', () => expect(provenanceStatement({})).toEqual([]))
+  it('says it is XERlock\'s, on which settings, and how many stored dates were wrong', () => {
+    const lines = provenanceStatement(applyRecalculated(data([act(1)]), result({ warnings: ['check this'] }), '1.22.0').project)
+    expect(lines[0]).toBe('Dates, float and critical flags here were recalculated by XERlock v1.22.0, not by Primavera P6.')
+    expect(lines.join(' ')).toMatch(/retained progress mode.*FT_FF float.*rcal_Predecessor.*total float <= 0 h.*2026-03-02 08:00/)
+    expect(lines.join(' ')).toContain('differ from this recalculation in 1 activity')
+    expect(lines).toContain('Note: check this.')
   })
 })

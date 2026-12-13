@@ -13,6 +13,7 @@
         <span v-if="states.has('milestone')" class="legend-item"><i class="diamond"></i>Milestone</span>
         <span class="legend-item"><i class="bar-wbs"></i>WBS rollup</span>
         <span class="legend-item" v-if="baseline"><i class="lg-bar lg-ghost"></i>Earlier file</span>
+        <span class="legend-item" v-if="recalculated"><i class="lg-bar lg-recalc"></i>Recalculated by XERlock</span>
       </div>
     </div>
   </Teleport>
@@ -32,6 +33,8 @@ export default defineComponent({
     basis: { type: String as PropType<CriticalBasis>, required: true },
     /** Compared-schedule bars are drawn. */
     baseline: { type: Boolean, default: false },
+    /** The dates drawn are XERlock's recalculation, not the file's: bars are dashed and the key says so. */
+    recalculated: { type: Boolean, default: false },
     /** The bar states among the activities shown: critical, near, other, negative, milestone. */
     states: { type: Object as PropType<Set<string>>, required: true },
   },
