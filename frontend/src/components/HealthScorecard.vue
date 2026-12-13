@@ -2,7 +2,13 @@
   <div class="hc-results">
     <template v-if="failing.length">
       <div class="hc-group-label">Failing ({{ failing.length }})</div>
-      <p class="hc-lost-summary">{{ lostSummary }}</p>
+      <div class="hc-score-bar" role="group" aria-label="Where the 100 points went">
+        <button v-for="item in costly" :key="item.key" class="hc-score-seg" :style="{ width: item.lost + '%' }" :title="item.label + ': −' + fmtPoints(item.lost) + ' pts'" :aria-label="item.label + ', ' + fmtPoints(item.lost) + ' points lost'" @click="item.section && $emit('open-section', item.section)">
+          <span v-if="item.lost >= 12">{{ item.label }}</span>
+        </button>
+        <span class="hc-score-kept" :style="{ width: Math.max(0, 100 - failingLost) + '%' }"><span>{{ fmtPoints(Math.max(0, 100 - failingLost)) }} of 100 kept</span></span>
+      </div>
+      <p class="hc-lost-summary sr-only">{{ lostSummary }}</p>
       <div class="hc-fail-grid">
         <button
           v-for="item in failing"
@@ -14,6 +20,7 @@
         >
           <div class="hc-fail-value">{{ item.display }}</div>
           <div class="hc-fail-name">{{ item.label }}</div>
+          <BulletBar v-if="item.bar" class="hc-bullet" :value="item.bar.value" :target="item.bar.target" :cmp="item.bar.cmp" :unit="item.bar.unit" :label="item.rateText + ', target ' + item.targetText" />
           <div class="hc-fail-target">{{ item.rateText }} &middot; target {{ item.targetText }}</div>
           <div v-if="item.detail" class="hc-fail-target">{{ item.detail }}</div>
           <div class="hc-fail-points">−{{ fmtPoints(item.lost) }} pts &middot; weight {{ item.weight }}</div>
@@ -43,12 +50,14 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
+import BulletBar from './ui/BulletBar.vue'
 import { fmtPoints, type CheckDef, type ScorecardItem, type SectionKey } from '../utils/healthChecks'
 
 /** The Health check's verdict: failures as cards, the passes as a quiet strip, and what
  *  could not be checked as footnotes. Presentational: the view owns the scoring. */
 export default defineComponent({
   name: 'HealthScorecard',
+  components: { BulletBar },
   props: {
     failing: { type: Array as PropType<ScorecardItem[]>, required: true },
     passing: { type: Array as PropType<ScorecardItem[]>, required: true },
@@ -58,6 +67,10 @@ export default defineComponent({
   },
   emits: { 'open-section': (_key: SectionKey) => true },
   computed: {
+    /** Points lost to the failing checks: the width of the red part of the bar, of 100. */
+    /** The failing checks that cost points: a check with no weight costs none and has no part of the bar (its card still shows). */
+    costly(): ScorecardItem[] { return this.failing.filter(c => c.lost > 0) },
+    failingLost(): number { return this.failing.reduce((t, c) => t + c.lost, 0) },
     // Failures that cost at least 60% of the worst one get the loud treatment; a wall of
     // identical red cards hides which one to fix first.
     majorLoss(): number {
@@ -81,7 +94,14 @@ export default defineComponent({
 .hc-fail-card:hover { border-color: var(--crit); background: var(--panel-2); }
 .hc-fail-value { font-family: var(--font-mono); font-size: 26px; font-weight: 700; color: var(--crit); line-height: 1.1; }
 .hc-fail-points { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--crit); margin-top: 4px; }
-.hc-lost-summary { margin: 0 0 var(--space-2); font: var(--text-small); color: var(--ink-2); }
+.hc-bullet { margin: 6px 0 2px; }
+/* The 100 points as one bar: what each failing check cost, and what is left. A segment opens its section. */
+.hc-score-bar { display: flex; height: 22px; margin: 0 0 var(--space-3); border-radius: var(--radius-sm); overflow: hidden; background: var(--chip); }
+.hc-score-seg { flex: none; box-sizing: border-box; min-width: 0; padding: 0; border: none; box-shadow: inset -1px 0 0 var(--panel); background: repeating-linear-gradient(135deg, var(--crit) 0 6px, color-mix(in srgb, var(--crit) 78%, var(--panel)) 6px 12px); color: var(--on-solid); font: 600 11px/22px var(--font-ui); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.hc-score-seg:hover { filter: brightness(1.08); }
+.hc-score-seg span { display: block; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+.hc-score-kept { flex: none; background: var(--ok-soft); color: var(--ok); font: 600 11px/22px var(--font-ui); padding: 0 8px; overflow: hidden; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .hc-pass-detail { color: var(--ink-3); font-weight: 400; }
 .hc-fail-name { font: var(--text-small); font-weight: 600; color: var(--ink); margin-top: 2px; }
 .hc-fail-target { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); margin-top: 2px; }

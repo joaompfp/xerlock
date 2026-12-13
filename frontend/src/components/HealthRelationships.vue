@@ -2,13 +2,14 @@
   <CollapsibleSection :open="open" @toggle="$emit('toggle')">
     <template #title>Relationship &amp; Lag Audit <em>({{ stats.leads.length + stats.bigLags.length }})</em></template>
     <template #hint>FS/SS/FF/SF mix, negative lags ("leads"), and lags{{ lagParam ? ' over ' + lagParam + ' working days' : '' }} — on links into incomplete work (DCMA 02–04)</template>
+    <StackBar v-if="stats.total" class="rel-stack" :segs="mixSegs" :tick="90" tick-title="DCMA 04 target: 90% Finish-to-Start" :label="'Relationship mix: ' + stats.pctFs + '% Finish-to-Start; the DCMA 04 target is at least 90%'" />
     <div class="rel-mix">
       <div v-for="t in relTypeOrder" :key="t" class="rel-mix-item">
         <strong>{{ stats.counts[t] || 0 }}</strong>
         <span>{{ relTypeLabels[t] }} ({{ stats.total ? Math.round(100 * (stats.counts[t] || 0) / stats.total) : 0 }}%)</span>
       </div>
     </div>
-    <p class="section-note" v-if="stats.total">DCMA 04: &ge;90% of relationships should be Finish-to-Start. This schedule is {{ stats.pctFs }}% FS.</p>
+    <p class="section-note" v-if="stats.total"><b>{{ stats.pctFs }}% Finish-to-Start</b> <span class="rel-target">(target &ge;90%, DCMA 04)</span></p>
 
     <h4 v-if="stats.leads.length">Negative lag ("leads") — {{ stats.leads.length }}</h4>
     <table v-if="stats.leads.length" class="health-table">
@@ -73,13 +74,15 @@ import type { Checks } from '../utils/healthChecks'
 import { REL_TYPE_LABELS, displayStart, displayEnd } from '../utils/p6'
 import { formatDate, formatHours, formatLag } from '../utils/format'
 import CollapsibleSection from './CollapsibleSection.vue'
+import StackBar, { type StackSegment } from './ui/StackBar.vue'
+import { segments } from '../utils/microcharts'
 import { activityOf, codeOf, type ActivitiesById } from '../utils/activityLookup'
 
 /** DCMA 02-04 on the relationships: the mix of FS, SS, FF and SF, the negative lags ("leads"), the lags
  *  over the limit, and the elapsed and percentage lags, each listed with both ends of the link. */
 export default defineComponent({
   name: 'HealthRelationships',
-  components: { JumpButton, CollapsibleSection },
+  components: { JumpButton, CollapsibleSection, StackBar },
   props: {
     stats: { type: Object as PropType<Checks['relationshipStats']>, required: true },
     /** The "long lag" limit in working days, shown in the hint; 0 or null for none. */
@@ -95,6 +98,14 @@ export default defineComponent({
   },
   data() {
     return { relTypeLabels: REL_TYPE_LABELS, relTypeOrder: ['PR_FS', 'PR_SS', 'PR_FF', 'PR_SF'] }
+  },
+  computed: {
+    /** The relationship mix as one bar: FS is what DCMA wants (fine), SS and FF are watched, SF is rare and suspect. */
+    mixSegs(): StackSegment[] {
+      const cls: Record<string, string> = { PR_FS: 'seg-ok', PR_SS: 'seg-near', PR_FF: 'seg-near', PR_SF: 'seg-crit' }
+      return segments(this.relTypeOrder.map(t => ({ key: t, value: this.stats.counts[t] || 0 })))
+        .map(s => ({ key: s.key, share: s.share, cls: cls[s.key], title: `${this.relTypeLabels[s.key]}: ${this.stats.counts[s.key]} (${Math.round(s.share)}%)` }))
+    },
   },
   methods: {
     predOf(taskId: number): Activity | null { return activityOf(this.activitiesById, taskId) },
