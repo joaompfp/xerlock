@@ -15,7 +15,7 @@
       <div class="section-body">
         <div v-if="milestoneList.length === 0" class="empty-state">No milestones found.</div>
         <table v-else class="progress-table">
-          <thead><tr><th>Code</th><th>Milestone</th><th class="num">Target</th><th class="num">Forecast</th><th class="num">Variance</th><th>Status</th></tr></thead>
+          <thead><tr><th>Code</th><th>Milestone</th><th class="num">Target</th><th class="num">Forecast</th><th class="num">Variance</th><th class="mv-col">Move</th><th>Status</th></tr></thead>
           <tbody>
             <tr v-for="m in milestoneList.slice(0, rowLimit('milestoneList'))" :key="m.task_id" class="jump-row" title="Show in Gantt" @click="$emit('jump', m.task_id)">
               <td class="code">{{ m.task_code }}</td>
@@ -23,9 +23,10 @@
               <td class="num-cell">{{ m.target ? formatDate(m.target) : '—' }}</td>
               <td class="num-cell">{{ m.forecast ? formatDate(m.forecast) : '—' }}</td>
               <td class="num-cell" :class="varianceClass(m)">{{ m.varianceDays == null ? '—' : (m.varianceDays > 0 ? '+' : '') + m.varianceDays + 'd' }}</td>
+              <td class="mv-col"><DumbbellBar v-if="m.target && m.forecast" :from="ms(m.target)" :to="ms(m.forecast)" :min="msDomain.min" :max="msDomain.max" :late="(m.varianceDays ?? 0) > 0" :label="`Target ${formatDate(m.target)}, forecast ${formatDate(m.forecast)}`" /></td>
               <td><span class="status-chip" :class="'status-' + m.status">{{ statusLabels[m.status] }}</span></td>
             </tr>
-            <tr v-if="milestoneList.length > rowLimit('milestoneList')" class="more-row"><td colspan="6"><button class="btn-tiny-light" @click.stop="showAllRows('milestoneList')">Show all {{ milestoneList.length }}</button></td></tr>
+            <tr v-if="milestoneList.length > rowLimit('milestoneList')" class="more-row"><td colspan="7"><button class="btn-tiny-light" @click.stop="showAllRows('milestoneList')">Show all {{ milestoneList.length }}</button></td></tr>
           </tbody>
         </table>
       </div>
@@ -110,6 +111,7 @@ import type { Activity, Schedule } from '../types/schedule'
 import { isProjectFile } from '../utils/source'
 import rowLimitMixin from '../mixins/rowLimit'
 import InfoTip from './ui/InfoTip.vue'
+import DumbbellBar from './ui/DumbbellBar.vue'
 import { milestoneTracker, MILESTONE_STATUS_LABELS, type Milestone } from '../utils/milestones'
 
 const fmtMonthYear = dateFormat({ month: 'short', year: '2-digit' })
@@ -120,7 +122,7 @@ const STATUS_LABELS = MILESTONE_STATUS_LABELS
 
 export default defineComponent({
   name: 'ProgressView',
-  components: { InfoTip },
+  components: { InfoTip, DumbbellBar },
   mixins: [rowLimitMixin],
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
@@ -139,6 +141,11 @@ export default defineComponent({
     }
   },
   computed: {
+    /** One axis for every milestone's target and forecast, so the dumbbells can be compared with each other. */
+    msDomain(): { min: number; max: number } {
+      const xs = this.milestoneList.flatMap(m => [m.target, m.forecast]).filter((d): d is string => !!d).map(d => new Date(d).getTime()).filter(x => !isNaN(x))
+      return xs.length ? { min: Math.min(...xs), max: Math.max(...xs) } : { min: 0, max: 0 }
+    },
     completeCount(): number {
       return this.data.activities.filter(a => a.status === 'TK_Complete').length
     },
@@ -209,6 +216,7 @@ export default defineComponent({
     },
   },
   methods: {
+    ms(d: string): number { return new Date(d).getTime() },
     formatDate,
     formatHours,
     formatFloat,
@@ -237,6 +245,7 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.mv-col { width: 22%; min-width: 110px; }
 .progress-wrap { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; }
 
 .progress-section { border-bottom: 1px solid var(--gray-300); }

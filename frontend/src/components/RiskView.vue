@@ -74,9 +74,16 @@
               P10 {{ formatDate(result.finish.p10) }} · mean {{ formatDate(result.finish.mean) }} ·
               {{ result.finish.std_dev_days }} d standard deviation.
             </p>
-            <div class="hist" role="img" :aria-label="`Distribution of ${result.iterations} simulated finishes`">
-              <div v-for="(b, i) in result.histogram" :key="i" class="hist-col" :title="`${formatDate(b.from)} to ${formatDate(b.to)}: ${b.count}`">
-                <div class="hist-bar" :style="{ height: histHeight(b.count) }"></div>
+            <div class="hist-wrap">
+              <div class="hist" role="img" :aria-label="histText">
+                <div v-for="(b, i) in result.histogram" :key="i" class="hist-col" :title="`${formatDate(b.from)} to ${formatDate(b.to)}: ${b.count}`">
+                  <div class="hist-bar" :style="{ height: histHeight(b.count) }"></div>
+                </div>
+                <i v-for="m in markers" :key="m.key" class="hist-line" :class="'hl-' + m.key" :style="{ left: m.pct + '%' }"></i>
+              </div>
+              <!-- The percentiles, the plan and the target on the axis they belong to, in the dates they fall on. -->
+              <div class="hist-marks" :style="{ height: (markerRows * 16 + 4) + 'px' }" aria-hidden="true">
+                <span v-for="m in markers" :key="m.key" class="hist-mark" :class="'hl-' + m.key" :style="{ left: m.pct + '%', top: m.row * 16 + 'px' }">{{ m.label }}</span>
               </div>
             </div>
             <div class="hist-axis">
@@ -84,8 +91,7 @@
               <span>{{ formatDate(result.finish.max) }}</span>
             </div>
             <p class="card-note" v-if="result.finish.baseline_percentile != null">
-              The deterministic finish sits at <b>P{{ Math.round(result.finish.baseline_percentile * 100) }}</b> of this
-              distribution: {{ baselineMeaning }}
+              The plan sits at <b>P{{ Math.round(result.finish.baseline_percentile * 100) }}</b>: {{ baselineMeaning }}
             </p>
             <p class="card-note" v-if="result.target.source">
               Target {{ formatDate(result.target.date) }} — {{ result.target.source }}.
@@ -134,6 +140,7 @@ import { defineComponent, type PropType } from 'vue'
 import { formatDate } from '../utils/format'
 import { defaultIterations, estimateSeconds, runQsra, scenarioSupport, type QsraResult } from '../utils/scenario'
 import type { Schedule } from '../types/schedule'
+import { placeMarkers, type PlacedMarker } from '../utils/microcharts'
 
 export default defineComponent({
   name: 'RiskView',
@@ -168,6 +175,28 @@ export default defineComponent({
       const p = this.result?.target.probability
       if (p == null) return ''
       return p >= 0.8 ? 'is-ok' : p >= 0.5 ? 'is-near' : 'is-crit'
+    },
+    /** The finish distribution's landmarks on its axis: the plan, three percentiles and the target. */
+    markers(): PlacedMarker[] {
+      const r = this.result
+      if (!r) return []
+      const t = (d: string | null) => (d ? new Date(d).getTime() : NaN)
+      const items = [
+        { key: 'plan', label: 'Plan', x: t(r.baseline.finish) },
+        { key: 'p50', label: 'P50', x: t(r.finish.p50) },
+        { key: 'p80', label: 'P80', x: t(r.finish.p80) },
+        { key: 'p90', label: 'P90', x: t(r.finish.p90) },
+        { key: 'target', label: 'Target', x: t(r.target.date) },
+      ].filter(i => !isNaN(i.x))
+      return placeMarkers(items, t(r.finish.min), t(r.finish.max))
+    },
+    markerRows(): number { return this.markers.reduce((m, x) => Math.max(m, x.row + 1), 1) },
+    /** What the histogram says, for a screen reader: the same landmarks, in dates. */
+    histText(): string {
+      const r = this.result
+      if (!r) return ''
+      return `Distribution of ${r.iterations} simulated finishes: P50 ${this.formatDate(r.finish.p50)}, P80 ${this.formatDate(r.finish.p80)}, P90 ${this.formatDate(r.finish.p90)}` +
+        (r.baseline.finish ? `, plan ${this.formatDate(r.baseline.finish)}` : '') + (r.target.date ? `, target ${this.formatDate(r.target.date)}` : '')
     },
     baselineMeaning(): string {
       const p = this.result?.finish.baseline_percentile
@@ -268,10 +297,21 @@ export default defineComponent({
 .risk-card h3 { font: var(--text-h3); color: var(--ink); margin: 0 0 4px; }
 .card-sub { font: var(--text-micro); color: var(--ink-3); margin: 0 0 var(--space-3); }
 .card-note { font: var(--text-micro); color: var(--ink-3); margin: var(--space-2) 0 0; }
-.hist { display: flex; align-items: flex-end; gap: 2px; height: 130px; padding-top: var(--space-2); border-bottom: 1px solid var(--line); }
+.hist-wrap { position: relative; }
+.hist { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 130px; padding-top: var(--space-2); border-bottom: 1px solid var(--line); }
 .hist-col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
 .hist-bar { width: 100%; background: var(--accent); opacity: 0.75; border-radius: 2px 2px 0 0; min-height: 2px; }
 .hist-col:hover .hist-bar { opacity: 1; }
+/* The landmarks: a line through the bars and its label below, in a row that clears its neighbours. Plan is solid,
+   the percentiles dashed, the target dotted: the line style tells them apart without colour. */
+.hist-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--ink); pointer-events: none; }
+.hist-line.hl-p50, .hist-line.hl-p80, .hist-line.hl-p90 { border-left: 2px dashed var(--ink-2); }
+.hist-line.hl-target { border-left: 2px dotted var(--crit); }
+.hist-line.hl-p80 { border-left-color: var(--near); }
+.hist-line.hl-p90 { border-left-color: var(--crit); }
+.hist-marks { position: relative; margin-top: 3px; }
+.hist-mark { position: absolute; transform: translateX(-50%); font: 600 10px/14px var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+.hist-mark.hl-plan { color: var(--ink); } .hist-mark.hl-p90 { color: var(--crit); } .hist-mark.hl-p80 { color: var(--near); } .hist-mark.hl-target { color: var(--crit); }
 .hist-axis { display: flex; justify-content: space-between; font: var(--text-micro); color: var(--ink-3); margin-top: 4px; }
 .risk-table { width: 100%; border-collapse: collapse; font: var(--text-small); }
 .risk-table th { text-align: left; font: var(--text-micro); text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--line); padding: 4px 6px; white-space: nowrap; }

@@ -124,7 +124,7 @@
                 <td class="num-cell">{{ formatDate(c.ef_after) }}</td>
                 <td class="num-cell">{{ float(c.tf_before, c.task_id) }}</td>
                 <td class="num-cell">{{ float(c.tf_after, c.task_id) }}</td>
-                <td class="num-cell" :class="deltaTone(c.es_delta_hrs)">{{ signedDays(c.es_delta_hrs, c.task_id) }}</td>
+                <td class="num-cell" :class="deltaTone(c.es_delta_hrs)"><DeltaBar :value="c.es_delta_hrs ?? 0" :max-abs="deltaMax" />{{ signedDays(c.es_delta_hrs, c.task_id) }}</td>
                 <td class="tg-cell"><JumpButton @jump="$emit('jump', c.task_id)" /></td>
               </tr>
             </tbody>
@@ -154,6 +154,7 @@ import { formatDate } from '../utils/format'
 import { activityByCode, runWhatIf, scenarioSupport, type WhatIfOp, type WhatIfResult } from '../utils/scenario'
 import { exportWhatIfComparison } from '../utils/export'
 import RecalcNote from './RecalcNote.vue'
+import DeltaBar from './ui/DeltaBar.vue'
 import type { Activity, Schedule } from '../types/schedule'
 
 type Op = WhatIfOp['op']
@@ -163,7 +164,7 @@ let rowSeq = 0
 
 export default defineComponent({
   name: 'WhatIfView',
-  components: { JumpButton, RecalcNote },
+  components: { JumpButton, RecalcNote, DeltaBar },
   props: { data: { type: Object as PropType<Schedule>, required: true } },
   emits: ['jump'],
   data() {
@@ -177,6 +178,8 @@ export default defineComponent({
     }
   },
   computed: {
+    /** The largest start move in the result, so the bars of one table share a scale. */
+    deltaMax(): number { return Math.max(0, ...(this.result?.changed ?? []).map(c => Math.abs(c.es_delta_hrs ?? 0))) },
     /** The page is showing XERlock's recalculation of this file (the view is given the marked copy). */
     onRecalculated(): boolean { return !!this.data.project.recalculated_by },
     support(): { ok: boolean; reason: string | null } { return scenarioSupport(this.data, this.onRecalculated) },
