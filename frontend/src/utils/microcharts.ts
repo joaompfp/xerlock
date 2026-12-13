@@ -28,3 +28,20 @@ export function segments<K extends string>(parts: { key: K; value: number }[]): 
   if (!total) return []
   return parts.filter(p => p.value > 0).map(p => ({ key: p.key, value: p.value, share: (100 * p.value) / total }))
 }
+
+export interface WaterfallRow { key: string; label: string; value: number; from: number; to: number; total: boolean }
+export interface Waterfall { rows: WaterfallRow[]; min: number; max: number }
+
+/** Steps that add up to a total, as floating bars on one axis: each starts where the one before ended, and the last
+ *  row is the total itself, from zero. The domain always holds zero, so a total of nothing still has an axis. */
+export function waterfall(steps: { key: string; label: string; value: number }[], totalLabel: string): Waterfall {
+  let cum = 0
+  const rows: WaterfallRow[] = steps.map(s => {
+    const row = { key: s.key, label: s.label, value: s.value, from: cum, to: cum + s.value, total: false }
+    cum += s.value
+    return row
+  })
+  rows.push({ key: 'total', label: totalLabel, value: cum, from: 0, to: cum, total: true })
+  const all = rows.flatMap(r => [r.from, r.to, 0])
+  return { rows, min: Math.min(...all), max: Math.max(...all) }
+}

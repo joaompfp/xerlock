@@ -73,10 +73,11 @@
     <CollapsibleSection class="compare-section" v-if="drivers.path.length" :open="expanded.drivers" @toggle="toggle('drivers')">
       <template #title>What drives the finish <em>({{ drivers.path.length }})</em></template>
       <template #hint>The current longest path and what changed on it since the earlier file</template>
+      <WaterfallBars v-if="finishWaterfall" :steps="finishWaterfall" total-label="Finish moved" :label="waterfallText" />
       <p class="drivers-summary">
-        On this path, duration edits add <b>{{ signed(drivers.durationEditDays) }}d</b> and activities new to the file <b>{{ drivers.addedDays }}d</b> of work;
+        <template v-if="!finishWaterfall">On this path, duration edits add <b>{{ signed(drivers.durationEditDays) }}d</b> and activities new to the file <b>{{ drivers.addedDays }}d</b> of work; </template>
         {{ drivers.path.filter(p => p.joined || p.added).length }} activities joined the path and {{ drivers.left.length }} left it.
-        A first reading of the finish move, not a forensic analysis: float, calendars and progress move it too.
+        A first reading of the finish move, not a forensic analysis: float, calendars and progress move it too, and what they move is left as "other" (edits and new work are working days on the path, the finish move is calendar days).
       </p>
       <p v-if="!driverRows.length && !showUnchanged" class="drivers-summary">Nothing on the longest path changed. <button class="btn-tiny-light" @click="showUnchanged = true">Show the path</button></p>
       <table v-else class="compare-table">
@@ -319,11 +320,12 @@ import {
   type Delta, type LogicChange, type Matching, type MilestoneMove,
 } from '../utils/compareChanges'
 import type { Activity, Schedule } from '../types/schedule'
+import WaterfallBars from './ui/WaterfallBars.vue'
 
 type SectionKey = 'drivers' | 'milestones' | 'tornado' | 'dates' | 'durations' | 'actuals' | 'constraints' | 'float' | 'critical' | 'logic' | 'addrem' | 'bei'
 export default defineComponent({
   name: 'CompareView',
-  components: { CollapsibleSection, CompareTable, CompareVerdict, CompareScorecard },
+  components: { CollapsibleSection, CompareTable, CompareVerdict, CompareScorecard, WaterfallBars },
   mixins: [rowLimitMixin],
   props: {
     // Either side may be a snapshot saved by an older version; see types/schedule.ts.
@@ -352,6 +354,21 @@ export default defineComponent({
     added(): Activity[] { return this.matching.added },
     removed(): Activity[] { return this.matching.removed },
     dateChanges(): Delta[] { return dateChanges(this.matched) },
+    /** The finish move split into what the longest path's own edits explain and what they do not: duration edits and new
+     *  work on the path (working days), and the rest, which is float, calendars, progress and the difference of units. */
+    finishWaterfall(): { key: string; label: string; value: number }[] | null {
+      if (this.finishDelta === null) return null
+      const edits = this.drivers.durationEditDays, added = this.drivers.addedDays
+      return [
+        { key: 'edits', label: 'Duration edits', value: edits },
+        { key: 'added', label: 'New activities', value: added },
+        { key: 'other', label: 'Other', value: Math.round((this.finishDelta - edits - added) * 10) / 10 },
+      ]
+    },
+    waterfallText(): string {
+      const w = this.finishWaterfall
+      return w ? `The finish moved ${this.finishDelta} days: ` + w.map(s => `${s.label} ${s.value}`).join(', ') : ''
+    },
     finishDelta(): number | null {
       const c = this.current.project.latest_end
       const b = this.baseline.project.latest_end

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bullet, segments } from './microcharts'
+import { bullet, segments, waterfall } from './microcharts'
 
 describe('bullet', () => {
   it('puts the target inside the scale and says which side the value is on', () => {
@@ -35,4 +35,17 @@ describe('segments', () => {
     expect(s.map(x => x.share)).toEqual([75, 25])
   })
   it('draws nothing for a whole of zero', () => expect(segments([{ key: 'a', value: 0 }])).toEqual([]))
+})
+
+describe('waterfall', () => {
+  it('chains each step from where the last ended and closes with the total from zero', () => {
+    const w = waterfall([{ key: 'a', label: 'A', value: 5 }, { key: 'b', label: 'B', value: -2 }, { key: 'c', label: 'C', value: 4 }], 'Total')
+    expect(w.rows.map(r => [r.from, r.to])).toEqual([[0, 5], [5, 3], [3, 7], [0, 7]])
+    expect(w.rows[3]).toMatchObject({ total: true, value: 7, label: 'Total' })
+    expect([w.min, w.max]).toEqual([0, 7])
+  })
+  it('keeps zero on the axis, and lets a step go below it', () => {
+    const w = waterfall([{ key: 'a', label: 'A', value: -3 }], 'Total')
+    expect([w.min, w.max]).toEqual([-3, 0])
+  })
 })
