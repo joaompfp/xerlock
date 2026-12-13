@@ -1,0 +1,95 @@
+// Recalculate mode (utils/recalcMode.ts, issue #102 phase 1): a file exported without a recalculation
+// is offered a recalculation; recalculated values are marked everywhere they show and named on every
+// view; the views that do not mark them keep the file's own values; and the export says where each
+// date came from. A current file is offered nothing.
+//
+//   node scripts/ui-recalculate.mjs [url]
+
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
+
+const BASE = process.argv[2] || 'http://localhost:8000/'
+const SAMPLE = fileURLToPath(new URL('../../examples/sample-schedule.xer', import.meta.url))
+const CODE = 'EW-030'
+const failures = []
+const ok = (name, cond) => { console.log((cond ? 'PASS' : 'FAIL') + '  ' + name); if (!cond) failures.push(name) }
+
+// The sample with one activity's stored dates pushed three days later: what an export that was never
+// recalculated in P6 looks like.
+function stale() {
+  let fields = [], table = ''
+  return Buffer.from(readFileSync(SAMPLE, 'utf8').split('\n').map(l => {
+    const p = l.split('\t')
+    if (p[0] === '%T') table = p[1]
+    if (p[0] === '%F') fields = p.slice(1)
+    if (p[0] === '%R' && table === 'TASK' && p[1 + fields.indexOf('task_code')] === CODE) {
+      for (const f of ['early_start_date', 'early_end_date', 'restart_date', 'reend_date']) {
+        const i = 1 + fields.indexOf(f)
+        if (i > 0 && p[i]) { const d = new Date(p[i].replace(' ', 'T') + 'Z'); d.setUTCDate(d.getUTCDate() + 3); p[i] = d.toISOString().slice(0, 16).replace('T', ' ') }
+      }
+    }
+    return p.join('\t')
+  }).join('\n'))
+}
+
+const b = await chromium.launch()
+const errors = []
+async function open(file, name) {
+  const p = await b.newPage({ viewport: { width: 1400, height: 900 }, acceptDownloads: true })
+  p.on('pageerror', e => errors.push(e.message))
+  await p.goto(BASE)
+  await p.setInputFiles('#fileInput', { name, mimeType: 'application/octet-stream', buffer: file })
+  await p.waitForSelector('.sb-item', { state: 'attached', timeout: 120000 })
+  return p
+}
+const nav = (p, label) => p.locator('.sb-item', { hasText: label }).first().click()
+
+const current = await open(readFileSync(SAMPLE), 'sample.xer')
+ok('a current file is offered no recalculation', (await current.locator('.recalc-banner').count()) === 0)
+await current.close()
+
+const p = await open(stale(), 'stale.xer')
+const banner = p.locator('.recalc-banner')
+ok('a file whose stored dates are out of date is offered a recalculation', (await banner.count()) === 1 && /out of date/.test(await banner.innerText()))
+await nav(p, 'Activity table')
+await p.waitForSelector('.act-row')
+ok('nothing is marked, and nothing replaced, before the user asks', (await p.locator('.recalc-val').count()) === 0)
+const row = p.locator('.act-row', { hasText: CODE })
+// The activity is in progress, so its Start is the actual start and only its Finish is the engine's to place.
+const storedEnd = (await row.locator('td').nth(6).innerText()).trim()
+
+await banner.getByRole('button', { name: 'Recalculate' }).click()
+await p.waitForSelector('.recalc-banner:not(.offer)', { timeout: 180000 })
+const text = await p.locator('.recalc-banner').innerText()
+ok('the banner says XERlock recalculated, with its version', /Recalculated by XERlock v\d/.test(text))
+ok('it counts the activities whose stored dates were wrong', /stored dates differ in 1 activity/.test(text))
+ok('it names the views that show recalculated values and says the rest keep the file\'s', /Activity table/.test(text) && /Every other view shows the file's own values/.test(text))
+ok('recalculated values are marked in the table', (await p.locator('.recalc-val').count()) > 10)
+const recEnd = (await row.locator('td').nth(6).innerText()).trim()
+ok('the wrong stored date was replaced by the recalculated one', recEnd !== storedEnd)
+ok('a value the file got wrong is marked stronger', (await row.locator('.recalc-val.differs').count()) >= 2)
+const tip = await row.locator('.recalc-val.differs').first().getAttribute('title')
+ok('hovering shows what the file stored', /Recalculated by XERlock\. The file stored:/.test(tip || '') && /\(wrong\)/.test(tip || ''))
+
+await nav(p, 'Review')
+ok('the banner stays on every view', (await p.locator('.recalc-banner:not(.offer)').count()) === 1)
+await nav(p, 'Gantt chart')
+ok('a view that does not mark values shows none', (await p.locator('.gantt-wrap .recalc-val, .gantt .recalc-val').count()) === 0)
+
+await nav(p, 'Activity table')
+const download = p.waitForEvent('download')
+await p.getByRole('button', { name: /Export view/ }).click()
+const csv = readFileSync(await (await download).path(), 'utf8')
+ok('the export names where each date came from', /Dates from/.test(csv) && /Recalculated by XERlock v\d+\.\d+\.\d+, not by P6/.test(csv))
+ok('and carries what the file stored', /File's Start/.test(csv))
+
+await p.locator('.recalc-banner').getByRole('button', { name: "Show the file's values" }).click()
+ok('"Show the file\'s values" removes every mark', (await p.locator('.recalc-val').count()) === 0)
+ok('and offers the recalculation again', /out of date/.test(await p.locator('.recalc-banner').innerText()))
+ok('the file\'s stored date is back', (await row.locator('td').nth(6).innerText()).trim() === storedEnd)
+
+if (errors.length) { console.log('FAIL  page errors:', errors.slice(0, 3)); failures.push('errors') }
+await b.close()
+if (failures.length) { console.error(`\n${failures.length} check(s) failed`); process.exit(1) }
+console.log('\nRecalculate mode: all checks pass.')

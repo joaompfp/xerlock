@@ -145,9 +145,11 @@ def links_of(schedule: dict) -> list:
     return out
 
 
-def prepare(schedule: dict):
-    """(tasks, links, calendars, default_cal, options) for a schedule the scenarios can
-    run on; raises NotSupported with the reason when they cannot."""
+def rebuild(schedule: dict):
+    """(tasks, links, calendars, default_cal, options) rebuilt from the served structure, for a
+    schedule the engine models; raises NotSupported with the reason when it does not. It does not
+    ask whether the result matches the dates the file stores: a stale file does not, and
+    recalculating it is exactly what backend/recalculated.py is for."""
     if len(schedule.get("activities") or []) > MAX_ACTIVITIES:
         raise NotSupported(f"this schedule has more than {MAX_ACTIVITIES:,} activities; the "
                            "scenario tools are limited to that size")
@@ -165,17 +167,26 @@ def prepare(schedule: dict):
                            "the file to use the scenario tools")
     if not recalc_report.get("supported"):
         raise NotSupported(f"the schedule cannot be rescheduled: {recalc_report.get('reason') or 'the engine refused it'}")
+    tasks = tasks_of(schedule)
+    links = links_of(schedule)
+    cals, default_cal = calendars_of(schedule)
+    opts = options_of(schedule)
+    return tasks, links, cals, default_cal, opts
+
+
+def prepare(schedule: dict):
+    """rebuild(), and only when the rebuilt schedule reproduces the file's own dates: a
+    scenario built on a schedule that does not would answer a question about a different
+    programme."""
+    recalc_report = schedule.get("project", {}).get("recalculation") or {}
+    built = rebuild(schedule)
     if recalc_report.get("differing"):
         n = recalc_report["differing"]
         raise NotSupported(
             f"the recalculation differs from the file on {n} activit{'y' if n == 1 else 'ies'}, "
             "so a scenario built on it would answer a question about a different programme"
         )
-    tasks = tasks_of(schedule)
-    links = links_of(schedule)
-    cals, default_cal = calendars_of(schedule)
-    opts = options_of(schedule)
-    return tasks, links, cals, default_cal, opts
+    return built
 
 
 def reproduce(schedule: dict, tasks, links, cals, default_cal, opts):
@@ -315,7 +326,10 @@ def analyse(kind: str, schedule: dict, options: Optional[dict] = None) -> dict:
     if kind == "whatif":
         from backend import whatif
         return whatif.run(schedule, (options or {}).get("operations") or [])
-    raise NotSupported(f"unknown analysis '{kind}' — expected 'qsra' or 'whatif'")
+    if kind == "recalculate":
+        from backend import recalculated
+        return recalculated.run(schedule, options or {})
+    raise NotSupported(f"unknown analysis '{kind}' — expected 'qsra', 'whatif' or 'recalculate'")
 
 
 def replace_remaining(tasks, factors: dict) -> list:

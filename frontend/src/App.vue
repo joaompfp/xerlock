@@ -88,6 +88,17 @@
         <button class="btn-tiny-light" @click="dispatchLoad({ type: 'dismiss' })">Dismiss</button>
       </div>
 
+      <RecalcBanner
+        :state="recalcState"
+        :differing="recalcDiffering"
+        :version="appVersion"
+        :shown-in="recalculatedViewNames"
+        :busy="recalcBusy"
+        :error="recalcError"
+        @on="setRecalculated(true)"
+        @off="setRecalculated(false)"
+      />
+
       <div v-if="visibleWarnings.length" class="parse-warnings">
         <div v-for="(w, i) in visibleWarnings" :key="i" class="parse-warning">
           <span>{{ w }}</span>
@@ -174,9 +185,9 @@
       <!-- Activity Table -->
       <div v-if="opened.includes('table')" v-show="tab === 'table'" class="section">
         <ActivityTable
-          :data="data"
+          :data="dataFor('table')"
           :annotations="annotations"
-          @export-view="(list: Activity[]) => doExport(() => exportActivitiesCsv(data!, list, slugName() + '-filtered.csv'))"
+          @export-view="(list: Activity[]) => doExport(() => exportActivitiesCsv(dataFor('table')!, list, slugName() + '-filtered.csv'))"
         />
 </div>
 
@@ -348,6 +359,8 @@ import GanttChart from './components/GanttChart.vue'
 import HealthCheck from './components/HealthCheck.vue'
 import CalendarView from './components/CalendarView.vue'
 import ActivityTable from './components/ActivityTable.vue'
+import RecalcBanner from './components/RecalcBanner.vue'
+import recalcMode from './mixins/recalcMode'
 import ReviewView from './components/ReviewView.vue'
 import TableInspector from './components/TableInspector.vue'
 import ProgressView from './components/ProgressView.vue'
@@ -412,7 +425,8 @@ function applyTheme(theme: Theme): void {
 
 export default defineComponent({
   name: 'App',
-  components: { UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  mixins: [recalcMode],
+  components: { RecalcBanner, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
   data() {
     return {
       data: null as StoredSchedule | null,
@@ -724,6 +738,7 @@ export default defineComponent({
     },
     activateData(parsed: StoredSchedule, filename: string) {
       this.data = parsed
+      this.resetRecalculated()
       this.currentFilename = filename
       // A reload of this tab comes back to the file (created() reads this).
       try { sessionStorage.setItem(SHOWING_FILE, '1') } catch { /* reload shows the landing page */ }

@@ -69,9 +69,9 @@
             <span class="prog-text">{{ act.pct_complete }}%</span>
           </td>
           <td class="num-cell">{{ formatHours(act.duration_hrs, act.calendar_hrs_per_day) }}</td>
-          <td class="num-cell">{{ formatDate(displayStart(act)) }}</td>
-          <td class="num-cell">{{ formatDate(displayEnd(act)) }}</td>
-          <td class="num-cell" :class="floatClass(act.total_float_hrs)">{{ formatFloat(act.total_float_hrs, act.calendar_hrs_per_day) }}</td>
+          <td class="num-cell"><span :class="markClass(act, 'es')" :title="markTitle(act, 'es')">{{ formatDate(displayStart(act)) }}</span></td>
+          <td class="num-cell"><span :class="markClass(act, 'ef')" :title="markTitle(act, 'ef')">{{ formatDate(displayEnd(act)) }}</span></td>
+          <td class="num-cell" :class="floatClass(act.total_float_hrs)"><span :class="markClass(act, 'tf')" :title="markTitle(act, 'tf')">{{ formatFloat(act.total_float_hrs, act.calendar_hrs_per_day) }}</span></td>
         </tr>
         <tr v-if="padBottom" class="vt-pad" aria-hidden="true"><td colspan="8" :style="{ height: padBottom + 'px' }"></td></tr>
         <tr v-if="selectedAct" class="rel-row">
@@ -112,6 +112,7 @@ import { compareBy, type SortDir } from '../utils/sort'
 import { formatDate, formatHours, formatFloat, statusLabel, isMilestone } from '../utils/format'
 import { displayStart, displayEnd } from '../utils/p6'
 import { visibleRowRange } from '../utils/virtual'
+import { differsFromFile, isRecalculated } from '../utils/recalcMode'
 
 // Kept off the component's reactive state.
 const resizeObservers = new WeakMap<object, ResizeObserver>()
@@ -218,6 +219,18 @@ export default defineComponent({
     },
   },
   methods: {
+    /** The mark on a value XERlock recalculated (styles/recalc.css), stronger where the file's was wrong. */
+    markClass(a: Activity, field: 'es' | 'ef' | 'tf') {
+      return isRecalculated(a) ? ['recalc-val', { differs: differsFromFile(a, field) }] : null
+    },
+    /** What the file stored, said where the recalculated value is. */
+    markTitle(a: Activity, field: 'es' | 'ef' | 'tf') {
+      if (!a.recalc) return undefined
+      const st = a.recalc.stored
+      const stored = field === 'es' ? formatDate(st.early_start) : field === 'ef' ? formatDate(st.early_end)
+        : formatFloat(st.total_float_hrs, a.calendar_hrs_per_day)
+      return `Recalculated by XERlock. The file stored: ${stored || '—'}${differsFromFile(a, field) ? ' (wrong)' : ' (the same)'}`
+    },
     noteClass,
     sortBy(field: SortField) {
       if (this.sortField === field) {

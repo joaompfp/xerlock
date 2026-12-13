@@ -166,7 +166,7 @@ export function estimateSeconds(activities: number, iterations: number): number 
 
 /** The schedule as the worker's Python needs it: no WBS tree, raw tables or header. The
  *  round trip also strips Vue's reactive proxies, which a Worker cannot structured-clone. */
-function slim(data: Schedule) {
+export function slim(data: Schedule) {
   return JSON.parse(JSON.stringify({ project: data.project, activities: data.activities, calendars: data.calendars })) as {
     project: unknown; activities: unknown[]; calendars: unknown[]
   }

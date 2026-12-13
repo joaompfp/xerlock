@@ -83,6 +83,29 @@ export interface Activity {
   deadline?: P6Date | null
   /** P6 only: the expected finish a "use expected finish dates" schedule honours. */
   expect_end?: P6Date | null
+  /** Present only in Recalculate mode (utils/recalcMode.ts), on an activity whose dates, float and
+   *  critical flag above are XERlock's recalculation, not the file's. Whatever shows such a value
+   *  must say so, and may show `stored`, which is what the file held. */
+  recalc?: ActivityRecalc
+}
+
+/** Who recalculated the values of a schedule shown in Recalculate mode, and on which settings. */
+export interface RecalculatedBy {
+  engine_version: string
+  options: { progress_mode: string; float_type: string; lag_calendar: string; critical_basis: string; data_date: string | null }
+  /** Activities whose stored values the file's own recalculation report found wrong. */
+  differing: number
+  warnings: string[]
+}
+
+/** What the file stored for an activity whose values were replaced by the recalculation. */
+export interface ActivityRecalc {
+  stored: {
+    early_start: P6Date | null; early_end: P6Date | null; late_start: P6Date | null; late_end: P6Date | null
+    total_float_hrs: number | null; free_float_hrs: number; is_critical: boolean
+  }
+  /** The fields (es, ef, ls, lf, tf, ff) where the file's stored value was wrong. */
+  differs: string[]
 }
 
 export interface ScheduleOptions {
@@ -217,6 +240,8 @@ export interface ProjectSummary {
   schedule_options?: ScheduleOptions | Record<string, never>
   cpli?: Cpli | null
   recalculation?: Recalculation | null
+  /** Present only on the copy Recalculate mode produces (utils/recalcMode.ts): this schedule's values are XERlock's. */
+  recalculated_by?: RecalculatedBy
   critical_path_test?: CriticalPathTest | null
   /** Normally a SourceFormat; kept open as JSON fixtures and snapshots widen it to string. */
   source_format?: SourceFormat | string

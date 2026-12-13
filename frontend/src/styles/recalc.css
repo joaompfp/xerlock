@@ -1,0 +1,15 @@
+/* Recalculate mode (utils/recalcMode.ts). One look for "this value is XERlock's, not the file's", used
+   everywhere a recalculated value is shown, and explained by the banner's legend. A value the file
+   stored wrongly is stronger than one the recalculation merely re-derived. Global, not scoped: the
+   marks sit inside other components' cells. */
+
+.recalc-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--space-3); margin-bottom: var(--space-4); padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); font: var(--text-small); color: var(--ink); }
+.recalc-banner strong { font-weight: 600; }
+.recalc-banner .recalc-where { color: var(--ink-soft); }
+.recalc-banner .recalc-actions { margin-left: auto; display: flex; gap: var(--space-2); }
+.recalc-banner.offer { background: var(--near-tint); border-color: var(--near); }
+.recalc-legend { display: inline-flex; align-items: baseline; gap: 10px; color: var(--ink-soft); }
+
+.recalc-val { color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: help; }
+.recalc-val.differs { background: var(--accent-soft); border-bottom-style: solid; font-weight: 600; }
+.recalc-val::after { content: "R"; font-size: 0.62em; vertical-align: super; margin-left: 1px; opacity: 0.8; }
