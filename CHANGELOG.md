@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.29.0] - 2026-12-13
+
+A waterfall for the finish move in Compare (step 4a of the visual-language work).
+
+### Added
+- **"What drives the finish" opens with a waterfall.** The finish move is drawn as floating bars: duration edits on
+  the longest path, activities new to the file, and "Other", which is what is left (float, calendars, progress), ending
+  in the move itself. The parts add up to the total by construction, and a screen reader is told in words what the
+  chart says. The sentence that gave the first two figures is gone; the caveat stays, and now says what "Other"
+  absorbs, including that edits and new work are working days while the finish move is calendar days.
+- `waterfall()` in `utils/microcharts.ts` (tested) and `ui/WaterfallBars.vue`.
+
 ## [1.28.0] - 2026-12-13
 
 The Health check says its verdict in pictures as well as words (step 3 of the visual-language work).
