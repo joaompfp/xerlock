@@ -119,9 +119,24 @@ def run(schedule: dict, options: Optional[dict] = None) -> dict:
         raise NotSupported(f"iterations must be between 50 and {MAX_ITERATIONS}")
     tornado_top = max(0, min(tornado_top, 25))
 
+    basis = o.get("basis") or "file"
+    if basis not in ("file", "recalculated"):
+        raise NotSupported("basis must be 'file' or 'recalculated'")
+
     started = time.perf_counter()
-    tasks, links, cals, default_cal, opts = scenario.prepare(schedule)
-    base_dates, check = scenario.reproduce(schedule, tasks, links, cals, default_cal, opts)
+    if basis == "recalculated":
+        # For a file whose stored dates are out of date: the baseline is XERlock's recalculation of it, and
+        # nothing is checked against the stale dates (the result says so, as the what-if's does).
+        tasks, links, cals, default_cal, opts = scenario.rebuild(schedule)
+        try:
+            base_dates = cpm.schedule(tasks, links, cals, default_cal, opts)
+        except cpm.LogicLoop as e:
+            raise NotSupported(f"the logic cannot be scheduled: {e}")
+        stale = int((schedule["project"].get("recalculation") or {}).get("differing") or 0)
+        check = {"compared": 0, "differing": stale, "self_checked": False}
+    else:
+        tasks, links, cals, default_cal, opts = scenario.prepare(schedule)
+        base_dates, check = scenario.reproduce(schedule, tasks, links, cals, default_cal, opts)
     cal = default_cal or ALL_HOURS
     baseline = scenario.project_finish(base_dates, tasks)
     if baseline is None:
@@ -202,6 +217,7 @@ def run(schedule: dict, options: Optional[dict] = None) -> dict:
         "supported": True,
         "reason": None,
         "self_check": check,
+        "basis": basis,
         "iterations": iterations,
         "seed": seed,
         "factors": {"low": low, "mode": mode, "high": high},

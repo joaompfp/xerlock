@@ -147,7 +147,7 @@ describe('staleStoredDates', () => {
 
 describe('where recalculated values are shown', () => {
   it('only on views that mark them: the rest keep the file\'s own values', () => {
-    expect(RECALCULATED_VIEWS.map(v => v.id)).toEqual(['table', 'gantt', 'story', 'whatif', 'health', 'review'])
+    expect(RECALCULATED_VIEWS.map(v => v.id)).toEqual(['table', 'gantt', 'story', 'whatif', 'risk', 'health', 'review'])
     expect(showsRecalculated('table')).toBe(true)
     expect(showsRecalculated('gantt')).toBe(true)
     for (const t of ['workingcopy', 'compare']) expect(showsRecalculated(t)).toBe(false)
@@ -159,7 +159,8 @@ describe('viewData', () => {
   const rec = applyRecalculated(stored, result(), 'x')
   it('gives a marking view the recalculated schedule, and every other view the file\'s', () => {
     expect(viewData('gantt', stored, rec, false)).toBe(rec)
-    for (const t of ['compare', 'workingcopy', 'risk', 'calendars']) expect(viewData(t, stored, rec, false)).toBe(stored)
+    expect(viewData('risk', stored, rec, false)).toBe(rec)
+    for (const t of ['compare', 'workingcopy', 'calendars']) expect(viewData(t, stored, rec, false)).toBe(stored)
   })
   it('gives everything the file\'s own when nothing is recalculated', () => {
     expect(viewData('gantt', stored, null, false)).toBe(stored)

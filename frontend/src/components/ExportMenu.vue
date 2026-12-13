@@ -9,7 +9,7 @@
           <p v-if="recalcExport === 'recalculated'" class="export-recalc">Recalculate is on: these files carry XERlock's dates, float and critical flags, and say so. The workbook has a Provenance sheet and a "Dates from" column; the report and the JSON open with the statement.</p>
           <p v-else-if="recalcExport === 'file'" class="export-recalc">Recalculate is on, but an earlier file is loaded, so these files keep the file's own stored dates and float, as the Review does.</p>
           <button @click="choose('workbook')">Schedule workbook (.xlsx)</button>
-          <button :disabled="annotationCount === 0" @click="choose('review-report')">Review report (.xlsx)</button>
+          <button :disabled="annotationCount === 0" :title="annotationCount === 0 ? 'Needs at least one review note: add one from an activity\'s panel' : 'The annotated review report'" @click="choose('review-report')">Review report (.xlsx){{ annotationCount === 0 ? ' — needs a review note' : '' }}</button>
           <button @click="choose('assessment')" title="Deterministic Word report: assessment, checks, programme, notes, method">Assessment report (.docx)</button>
           <button @click="choose('json')" title="The same assessment as a versioned JSON document, for integrations">Review document (.json)</button>
         </div>

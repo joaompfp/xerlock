@@ -84,6 +84,25 @@ def test_the_simulation_is_reproducible_under_its_seed(served):
     assert a["tornado"] == b["tornado"]
 
 
+def test_a_stale_file_is_simulated_from_its_recalculation_and_says_so(served):
+    """A file whose stored dates are out of date is refused on the file's basis and runs on the recalculated one,
+    whose baseline is the engine's own and which does not check itself against the stale dates."""
+    stale = copy.deepcopy(served)
+    stale["project"]["recalculation"] = {"supported": True, "reason": None, "differing": 7}
+    with pytest.raises(scenario.NotSupported, match="differs from the file"):
+        qsra.run(stale, {"iterations": 60, "seed": 1})
+    r = qsra.run(stale, {"iterations": 60, "seed": 1, "basis": "recalculated"})
+    assert r["basis"] == "recalculated"
+    assert r["self_check"] == {"compared": 0, "differing": 7, "self_checked": False}
+    # the same network as the file's own run, so the same plan
+    assert r["baseline"]["finish"] == qsra.run(served, {"iterations": 60, "seed": 1})["baseline"]["finish"]
+
+
+def test_the_simulation_basis_is_validated(served):
+    with pytest.raises(scenario.NotSupported, match="basis"):
+        qsra.run(served, {"iterations": 60, "basis": "nonsense"})
+
+
 def test_a_different_seed_draws_a_different_sample(served):
     a = qsra.run(served, {"iterations": 80, "seed": 1})
     b = qsra.run(served, {"iterations": 80, "seed": 2})

@@ -17,6 +17,8 @@
       </div>
     </div>
 
+    <RecalcNote :project="data.project" />
+    <p v-if="onRecalculated && support.ok" class="recalc-note">This simulation starts from XERlock's recalculation of the file, not from the dates the file stored: its plan, and every date below, are the recalculation's.</p>
     <div v-if="!support.ok" class="risk-notice">{{ support.reason }}</div>
 
     <div v-else class="risk-body">
@@ -125,9 +127,9 @@
         <p class="risk-method">
           Method: independent triangular durations on remaining work, no correlation between activities — a
           common-cause factor is not modelled, so this understates spread where several trades slip together.
-          The network, calendars, constraints, progress and scheduling options are the file's own; the rebuild is
-          checked against {{ result.self_check.compared }} unstarted activities' stored dates before the first
-          iteration. {{ result.elapsed_ms }} ms of rescheduling in this browser (the Python engine under Pyodide,
+          The network, calendars, constraints, progress and scheduling options are the file's own.
+          <template v-if="result.basis === 'recalculated'">The plan is XERlock's recalculation of the file: nothing was checked against its stored dates, which differ from it in {{ result.self_check.differing }} {{ result.self_check.differing === 1 ? 'activity' : 'activities' }}.</template>
+          <template v-else>The rebuild is checked against {{ result.self_check.compared }} unstarted activities' stored dates before the first iteration.</template> {{ result.elapsed_ms }} ms of rescheduling in this browser (the Python engine under Pyodide,
           on this computer). Not comparable with figures from P6's QSRA or a risk register.
         </p>
       </template>
@@ -140,10 +142,12 @@ import { defineComponent, type PropType } from 'vue'
 import { formatDate } from '../utils/format'
 import { defaultIterations, estimateSeconds, runQsra, scenarioSupport, type QsraResult } from '../utils/scenario'
 import type { Schedule } from '../types/schedule'
+import RecalcNote from './RecalcNote.vue'
 import { placeMarkers, type PlacedMarker } from '../utils/microcharts'
 
 export default defineComponent({
   name: 'RiskView',
+  components: { RecalcNote },
   props: { data: { type: Object as PropType<Schedule>, required: true } },
   emits: ['jump'],
   data() {
@@ -163,7 +167,9 @@ export default defineComponent({
   },
   beforeUnmount() { window.clearInterval(this.timer) },
   computed: {
-    support(): { ok: boolean; reason: string | null } { return scenarioSupport(this.data) },
+    support(): { ok: boolean; reason: string | null } { return scenarioSupport(this.data, this.onRecalculated) },
+    /** Recalculate mode is on and this view was given the recalculated schedule: the simulation runs from it. */
+    onRecalculated(): boolean { return !!this.data.project.recalculated_by },
     sampledEstimate(): number {
       return this.data.activities.filter(a => a.status !== 'TK_Complete' && a.task_type !== 'TT_LOE' && a.task_type !== 'TT_WBS' && a.remain_duration_hrs > 0).length
     },
@@ -250,7 +256,7 @@ export default defineComponent({
       const t0 = Date.now()
       this.timer = window.setInterval(() => { this.elapsed = Math.round((Date.now() - t0) / 1000) }, 500)
       try {
-        this.result = await runQsra(this.data, { iterations, seed, low, mode, high }, s => { this.stage = s })
+        this.result = await runQsra(this.data, { iterations, seed, low, mode, high, basis: this.onRecalculated ? 'recalculated' : 'file' }, s => { this.stage = s })
       } catch (e) {
         this.error = (e as Error).message
       } finally {
