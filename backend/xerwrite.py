@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from html import escape
 from typing import Any, Optional
 
-from backend import xerprogress
+from backend import xerprogress, xerstructure
 
 # The formats this can edit. A Project XML or .mpp is a different document with a
 # different writer; refusing is better than producing a file that only looks right.
@@ -48,7 +48,10 @@ _MEMO_HEAD = (
 )
 _MEMO_TAIL = "</BODY></HTML>"
 
-from backend.xerdoc import DIFF_MAX_CHANGED, EditRefused, XerDoc, _Entry, _Row, _fmt_hours  # noqa: F401  (callers import EditRefused and _fmt_hours from here)
+from backend.xerdoc import (  # noqa: F401  (callers import EditRefused, _fmt_hours and _task_row from here)
+    DIFF_MAX_CHANGED, EditRefused, XerDoc, _Entry, _Row, _endpoint, _existing_link, _fmt_hours, _hrs_per_day, _int_id, _reaches,
+    _task_row,
+)
 
 def _unified(records, context: int = 2) -> tuple[str, bool]:
     """A unified diff of the records (text diff, decoded for reading), grouped into
@@ -115,6 +118,8 @@ def _edit_project(doc: "XerDoc", edits: list) -> Optional[int]:
     for edit in edits:
         if not isinstance(edit, dict):
             continue
+        if edit.get("op") == "insert_activity" and str(edit.get("proj_id") or "").lstrip("-").isdigit():
+            return int(edit["proj_id"])
         for key in ("task_id", "succ", "pred"):
             if edit.get(key) is None:
                 continue
@@ -252,8 +257,8 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
             xerprogress.apply(doc, edit, where, entry, warnings, project)
 
         elif op in ("add_link", "remove_link"):
-            pred_id = _int_id(edit.get("pred"), f"{where}: the predecessor")
-            succ_id = _int_id(edit.get("succ"), f"{where}: the successor")
+            pred_id = _endpoint(doc, edit, "pred", f"{where}: the predecessor")
+            succ_id = _endpoint(doc, edit, "succ", f"{where}: the successor")
             pred = _task_row(doc, pred_id, f"{where}: the predecessor")
             succ = _task_row(doc, succ_id, f"{where}: the successor")
             entry["task_id"] = succ_id
@@ -309,6 +314,9 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
                                        "before": f"{pred_code} -> {succ_code}", "after": None})
                 entry["detail"] = f"removed {pred_code} -> {succ_code}"
 
+        elif op in xerstructure.STRUCTURAL_OPS:
+            xerstructure.apply(op, doc, edit, where, entry)
+
         else:
             raise EditRefused(f"{where}: unknown operation '{op}'.")
 
@@ -324,7 +332,7 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
     # What changed, in source-file terms: a replaced line, an inserted row, a deleted row.
     # (The diff text below counts both sides of a replacement, as a diff does.)
     n_replaced = len(doc._replaced)
-    n_inserted = sum(len(v) for v in doc._insert_after.values())
+    n_inserted = sum(1 for v in doc._insert_after.values() for line in v if line is not None)
     n_deleted = len(doc._deleted)
     n_changed = n_replaced + n_inserted + n_deleted
     diff_text, truncated = _unified(records)
@@ -546,21 +554,6 @@ def _short(text: str, limit: int = 80) -> str:
     return one if len(one) <= limit else one[: limit - 1] + "…"
 
 
-def _int_id(value, what: str) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        raise EditRefused(f"{what} must be an activity id (the P6 task_id).")
-
-
-def _task_row(doc: XerDoc, task_id, where: str) -> _Row:
-    tid = _int_id(task_id, f"{where}: the activity")
-    rows = doc.rows_where("TASK", "task_id", tid)
-    if not rows:
-        raise EditRefused(f"{where}: activity {tid} is not in this file.")
-    return rows[0]
-
-
 def _check_duration_target(doc: XerDoc, task: _Row, code: str | None, where: str) -> None:
     ttype = doc.value(task, doc.field_index("TASK", "task_type"))
     status = doc.value(task, doc.field_index("TASK", "status_code"))
@@ -568,22 +561,6 @@ def _check_duration_target(doc: XerDoc, task: _Row, code: str | None, where: str
         raise EditRefused(f"{where}: {code} is a milestone; it has no duration.")
     if status == "TK_Complete":
         raise EditRefused(f"{where}: {code} is complete; it has no remaining duration.")
-
-
-def _hrs_per_day(doc: XerDoc, task: _Row) -> float:
-    """The activity calendar's hours per day, from the file's CALENDAR rows."""
-    clndr = doc.integer_field("TASK", "clndr_id", task)
-    if clndr is not None and doc.has("CALENDAR"):
-        rows = doc.rows_where("CALENDAR", "clndr_id", clndr)
-        if rows:
-            raw = doc.value(rows[0], doc.field_index("CALENDAR", "day_hr_cnt")).strip()
-            try:
-                hours = float(raw)
-                if hours > 0:
-                    return hours
-            except ValueError:
-                pass
-    return 8.0
 
 
 def _memo_type_id(doc: XerDoc, where: str) -> str:
@@ -612,48 +589,6 @@ def _memo_html(text: str, version: str, generated_at: Optional[str]) -> str:
     mark = escape(f"XERlock working copy {version}".strip()) + f", {when}: "
     body = "<br>".join(escape(line) for line in text.split("\n"))
     return _MEMO_HEAD + "<p>" + mark + body + "</p>" + _MEMO_TAIL
-
-
-def _existing_link(doc: XerDoc, succ_id: int, pred_id: int) -> Optional[_Row]:
-    if not doc.has("TASKPRED"):
-        return None
-    si = doc.field_index("TASKPRED", "task_id")
-    pi = doc.field_index("TASKPRED", "pred_task_id")
-    for r in doc.table("TASKPRED")["row_list"]:
-        if r["line"] in doc._deleted:
-            continue
-        if doc.value(r, si).strip() == str(succ_id) and doc.value(r, pi).strip() == str(pred_id):
-            return r
-    return None
-
-
-def _reaches(doc: XerDoc, start: int, target: int) -> bool:
-    """Whether `target` is reachable from `start` following existing relationships
-    (pred -> succ), ignoring rows already deleted in this batch."""
-    if not doc.has("TASKPRED"):
-        return False
-    si = doc.field_index("TASKPRED", "task_id")
-    pi = doc.field_index("TASKPRED", "pred_task_id")
-    adj: "dict[int, set[int]]" = {}
-    for r in doc.table("TASKPRED")["row_list"]:
-        if r["line"] in doc._deleted:
-            continue
-        try:
-            succ = int(doc.value(r, si).strip())
-            pred = int(doc.value(r, pi).strip())
-        except ValueError:
-            continue
-        adj.setdefault(pred, set()).add(succ)
-    seen, stack = set(), [start]
-    while stack:
-        n = stack.pop()
-        if n == target:
-            return True
-        if n in seen:
-            continue
-        seen.add(n)
-        stack.extend(adj.get(n, ()))
-    return False
 
 
 def _warnings(doc: XerDoc, journal: list[_Entry]) -> list:

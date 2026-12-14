@@ -16,6 +16,10 @@ export type WorkingCopyOp =
   | 'add_link'
   | 'remove_link'
   | 'set_note'
+  /** Structural edits (XERlock#139 Phase A): the writer's backend/xerstructure.py. */
+  | 'insert_activity'
+  | 'delete_activity'
+  | 'dissolve_activity'
   /** On its own: every date, float and longest-path flag rewritten from XERlock's engine (issue #102, phase 2). */
   | 'reschedule'
   /** Progress edits (issue #102, phase 3): the writer's backend/xerprogress.py. */
@@ -28,10 +32,19 @@ export type WorkingCopyOp =
 export interface WorkingCopyEdit {
   op: WorkingCopyOp
   task_id?: number
+  /** A new activity's code (insert_activity), and the project it goes into: a multi-project file needs it named. */
+  code?: string
+  proj_id?: number | null
+  /** delete_activity: also remove the activity's relationships, which opens the logic around it. */
+  drop_links?: boolean
   name?: string
   days?: number
+  /** Activity ids. A code is never put here: an activity inserted earlier in the same batch is named by `pred_code` /
+   *  `succ_code`, so a code that looks like a number cannot be taken for an id. */
   pred?: number
   succ?: number
+  pred_code?: string
+  succ_code?: string
   type?: string
   lag_days?: number
   text?: string

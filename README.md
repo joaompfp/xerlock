@@ -12,7 +12,7 @@ everything a planner needs to review a schedule in detail, without the file leav
 
 The review never changes the file. When a reply needs a file instead of a letter, XERlock writes
 a **working copy**: the same `.xer` with a listed set of edits (rename, duration, constraint,
-logic, a P6 notebook note), and a manifest carrying the two SHA-256 hashes and a line diff that
+logic, a P6 notebook note, insert, delete or dissolve an activity), and a manifest carrying the two SHA-256 hashes and a line diff that
 proves every other line is the source's own. It never modifies, never re-saves and never stores
 the file you loaded. **Files are parsed in your browser and never uploaded** - in the hosted
 build and the standalone build alike. The one exception is a Microsoft Project `.mpp`, which

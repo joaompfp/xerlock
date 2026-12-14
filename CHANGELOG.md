@@ -4,6 +4,36 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.44.0] - 2026-12-14
+
+### Added
+- **Insert, delete and dissolve activities** in a working copy (XERlock#139, Phase A), transactional like every other
+  edit: one refusal, no file. *Insert* adds an activity from a code, a name and a duration; the WBS element and the
+  calendar come from the project's own defaults unless named, the row settings from a not-started activity of the same
+  project, and the journal says which were defaults. It has no dates until the copy is recalculated, and a relationship
+  added after it in the same batch can name it by its code. *Delete* removes only an activity that has not started (its
+  actuals would be lost), and only with its relationships when `drop_links` says so. *Dissolve* removes an activity and
+  joins each predecessor to each successor; it is allowed only when every relationship around it is finish to start with
+  no lag, and anything else is refused by name rather than approximated. Rows elsewhere in the file that point at the
+  activity (resource assignments and so on) make a delete or dissolve refuse, naming the table and the count.
+  Checked on a real export: insert, link and recalculate read back with 0 differences. Edits later in a batch see the
+  file as the earlier ones left it: a deleted activity can no longer be linked to or renamed; a join that already exists
+  must itself be finish to start with no negative lag or the dissolve is refused; an explicit WBS element must belong
+  to the project the activity is inserted into. Two neighbouring activities can be dissolved in one batch (the second takes
+  back the join the first added), and the page names the project it inserts into, so a multi-project file works.
+
+### Fixed
+- Insert, delete and dissolve: user-defined field values on an activity (they point at it by `fk_id`) now stop its removal like
+  any other row that references it; the page accepts an inserted activity's code only from a row below its insert, since above
+  it a numeric code would be read as an existing activity's id; one code is inserted once per batch. At the root of those
+  (a code taken for an id) an activity inserted earlier in the batch is now named under its own key, `pred_code` or
+  `succ_code`, and `pred`/`succ` are always ids; a code nothing inserted is refused by name, never matched to an activity
+  that happens to have that number. A row with a problem no longer lends its code to the rows below it.
+- The working-copy writer read a CP1252 file's text as UTF-8, which is what P6 exports mostly are not: an accented activity
+  name or code was misread, so the journal showed a replacement character for the name an edit replaced, a rename to
+  the name an activity already had was not noticed, and an inserted code could duplicate an existing accented one. It now
+  reads each cell in the file's own encoding.
+
 ## [1.43.1] - 2026-12-14
 
 ### Changed

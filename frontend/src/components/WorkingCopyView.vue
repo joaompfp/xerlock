@@ -53,6 +53,9 @@
                 <option value="add_link">Add a relationship</option>
                 <option value="remove_link">Remove a relationship</option>
                 <option value="set_note" :disabled="!noteSupport.ok">Add a notebook note</option>
+                <option value="insert_activity">Insert an activity</option>
+                <option value="delete_activity">Delete an activity</option>
+                <option value="dissolve_activity">Dissolve an activity (join its logic)</option>
                 <option v-for="p in progressOps" :key="p.op" :value="p.op">{{ p.label }}</option>
               </select>
             </td>
@@ -69,9 +72,19 @@
                   <label>Lag (days) <input type="number" step="0.5" v-model.number="row.lag" class="wc-num" /></label>
                 </template>
               </template>
+              <template v-else-if="row.op === 'insert_activity'">
+                <label>New code <input v-model="row.code" placeholder="Activity ID" class="wc-code" maxlength="40" /></label>
+                <label>Name <input v-model="row.name" class="wc-name" maxlength="255" /></label>
+                <label>Duration (working days) <input type="number" min="0" step="0.5" v-model.number="row.days" class="wc-num" /></label>
+                <span class="wc-hint">Goes under the project's root WBS with its default calendar, and has no dates until the copy is recalculated.</span>
+              </template>
               <template v-else>
                 <label v-if="needsActivity(row.op) || !isProgress(row.op)">Activity <input :list="listId" v-model="row.code" placeholder="Activity ID" class="wc-code" /></label>
                 <ProgressEditFields v-if="isProgress(row.op)" :row="row" />
+                <label v-if="row.op === 'delete_activity'" class="wc-also">
+                  <input type="checkbox" v-model="row.drop" /> Also remove its relationships (this opens the logic around it)
+                </label>
+                <span v-if="row.op === 'dissolve_activity'" class="wc-hint">Joins each predecessor to each successor, finish to start with no lag; anything else is refused.</span>
                 <label v-if="row.op === 'set_name'">New name <input v-model="row.name" class="wc-name" maxlength="255" /></label>
                 <label v-if="row.op === 'set_duration'">
                   Remaining (working days) <input type="number" min="0" step="0.5" v-model.number="row.days" class="wc-num" />
@@ -201,6 +214,8 @@ interface Row extends ProgressRow {
   type: string
   lag: number | null
   text: string
+  /** delete_activity: also drop its relationships. */
+  drop: boolean
 }
 
 /** One open review note, as the page hands it to this view. */
@@ -244,12 +259,20 @@ export default defineComponent({
       for (const row of this.rows) {
         if (this.rowProblem(row)) continue
         const act = (code: string): Activity | null => activityByCode(this.data, code)
+        if (row.op === 'insert_activity') {
+          out.push({ op: row.op, proj_id: this.data.project.proj_id, code: row.code.trim(), name: row.name.trim(), days: row.days ?? 0 })
+          continue
+        }
         if (row.op === 'add_link' || row.op === 'remove_link') {
-          const pred = act(row.pred)!
-          const succ = act(row.succ)!
+          // An existing activity is named by its id; one inserted earlier in this batch by its code, under its own key.
+          const end = (code: string, key: 'pred' | 'succ') => {
+            const a = act(code)
+            return a ? { [key]: a.task_id } : { [`${key}_code`]: code.trim() }
+          }
+          const ends = { ...end(row.pred, 'pred'), ...end(row.succ, 'succ') }
           out.push(row.op === 'add_link'
-            ? { op: row.op, pred: pred.task_id, succ: succ.task_id, type: row.type, lag_days: row.lag ?? 0 }
-            : { op: row.op, pred: pred.task_id, succ: succ.task_id })
+            ? { op: row.op, ...ends, type: row.type, lag_days: row.lag ?? 0 }
+            : { op: row.op, ...ends })
           continue
         }
         if (isProgressOp(row.op)) {
@@ -260,6 +283,7 @@ export default defineComponent({
         if (row.op === 'set_name') out.push({ op: row.op, task_id: a.task_id, name: row.name.trim() })
         else if (row.op === 'set_duration') out.push({ op: row.op, task_id: a.task_id, days: row.days ?? 0 })
         else if (row.op === 'set_note') out.push({ op: row.op, task_id: a.task_id, text: row.text.trim() })
+        else if (row.op === 'delete_activity') out.push({ op: row.op, task_id: a.task_id, drop_links: row.drop })
         else out.push({ op: row.op, task_id: a.task_id })
       }
       return out.length && this.alsoReschedule ? [...out, { op: 'reschedule' }] : out
@@ -291,7 +315,7 @@ export default defineComponent({
   methods: {
     reset() { this.rows = []; this.result = null; this.bytes = null; this.error = null; this.verifyResult = null },
     addRow() {
-      this.rows.push({ op: 'set_name', code: '', name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: '', date: '', start: '', pct: null, cstr: '' })
+      this.rows.push({ op: 'set_name', code: '', name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: '', date: '', start: '', pct: null, cstr: '', drop: false })
     },
     removeRow(i: number) { this.rows.splice(i, 1) },
     /** Open review notes become P6 notebook topics, one per activity, oldest first. */
@@ -299,13 +323,21 @@ export default defineComponent({
       const already = new Set(this.rows.filter(r => r.op === 'set_note').map(r => r.code))
       for (const n of this.notes) {
         if (already.has(n.code)) continue
-        this.rows.push({ op: 'set_note', code: n.code, name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: n.text, date: '', start: '', pct: null, cstr: '' })
+        this.rows.push({ op: 'set_note', code: n.code, name: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, text: n.text, date: '', start: '', pct: null, cstr: '', drop: false })
       }
     },
     isProgress: isProgressOp,
     needsActivity,
+    /** Codes of the activities inserted by rows ABOVE `row`: the writer resolves a code only once it has been inserted,
+     *  and an earlier-than-insertion name would be read as an existing activity's id instead. */
+    insertedCodes(row: Row): Set<string> {
+      // Only an insertion that will be sent counts: a row with a problem is left out of the batch.
+      const above = this.rows.slice(0, this.rows.indexOf(row))
+      return new Set(above.filter(r => r.op === 'insert_activity' && !this.rowProblem(r)).map(r => r.code.trim()))
+    },
     isEmptyRow(row: Row): boolean {
       if (row.op === 'set_data_date') return false
+      if (row.op === 'insert_activity') return !row.code.trim() && !row.name.trim()
       if (row.op === 'add_link' || row.op === 'remove_link') return !row.pred.trim() && !row.succ.trim()
       return !row.code.trim()
     },
@@ -314,12 +346,19 @@ export default defineComponent({
       if (this.isEmptyRow(row)) return 'Pick an activity.'
       if (row.op === 'set_note' && !this.noteSupport.ok) return this.noteSupport.reason
       const act = (code: string): Activity | null => activityByCode(this.data, code)
+      if (row.op === 'insert_activity') {
+        if (!row.code.trim()) return 'Enter the new activity\'s code.'
+        if (act(row.code.trim())) return 'An activity in this file already has that code.'
+        if (this.rows.filter(r => r.op === 'insert_activity' && r.code.trim() === row.code.trim()).length > 1) return 'Another inserted activity has that code.'
+        if (!row.name.trim()) return 'Enter the new activity\'s name.'
+        if (row.days == null || Number.isNaN(row.days) || row.days < 0) return 'Enter its duration in working days (0 or more).'
+        return null
+      }
       if (row.op === 'add_link' || row.op === 'remove_link') {
-        const pred = act(row.pred)
-        const succ = act(row.succ)
-        if (!pred) return 'No activity has that predecessor ID in this file.'
-        if (!succ) return 'No activity has that successor ID in this file.'
-        if (pred.task_id === succ.task_id) return 'An activity cannot be linked to itself.'
+        const named = (code: string) => act(code) || (this.insertedCodes(row).has(code.trim()) ? code : null)
+        if (!named(row.pred)) return 'No activity has that predecessor ID in this file (an activity inserted by a row below this one cannot be named yet).'
+        if (!named(row.succ)) return 'No activity has that successor ID in this file (an activity inserted by a row below this one cannot be named yet).'
+        if (row.pred.trim() === row.succ.trim()) return 'An activity cannot be linked to itself.'
         return null
       }
       const a = act(row.code)
