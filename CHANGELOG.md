@@ -4,6 +4,17 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.41.0] - 2026-12-14
+
+### Added
+- **Progress or replanning?** In Compare, on demand: the movement of the project finish between the earlier and the
+  later file split into what progress explains and what a revised plan explains, by the half-step method (openCPM
+  `halfstep`). The intermediate schedule is the earlier network with the later file's data date, status and actual
+  dates; revised durations, logic, constraints, calendars and added or removed activities count as replanning. The page
+  states that order of steps (taken the other way round the split differs) and, per file, how many stored dates differ
+  from the engine's rescheduling, since the figures are the engine's. The two files are matched by activity code, as
+  Compare matches them, because an export renumbers its activities; a code on two activities is refused by name.
+
 ## [1.40.0] - 2026-12-14
 
 ### Added
