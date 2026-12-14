@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from backend.pmxml import _hhmm_end, parse_pmxml
+from backend.pmxml import parse_pmxml
+from opencpm.pmxml import _hhmm_end
 from backend.schedule import parse_schedule
 from backend.xer import parse_xer
 from tests.pmxml_twin import write_twin
