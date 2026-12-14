@@ -199,3 +199,30 @@ export async function runWhatIf(data: Schedule, operations: WhatIfOp[], onStage?
   const r = await runScenarioLocally('whatif', slim(data), payload, onStage)
   return r as WhatIfResult
 }
+
+/** backend/activitystats.py's answer: per-activity simulation statistics and critical path drag, each with its basis. */
+export interface ActivityStatsResult {
+  schema: 'xerlock.activitystats/1'
+  basis: 'file' | 'recalculated'
+  iterations: number
+  seed: number
+  factors: { low: number; mode: number; high: number }
+  /** What the simulation statistics assume; shown with them. */
+  simulation_basis: string
+  /** What the drag numbers are (theoretical, no resources, not a realisable saving); shown with them, null when no drag was computed. */
+  drag_basis: string | null
+  drag_screen: string
+  activities: {
+    task_id: number; task_code: string | null; task_name: string | null
+    criticality: number; sensitivity: number | null
+    finish_p10: string; finish_p90: string
+    drag_days: number | null
+  }[]
+  elapsed_ms: number
+}
+
+export async function runActivityStats(data: Schedule, options: Record<string, unknown>, onStage?: (s: string) => void): Promise<ActivityStatsResult> {
+  const { runScenarioLocally } = await import('./localParser')
+  const r = await runScenarioLocally('activitystats', slim(data), JSON.parse(JSON.stringify(options)) as Record<string, unknown>, onStage)
+  return r as ActivityStatsResult
+}

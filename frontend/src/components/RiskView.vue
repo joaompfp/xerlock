@@ -124,6 +124,8 @@
           </section>
         </div>
 
+        <RiskActivityStats :data="data" :settings="{ seed, low, mode, high, basis: onRecalculated ? 'recalculated' : 'file' }" @jump="$emit('jump', $event)" />
+
         <p class="risk-method">
           Method: independent triangular durations on remaining work, no correlation between activities — a
           common-cause factor is not modelled, so this understates spread where several trades slip together.
@@ -143,11 +145,12 @@ import { formatDate } from '../utils/format'
 import { defaultIterations, estimateSeconds, runQsra, scenarioSupport, type QsraResult } from '../utils/scenario'
 import type { Schedule } from '../types/schedule'
 import RecalcNote from './RecalcNote.vue'
+import RiskActivityStats from './RiskActivityStats.vue'
 import { placeMarkers, type PlacedMarker } from '../utils/microcharts'
 
 export default defineComponent({
   name: 'RiskView',
-  components: { RecalcNote },
+  components: { RecalcNote, RiskActivityStats },
   props: { data: { type: Object as PropType<Schedule>, required: true } },
   emits: ['jump'],
   data() {

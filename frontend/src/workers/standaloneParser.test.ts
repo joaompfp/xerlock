@@ -108,4 +108,26 @@ describe('standalone parser (Pyodide)', () => {
     expect(out.r.statement).toContain('recalculated by XERlock, not by Primavera P6')
     expect(out.cells).toBeGreaterThan(0)
   }, 180_000)
+  it('runs the per-activity statistics and float paths with the files the build ships', async () => {
+    const py = await loadPyodide()
+    py.FS.mkdirTree('/xerlock/backend')
+    for (const name of STANDALONE_PYTHON_FILES) {
+      py.FS.writeFile(`/xerlock/backend/${name}`, readFileSync(`${repo}backend/${name}`, 'utf8'))
+    }
+    py.FS.mkdirTree('/xerlock/opencpm')
+    for (const [name, text] of Object.entries(await opencpmFiles())) py.FS.writeFile(`/xerlock/opencpm/${name}`, text)
+    py.runPython("import sys; sys.path.insert(0, '/xerlock')")
+    py.FS.writeFile('/tmp/upload.bin', readFileSync(`${repo}examples/sample-schedule.xer`))
+    const json = py.runPython(
+      "import json\nfrom backend.schedule import parse_schedule\nfrom backend.scenario import analyse\n"
+      + "d = parse_schedule('/tmp/upload.bin')\n"
+      + "s = analyse('activitystats', d, {'iterations': 30})\n"
+      + "r = analyse('recalculate', d, {})\n"
+      + "json.dumps({'rows': len(s['activities']), 'drag': s['drag_basis'], 'paths': r['float_paths']['paths'][0]['number']})",
+    ) as string
+    const out = JSON.parse(json)
+    expect(out.rows).toBeGreaterThan(0)
+    expect(out.drag).toContain('not a saving that can be realised')
+    expect(out.paths).toBe(1)
+  }, 120_000)
 })
