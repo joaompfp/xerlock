@@ -4,6 +4,18 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.37.0] - 2026-12-14
+
+### Added
+- **The recalculation says which rules it applied.** The Health Check's Recalculation section now lists, with counts,
+  where the engine moved a date by a rule rather than by the links alone: an actual date after the data date counted as
+  the data date, unstarted work held to the project's planned start, suspended work resumed at its resume date. A
+  recalculated date that is not what the plain logic gives now says why, from the engine's own structured log (openCPM
+  0.4.0).
+
+### Changed
+- openCPM 0.3.0 to 0.4.0 (new analyses, no change to any date).
+
 ## [1.36.0] - 2026-12-14
 
 ### Changed

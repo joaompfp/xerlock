@@ -14,6 +14,9 @@
         Engine settings from the file: {{ progressMode }}, {{ floatType }}, lag on the {{ lagCalendar }} calendar.
       </p>
       <p v-for="w in recalculation.warnings || []" :key="w" class="section-note">Note: {{ w }}.</p>
+      <p v-for="a in recalculation.log?.applied || []" :key="a.rule" class="section-note recalc-log">
+        Rule applied to {{ a.count }} {{ a.meaning }}.
+      </p>
       <p v-if="recalculation.uncovered?.length" class="section-note">
         This file rests on rules the oracle corpus has not validated: {{ recalculation.uncovered.join(', ') }}.
         The comparison below still holds for this file; the Critical Path Test, which applies those rules to a schedule the file never stored, is withheld.

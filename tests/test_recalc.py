@@ -177,3 +177,13 @@ def test_the_differences_list_is_capped_but_the_count_is_not(tmp_path, monkeypat
     r = report(x.parse(tmp_path))
     assert r["differing"] == 3
     assert len(r["differences"]) == 1 and r["truncated"] is True
+
+
+def test_the_report_names_the_rules_the_engine_applied():
+    """The log in the report says when a date is the engine's rule rather than the plain logic."""
+    from backend import recalc
+    from opencpm import p6, core
+    log = core.ScheduleLog("p6", {}, None, (), (core.Applied("held_to_planned_start", 7), core.Applied("held_to_planned_start", 9)))
+    out = recalc.schedule_log(log)
+    assert out["applied"] == [{"rule": "held_to_planned_start", "meaning": recalc.LOG_RULES["held_to_planned_start"],
+                               "count": 2, "task_ids": [7, 9]}]

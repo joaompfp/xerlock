@@ -132,6 +132,27 @@ def unsupported(reason: str, delay_days: int = CPT_DELAY_DAYS) -> dict:
     }
 
 
+# What the log says, in the words the report shows for each rule the engine applied.
+LOG_RULES = {
+    "actual_date_capped_at_data_date": "completed activities with an actual date after the data date, which counts as the data date",
+    "held_to_planned_start": "activities not yet started, held to the project's planned start",
+    "held_to_resume_date": "suspended activities, resumed at their resume date",
+}
+MAX_LOGGED_ACTIVITIES = 200
+
+
+def schedule_log(log) -> dict:
+    """The engine's ScheduleLog as the report carries it: the rules it applied, counted and with the
+    activities they touched, so a reader can see why a recalculated date is not the plain logic's."""
+    counts = log.counts()
+    return {
+        "engine": log.engine,
+        "applied": [{"rule": k, "meaning": LOG_RULES.get(k, k), "count": n,
+                     "task_ids": [a.task_id for a in log.applied if a.kind == k][:MAX_LOGGED_ACTIVITIES]}
+                    for k, n in sorted(counts.items())],
+    }
+
+
 def run(task_rows: list, pred_rows: list, project: dict, sched: dict, calendars: dict,
         default_cal, longest_path_ids, delay_days: int = CPT_DELAY_DAYS, hrs_per_day=None):
     """The recalculation report and, when it reproduces P6, the Critical Path Test.
@@ -163,10 +184,11 @@ def run(task_rows: list, pred_rows: list, project: dict, sched: dict, calendars:
         report["reason"] = reason
         return report, None
     try:
-        computed = cpm.schedule(tasks, links, calendars, default_cal, opts)
+        computed, log = cpm.schedule_logged(tasks, links, calendars, default_cal, opts)
     except cpm.LogicLoop as e:
         report["reason"] = str(e)
         return report, None
+    report["log"] = schedule_log(log)
     stored = stored_dates(task_rows, pid)
     diffs = cpm.differences(computed, stored)
     report["supported"] = True
