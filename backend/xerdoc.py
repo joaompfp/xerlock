@@ -243,11 +243,18 @@ class XerDoc:
             # A row this batch added is taken back: its line is never written, and later edits no longer see it.
             anchor, position = row["slot"]
             self._insert_after[anchor][position] = None
-            for t in self.tables.values():
-                t["row_list"][:] = [r for r in t["row_list"] if r is not row]
+            for name, t in self.tables.items():
+                if any(r is row for r in t["row_list"]):
+                    t["row_list"][:] = [r for r in t["row_list"] if r is not row]
+                    if name == "TASK":
+                        # The activity is gone: a code that named it must not resolve to whatever takes its id next.
+                        gone = self.integer_field("TASK", "task_id", row)
+                        self.inserted = {code: tid for code, tid in self.inserted.items() if tid != gone}
             return
         if line is None:
             raise EditRefused("A row without a source line cannot be deleted.")
+        # An earlier edit in this batch may have rewritten a cell of the row; it is deleted as the source had it.
+        self._replaced.pop(line, None)
         self._deleted.add(line)
 
     # ── output ───────────────────────────────────────────────────────────────

@@ -263,3 +263,29 @@ def test_an_insert_into_a_multi_project_file_names_its_project():
         run(two, [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1}])
     payload, _ = run(two, [{"op": "insert_activity", "proj_id": 1, "code": "B1", "name": "x", "days": 1}])
     assert "inserted B1" in payload["journal"][0]["detail"]
+
+
+# ── Review findings, round three ──────────────────────────────────────────────
+
+def test_an_activity_edited_earlier_in_the_batch_can_be_deleted_or_dissolved_after():
+    for removal in ({"op": "delete_activity", "task_id": 2, "drop_links": True}, {"op": "dissolve_activity", "task_id": 2}):
+        payload, derived = run(chain(), [{"op": "set_name", "task_id": 2, "name": "Renamed first"}, removal])
+        assert not any("A110" in l or "Renamed first" in l for l in lines(derived))
+        assert payload["summary"]["lines_replaced"] == 0          # the row is deleted as the source had it
+
+
+def test_a_code_of_a_deleted_insert_does_not_resolve_to_whatever_takes_its_id_next():
+    with pytest.raises(EditRefused, match="must be an activity id"):
+        run(xer_text(), [
+            {"op": "insert_activity", "code": "B1", "name": "first", "days": 1},
+            {"op": "delete_activity", "task_id": 4},
+            {"op": "insert_activity", "code": "B2", "name": "second", "days": 1},
+            {"op": "add_link", "pred": 2, "succ": "B1"},
+        ])
+    payload, _ = run(xer_text(), [
+        {"op": "insert_activity", "code": "B1", "name": "first", "days": 1},
+        {"op": "delete_activity", "task_id": 4},
+        {"op": "insert_activity", "code": "B2", "name": "second", "days": 1},
+        {"op": "add_link", "pred": 2, "succ": "B2"},
+    ])
+    assert "B2" in payload["journal"][3]["detail"]
