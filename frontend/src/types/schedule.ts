@@ -172,6 +172,9 @@ export interface Recalculation {
   truncated: boolean
   /** What the engine ignored or could not carry without refusing the file (P6 files): nothing is silent. */
   warnings?: string[]
+  /** Rules the engine applied beyond the plain logic (P6 files), counted: a recalculated date that is not
+   *  what the links alone give says why here. */
+  log?: { engine: string; applied: { rule: string; meaning: string; count: number; task_ids: number[] }[] }
   /** Project files only: rules the file rests on that the oracle corpus has not
    *  validated (named for the reviewer). The CPT is withheld while any is present. */
   uncovered?: string[]

@@ -64,7 +64,11 @@
    },
    "differences": [],
    "truncated": false,
-   "warnings": []
+   "warnings": [],
+   "log": {
+    "engine": "p6",
+    "applied": []
+   }
   },
   "critical_path_test": {
    "passed": true,
