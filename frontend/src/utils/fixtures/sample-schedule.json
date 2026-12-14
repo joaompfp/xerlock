@@ -65,6 +65,200 @@
    "differences": [],
    "truncated": false,
    "warnings": [],
+   "settings": [
+    {
+     "key": "progress",
+     "p6_field": "sched_retained_logic / sched_progress_override",
+     "in_file": "Progress Override",
+     "effective": "Progress Override",
+     "effect": "How work that started out of sequence is scheduled: whether its remaining work still waits for its predecessors.",
+     "status": "modelled"
+    },
+    {
+     "key": "float_type",
+     "p6_field": "sched_float_type",
+     "in_file": "FT_FF",
+     "effective": "Finish float",
+     "effect": "Which float the figures show: start float, finish float or the smaller.",
+     "status": "modelled"
+    },
+    {
+     "key": "lag_calendar",
+     "p6_field": "sched_calendar_on_relationship_lag",
+     "in_file": "rcal_Predecessor",
+     "effective": "Predecessor activity's calendar",
+     "effect": "The calendar a relationship's lag is counted on. Sources disagree on P6's default when none is selected.",
+     "status": "modelled"
+    },
+    {
+     "key": "open_ends",
+     "p6_field": "sched_open_critical_flag",
+     "in_file": "off",
+     "effective": "off",
+     "effect": "Whether activities with no successor are critical.",
+     "status": "modelled"
+    },
+    {
+     "key": "expected_finish",
+     "p6_field": "sched_use_expect_end_flag",
+     "in_file": "off",
+     "effective": "off",
+     "effect": "Whether an activity's Expected Finish date replaces the finish its duration gives.",
+     "status": "modelled"
+    },
+    {
+     "key": "ss_lag",
+     "p6_field": "sched_lag_early_start_flag",
+     "in_file": "on",
+     "effective": "from the early start",
+     "effect": "Where a start-to-start lag is counted from on work that has started.",
+     "status": "modelled"
+    },
+    {
+     "key": "float_anchor",
+     "p6_field": "sched_use_project_end_date_for_float",
+     "in_file": "on",
+     "effective": "late dates anchored on the computed finish",
+     "effect": "Whether float is measured to the project's Must Finish By date when it has one.",
+     "status": "modelled"
+    },
+    {
+     "key": "multiple_paths",
+     "p6_field": "enable_multiple_longest_path_calc",
+     "in_file": "off",
+     "effective": "off",
+     "effect": "Which paths P6 reports. No date changes; XERlock numbers the float paths itself.",
+     "status": "changes what P6 reports, not a date"
+    },
+    {
+     "key": "critical",
+     "p6_field": "PROJECT.critical_path_type / critical_drtn_hr_cnt",
+     "in_file": "not stated / not stated",
+     "effective": "total float at or below the threshold",
+     "effect": "What makes an activity critical in the file; the page shows the file's flag and its own tests beside it.",
+     "status": "modelled"
+    },
+    {
+     "key": "plan_start",
+     "p6_field": "PROJECT.plan_start_date",
+     "in_file": "2026-01-21 08:00",
+     "effective": "2026-01-21 08:00:00",
+     "effect": "Work not yet started does not start before the planned start when that is later than the data date.",
+     "status": "modelled"
+    },
+    {
+     "key": "data_date",
+     "p6_field": "PROJECT.last_recalc_date",
+     "in_file": "2026-03-02 08:00",
+     "effective": "2026-03-02 08:00:00",
+     "effect": "The date from which remaining work is scheduled.",
+     "status": "modelled"
+    },
+    {
+     "key": "sched_outer_depend_type",
+     "p6_field": "sched_outer_depend_type",
+     "in_file": "SD_Both",
+     "effective": "SD_Both",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "sched_setplantoforecast",
+     "p6_field": "sched_setplantoforecast",
+     "in_file": "N",
+     "effective": "N",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "level_float_thrs_cnt",
+     "p6_field": "level_float_thrs_cnt",
+     "in_file": "0",
+     "effective": "0",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "level_outer_assign_flag",
+     "p6_field": "level_outer_assign_flag",
+     "in_file": "N",
+     "effective": "N",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "level_outer_assign_priority",
+     "p6_field": "level_outer_assign_priority",
+     "in_file": "5",
+     "effective": "5",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "level_over_alloc_pct",
+     "p6_field": "level_over_alloc_pct",
+     "in_file": "25",
+     "effective": "25",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "level_within_float_flag",
+     "p6_field": "level_within_float_flag",
+     "in_file": "N",
+     "effective": "N",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "level_keep_sched_date_flag",
+     "p6_field": "level_keep_sched_date_flag",
+     "in_file": "Y",
+     "effective": "Y",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "level_all_rsrc_flag",
+     "p6_field": "level_all_rsrc_flag",
+     "in_file": "Y",
+     "effective": "Y",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "limit_multiple_longest_path_calc",
+     "p6_field": "limit_multiple_longest_path_calc",
+     "in_file": "Y",
+     "effective": "Y",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "max_multiple_longest_path",
+     "p6_field": "max_multiple_longest_path",
+     "in_file": "10",
+     "effective": "10",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "use_total_float_multiple_longest_paths",
+     "p6_field": "use_total_float_multiple_longest_paths",
+     "in_file": "Y",
+     "effective": "Y",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    },
+    {
+     "key": "LevelPriorityList",
+     "p6_field": "LevelPriorityList",
+     "in_file": "priority_type,ASC_BY_FIELD/ASC",
+     "effective": "priority_type,ASC_BY_FIELD/ASC",
+     "effect": "Not interpreted: the engine gives it no meaning (levelling and calculation-linkage fields are not modelled).",
+     "status": "not interpreted: shown as stored"
+    }
+   ],
    "log": {
     "engine": "p6",
     "applied": []

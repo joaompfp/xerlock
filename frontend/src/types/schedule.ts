@@ -144,6 +144,9 @@ export interface Cpli {
   finish_task_id: number
 }
 
+/** One calculation setting: the P6 field, what the file states, the value used, what it changes, and whether the engine models it. */
+export interface SettingRow { key: string; p6_field: string; in_file: string; effective: string; effect: string; status: string }
+
 /** One field on one activity where the recalculation and the file's stored value differ. */
 export interface RecalcDifference {
   task_id: number
@@ -179,6 +182,8 @@ export interface Recalculation {
   warnings?: string[]
   /** Rules the engine applied beyond the plain logic (P6 files), counted: a recalculated date that is not
    *  what the links alone give says why here. */
+  /** The settings the dates were computed under, one row each (backend/calcsettings.py). */
+  settings?: SettingRow[]
   log?: { engine: string; applied: { rule: string; meaning: string; count: number; task_ids: number[] }[] }
   /** Project files only: rules the file rests on that the oracle corpus has not
    *  validated (named for the reviewer). The CPT is withheld while any is present. */

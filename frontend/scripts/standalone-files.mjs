@@ -5,7 +5,7 @@
 // requirements.txt (opencpm-source.mjs). One list each, read by prepare-standalone.mjs and
 // by the test that parses the sample through Pyodide.
 export const STANDALONE_PYTHON_FILES = [
-  'model.py', 'schedule.py', 'xer.py', 'pmxml.py', 'mspdi.py', 'analysis.py',
+  'model.py', 'schedule.py', 'xer.py', 'pmxml.py', 'mspdi.py', 'analysis.py', 'calcsettings.py',
   'recalc.py', 'recalc_msp.py',
   'scenario.py', 'activitystats.py', 'redundantlogic.py', 'halfstepanalysis.py', 'qsra.py', 'whatif.py', 'recalculated.py', 'rescheduled.py', 'xerprogress.py', 'xerwrite.py',
 ]

@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from opencpm import p6 as cpm
+from backend import calcsettings
 
 # DCMA 12 test delay: 600 working days is the common practice value used with the
 # DCMA 14-Point Assessment. It is deliberately far longer than any real float.
@@ -174,6 +175,8 @@ def run(task_rows: list, pred_rows: list, project: dict, sched: dict, calendars:
         "truncated": False,
         # What the engine ignored or could not carry without refusing the file; shown with the result.
         "warnings": [],
+        # The settings the dates were computed under, one row each (backend/calcsettings.py).
+        "settings": calcsettings.report(sched, project, opts),
     }
     if opts.data_date is None:
         report["reason"] = "the project has no data date (PROJECT.last_recalc_date)"

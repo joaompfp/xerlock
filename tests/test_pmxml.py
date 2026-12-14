@@ -52,6 +52,13 @@ def test_scheduling_matches_the_xer(pair):
             # The XML has no counterpart for the .xer's external-relationships option.
             assert {**px[k], "external_relationships": ""} == pp[k]
             continue
+        if k == "recalculation":
+            # The settings rows list every extra SCHEDOPTIONS field a .xer stores, which the XML has no element for;
+            # what the engine used for each setting it models must agree.
+            effective = lambda r: {s["key"]: s["effective"] for s in r["settings"] if not s["status"].startswith("not interpreted")}  # noqa: E731
+            assert effective(px[k]) == effective(pp[k])
+            assert {**px[k], "settings": None} == {**pp[k], "settings": None}
+            continue
         assert px[k] == pp[k], k
     assert pp["source_format"] == "pmxml"
     assert pp["recalculation"]["supported"] and pp["recalculation"]["differing"] == 0
