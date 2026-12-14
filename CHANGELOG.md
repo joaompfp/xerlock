@@ -4,6 +4,20 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.34.0] - 2026-12-14
+
+### Fixed
+- **The engine reproduces real P6 exports far better.** A completed activity whose actual date is *after* the data date
+  (a status date not moved on after progress was entered) held its successors back beyond the data date, so everything
+  that followed moved a working day or more. P6 does not do that, and the engine now treats such a date as the data date.
+  On two real exports the activities where the recalculation and the stored dates disagreed went from 99 of 564 to 3
+  and from 243 of 542 to 9. The two files that were taken to be stale were mostly this rule. The Recalculate mode,
+  the what-if, the risk simulation and the rescheduled working copy all use the engine, so their dates move with it.
+
+### Changed
+- `docs/METHODOLOGY.md` records the finding, what still differs (the backward pass of two activities, the early dates
+  of zero-duration ALAP milestones) and one open question about start-to-start lags from in-progress work.
+
 ## [1.33.0] - 2026-12-13
 
 Findings from a live check of 1.32.0 (issue #124).
