@@ -41,7 +41,7 @@
           <th @click="sortBy('early_end')" class="sortable num">End {{ sortIcon('early_end') }}</th>
           <th @click="sortBy('total_float_hrs')" class="sortable num">Float {{ sortIcon('total_float_hrs') }}</th>
           <template v-if="storedShown"><th class="num stored-col">File's start</th><th class="num stored-col">File's end</th><th class="num stored-col">File's float</th></template>
-          <th v-if="hasRecalc" class="num" title="Float path, numbered by XERlock's engine (1 = the longest path). Not stored in the file; present only because the schedule is recalculated.">Path</th>
+          <th v-if="hasRecalc" class="num" :title="'Float path, numbered by XERlock\'s engine (1 = the longest path). Not stored in the file; present only because the schedule is recalculated. ' + (data.project.recalculated_by?.float_path_basis || '')">Path</th>
         </tr>
       </thead>
       <tbody>
@@ -80,7 +80,7 @@
             <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_end) : '' }}</td>
             <td class="num-cell stored-col">{{ act.recalc ? formatFloat(act.recalc.stored.total_float_hrs, act.calendar_hrs_per_day) : '' }}</td>
           </template>
-          <td v-if="hasRecalc" class="num-cell" :title="act.recalc?.float_path ? 'Float path ' + act.recalc.float_path + ', numbered by XERlock\'s engine; the file stores no such number' : ''"><span v-if="act.recalc?.float_path" class="recalc-val">{{ act.recalc.float_path }}</span></td>
+          <td v-if="hasRecalc" class="num-cell" :title="act.recalc?.float_path ? 'Float path ' + act.recalc.float_path + ', numbered by XERlock\'s engine; the file stores no such number. ' + (data.project.recalculated_by?.float_path_basis || '') : ''"><span v-if="act.recalc?.float_path" class="recalc-val">{{ act.recalc.float_path }}</span></td>
         </tr>
         <tr v-if="padBottom" class="vt-pad" aria-hidden="true"><td :colspan="colCount" :style="{ height: padBottom + 'px' }"></td></tr>
         <tr v-if="selectedAct" class="rel-row">

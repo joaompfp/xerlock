@@ -99,6 +99,8 @@ export interface RecalculatedBy {
   /** Activities whose stored values the file's own recalculation report found wrong. */
   differing: number
   warnings: string[]
+  /** What the float path numbering rests on; shown wherever the numbers are. */
+  float_path_basis?: string
 }
 
 /** What the file stored for an activity whose values were replaced by the recalculation. */

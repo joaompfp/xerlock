@@ -332,7 +332,10 @@ def analyse(kind: str, schedule: dict, options: Optional[dict] = None) -> dict:
     if kind == "recalculate":
         from backend import recalculated
         return recalculated.run(schedule, options or {})
-    raise NotSupported(f"unknown analysis '{kind}' — expected 'qsra', 'whatif' or 'recalculate'")
+    if kind == "activitystats":
+        from backend import activitystats
+        return activitystats.run(schedule, options or {})
+    raise NotSupported(f"unknown analysis '{kind}' — expected 'qsra', 'whatif', 'recalculate' or 'activitystats'")
 
 
 def replace_remaining(tasks, factors: dict) -> list:

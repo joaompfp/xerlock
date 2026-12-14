@@ -181,6 +181,12 @@ describe('provenanceStatement', () => {
     expect(lines.join(' ')).toContain('differ from this recalculation in 1 activity')
     expect(lines).toContain('Note: check this.')
   })
+
+  it('says what the float path numbers rest on, wherever the statement goes', () => {
+    const r = result({ float_paths: { basis: 'numbering not verified against a P6 export', unassigned: 0, paths: [] } })
+    const lines = provenanceStatement(applyRecalculated(data([act(1)]), r, '1.39.0').project)
+    expect(lines).toContain('Float path numbers: numbering not verified against a P6 export.')
+  })
 })
 
 describe('the mark on a value', () => {

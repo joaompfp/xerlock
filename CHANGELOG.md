@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.39.0] - 2026-12-14
+
+### Added
+- **Per-activity risk statistics and critical path drag** in the Risk simulation view, on demand. For each activity: how
+  often it was critical across the iterations, how closely the project finish follows its duration (sensitivity), and the
+  P10 to P90 spread of its own finish; and, for the largest activities on the longest path, its critical path drag. The
+  page states the basis beside the numbers: the statistics assume independent triangular durations and are not forecasts
+  or P6's QSRA, and **drag is theoretical** (the finish movement if the activity took no time, unlimited resources) and
+  not a saving that can be realised. It starts from the recalculation when Recalculate mode is on.
+
+### Fixed
+- The float path numbering's basis (it follows P6's published description and is not verified against a P6 export that
+  stores `float_path`) was in the result but not on the page. It is now in the Path column's header and cell tooltips and
+  in the provenance statement every export carries. Found by the review of 1.38.0, which I merged before reading it.
+
 ## [1.38.0] - 2026-12-14
 
 ### Added
