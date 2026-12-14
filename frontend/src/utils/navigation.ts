@@ -16,6 +16,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'risk', label: 'Risk simulation' },
     { id: 'whatif', label: 'What-if' },
     { id: 'workingcopy', label: 'Working copy' },
+    { id: 'document', label: 'Document' },
     { id: 'compare', label: 'Compare' },
   ] },
   { label: 'Audit', items: [

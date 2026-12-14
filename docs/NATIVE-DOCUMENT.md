@@ -2,7 +2,7 @@
 
 XERlock#139, section 2. A .xer names things by keys that belong to the file and by codes a person typed; both repeat across files and sometimes inside one. openCPM's document gives every project, WBS element, activity, relationship and calendar a UUID of its own that lasts as long as the document, and keeps what the file called it as provenance (`source`). The file's own row stays on each object verbatim (`fields`), so reading a file in loses nothing it held in those six tables (CALENDAR, PROJECT, PROJWBS, TASK, SCHEDOPTIONS, TASKPRED). Everything else the file had is declared as dropped.
 
-The rules are openCPM's (`opencpm.model`, `store`, `ops`, `translate`); these routes only carry them. They exist for integrations, like `/api/working-copy`: nothing is stored, and the app itself does not call them.
+The Document view (sidebar, Analysis) is the same document in the browser: it runs these functions in the page worker and uploads nothing. The rules are openCPM's (`opencpm.model`, `store`, `ops`, `translate`); these routes only carry them. They exist for integrations, like `/api/working-copy`: nothing is stored, and the app itself does not call them.
 
 ## Routes
 

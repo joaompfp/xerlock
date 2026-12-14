@@ -6,7 +6,7 @@
 // say the same thing. Anything else is a crash and stays generic.
 
 /** Exception classes whose message is written for the user, not for a developer. */
-const USER_FACING = /(?:^|\.)(?:ValueError|UnsupportedFile|NotSupported|EditRefused): (.+)$/
+const USER_FACING = /(?:^|\.)(?:ValueError|UnsupportedFile|NotSupported|EditRefused|OpError): (.+)$/
 
 /**
  * The last line of a Python traceback, read backwards: earlier lines can quote a class

@@ -1,6 +1,7 @@
 """The native document over the API."""
 
 import json
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -48,3 +49,43 @@ def test_a_refusal_names_the_operation_and_changes_nothing():
 def test_what_is_not_a_document_or_a_xer_is_refused():
     assert client.post("/api/document/xer", json={"document": "{}"}).status_code == 422
     assert client.post("/api/document", files={"file": ("a.txt", b"x")}).status_code == 400
+
+
+def test_the_view_run_opens_edits_and_writes_with_the_basis_stated():
+    from backend import nativedoc
+    raw = SAMPLE_XER.read_bytes()
+    opened = nativedoc.run({"op": "open"}, raw)
+    s = opened["summary"]
+    assert s["calc"]["ok"] and s["calc"]["basis"] and s["activities"][0]["es"]
+    first, last = s["activities"][0], s["activities"][-1]
+    out = nativedoc.run({"op": "apply", "document": opened["document"], "operations": [
+        {"op": "add_activity", "code": "NEW1", "name": "Inserted", "duration_hrs": 16},
+        {"op": "set", "activity": first["id"], "field": "task_name", "value": "Renamed"}]}, None)
+    t = out["summary"]
+    assert [a["code"] for a in t["activities"]][-1] == "NEW1" and t["activities"][-1]["created_here"]
+    assert len(t["log"]) == 2 and t["activities"][0]["name"] == "Renamed"
+    again = nativedoc.run({"op": "view", "document": out["document"]})
+    assert again["summary"] == t
+    assert "NEW1" in nativedoc.run({"op": "xer", "document": out["document"]})["xer"]
+
+
+def test_the_view_run_names_what_it_cannot_do():
+    import pytest
+    from backend import nativedoc
+    with pytest.raises(nativedoc.OpError, match="no file"):
+        nativedoc.run({"op": "open"}, None)
+    with pytest.raises(nativedoc.OpError, match="not an openCPM document"):
+        nativedoc.run({"op": "view", "document": "x"})
+    with pytest.raises(nativedoc.OpError, match="unknown request"):
+        nativedoc.run({"op": "nope"})
+
+
+def test_a_named_project_of_a_multi_project_file_is_the_one_opened(tmp_path):
+    from backend import nativedoc
+    from tests.test_multiproject import two_project_xer
+    path, _ = two_project_xer(tmp_path, kept=10)
+    raw = Path(path).read_bytes()
+    default = nativedoc.run({"op": "open"}, raw)["summary"]
+    other = nativedoc.run({"op": "open", "project": 999}, raw)["summary"]
+    assert len(default["activities"]) == 24 and len(other["activities"]) == 10
+    assert other["project"]["name"] == "DEMO-BL"

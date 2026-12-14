@@ -227,6 +227,11 @@
         <WorkingCopyView :data="data" :file="currentFile" :notes="copyableNotes" @need-file="pickFile" @jump="jumpToActivity" />
       </div>
 
+      <!-- Document: the programme as openCPM's native document, edited by logged operations in the worker. -->
+      <div v-if="opened.includes('document')" v-show="tab === 'document'" class="section section-full">
+        <DocumentView :file="currentFile" :project-id="data.project.proj_id" @need-file="pickFile" />
+      </div>
+
       <!-- Calendars -->
       <div v-if="opened.includes('calendars')" v-show="tab === 'calendars'" class="section section-full">
         <CalendarView :data="data" @jump="jumpToActivity" />
@@ -357,6 +362,7 @@ import CompareView from './components/CompareView.vue'
 import RiskView from './components/RiskView.vue'
 import WhatIfView from './components/WhatIfView.vue'
 import WorkingCopyView from './components/WorkingCopyView.vue'
+import DocumentView from './components/DocumentView.vue'
 import { formatDate, formatHours, statusLabel, isMilestone, formatFloat, timeAgo } from './utils/format'
 import { exportWorkbook, exportActivitiesCsv, exportReviewReport, downloadJson } from './utils/export'
 import { runChecks, weightedScore, loadHealthConfig, loadHealthState } from './utils/healthChecks'
@@ -415,7 +421,7 @@ function applyTheme(theme: Theme): void {
 export default defineComponent({
   name: 'App',
   mixins: [recalcMode],
-  components: { Icon, StartHere, RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView },
+  components: { Icon, StartHere, RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView, DocumentView },
   provide() { return { explain: this.explain } },
   data() {
     return {
