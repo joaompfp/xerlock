@@ -4,6 +4,14 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.43.1] - 2026-12-14
+
+### Changed
+- Internal: the working-copy writer's document model (`XerDoc`: the file's lines as the bytes they arrived as, cell
+  edits, rendering) moves to `backend/xerdoc.py`, leaving the edits in `xerwrite.py`. No behaviour change: the
+  working-copy tests and the round-trip gate pass unchanged. Done first so the edits to come (insert, delete, dissolve)
+  do not grow one file past the 50 KB limit.
+
 ## [1.43.0] - 2026-12-14
 
 ### Added
