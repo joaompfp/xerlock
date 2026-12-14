@@ -18,6 +18,8 @@ export interface RecalculatedActivity {
   /** On the Longest Path as the parser traces it. */
   longest: boolean
   driving: number[]
+  /** The float path number (1 = longest path), when the activity lies on one of the first 20. */
+  float_path?: number
 }
 
 /** backend/recalculated.py's answer. */
@@ -25,6 +27,8 @@ export interface RecalculatedResult {
   schema: 'xerlock.recalculated/1'
   options: { progress_mode: string; float_type: string; lag_calendar: string; critical_basis: string; data_date: string | null }
   activities: Record<string, RecalculatedActivity>
+  /** Driving chains numbered by proximity to critical, and what the numbering rests on. */
+  float_paths?: { basis: string; unassigned: number; paths: { number: number; ends_at: number; activities: number; total_float_hrs: number }[] }
   /** The project figures the parser derives from the activities, recomputed from the recalculated ones. */
   project: Pick<Schedule['project'], 'earliest_start' | 'latest_end' | 'total_critical' | 'total_longest_path' | 'total_negative_float' | 'cpli'>
   differing: number
@@ -102,6 +106,7 @@ export function applyRecalculated(data: Schedule, result: RecalculatedResult, en
           total_float_hrs: a.total_float_hrs, free_float_hrs: a.free_float_hrs, is_critical: a.is_critical,
         },
         differs: result.differs[String(a.task_id)] || [],
+        float_path: r.float_path,
         differs_known: !result.differs_truncated,
       },
     }

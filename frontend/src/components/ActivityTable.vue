@@ -41,6 +41,7 @@
           <th @click="sortBy('early_end')" class="sortable num">End {{ sortIcon('early_end') }}</th>
           <th @click="sortBy('total_float_hrs')" class="sortable num">Float {{ sortIcon('total_float_hrs') }}</th>
           <template v-if="storedShown"><th class="num stored-col">File's start</th><th class="num stored-col">File's end</th><th class="num stored-col">File's float</th></template>
+          <th v-if="hasRecalc" class="num" title="Float path, numbered by XERlock's engine (1 = the longest path). Not stored in the file; present only because the schedule is recalculated.">Path</th>
         </tr>
       </thead>
       <tbody>
@@ -79,6 +80,7 @@
             <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_end) : '' }}</td>
             <td class="num-cell stored-col">{{ act.recalc ? formatFloat(act.recalc.stored.total_float_hrs, act.calendar_hrs_per_day) : '' }}</td>
           </template>
+          <td v-if="hasRecalc" class="num-cell" :title="act.recalc?.float_path ? 'Float path ' + act.recalc.float_path + ', numbered by XERlock\'s engine; the file stores no such number' : ''"><span v-if="act.recalc?.float_path" class="recalc-val">{{ act.recalc.float_path }}</span></td>
         </tr>
         <tr v-if="padBottom" class="vt-pad" aria-hidden="true"><td :colspan="colCount" :style="{ height: padBottom + 'px' }"></td></tr>
         <tr v-if="selectedAct" class="rel-row">
@@ -169,7 +171,7 @@ export default defineComponent({
     hasRecalc(): boolean { return this.data.activities.some(a => !!a.recalc) },
     /** The "As stored" columns are drawn only while the schedule is recalculated: with the mode off there is nothing stored beside it. */
     storedShown(): boolean { return this.hasRecalc && this.showStored },
-    colCount(): number { return this.storedShown ? 11 : 8 },
+    colCount(): number { return (this.storedShown ? 11 : 8) + (this.hasRecalc ? 1 : 0) },
     filteredActivities(): Activity[] {
       let acts = [...this.data.activities]
       if (this.search) {

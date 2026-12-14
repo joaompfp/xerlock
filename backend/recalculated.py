@@ -12,10 +12,13 @@ Pure Python, no web framework: it runs under Pyodide in the browser too.
 """
 
 from opencpm import p6 as cpm
+from opencpm.paths import float_paths
 from backend import scenario
 from backend.scenario import NotSupported
 
 SCHEMA = "xerlock.recalculated/1"
+# P6 shows up to 20 float paths.
+FLOAT_PATH_LIMIT = 20
 
 
 def _iso(v):
@@ -87,6 +90,11 @@ def run(schedule: dict, options: dict | None = None) -> dict:
             "longest": tid in longest,
             "driving": sorted(d.driving_preds),
         }
+    paths = float_paths(tasks, dates, limit=FLOAT_PATH_LIMIT)
+    for fp in paths.paths:
+        for tid in fp.activities:
+            if str(tid) in out:
+                out[str(tid)]["float_path"] = fp.number
     report = schedule["project"].get("recalculation") or {}
     project = project_figures(schedule, dates, tasks, links, cals, default_cal, out)
     differs: dict = {}
@@ -102,6 +110,14 @@ def run(schedule: dict, options: dict | None = None) -> dict:
             "data_date": _iso(opts.data_date),
         },
         "activities": out,
+        # Driving chains numbered by proximity to critical (path 1 is the longest path), with the basis
+        # the numbering rests on: shown beside the number, never without it.
+        "float_paths": {
+            "basis": paths.basis,
+            "unassigned": paths.unassigned,
+            "paths": [{"number": fp.number, "ends_at": fp.ends_at, "activities": len(fp.activities),
+                       "total_float_hrs": fp.total_float} for fp in paths.paths],
+        },
         "project": project,
         "differing": int(report.get("differing") or 0),
         "differs": differs,
