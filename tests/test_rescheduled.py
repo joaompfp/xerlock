@@ -141,7 +141,14 @@ def test_float_path_data_is_refused_because_a_copy_would_have_to_carry_it():
     x = stale_xer()
     x.set("TASKPRED", "float_path", "1")
     msg = refused(x)
-    assert "float path" in msg and "write" in msg.lower()
+    assert "float path" in msg and "write" in msg.lower() and "relationships" in msg
+
+
+def test_float_path_numbers_on_activities_are_refused_too():
+    """The engine's float_path_data looks at activities and relationships; so does the writer."""
+    x = stale_xer()
+    x.set("TASK", "float_path", "2", where=("task_code", "EW-030"))
+    assert "activities" in refused(x)
 
 
 def test_expected_finish_dates_are_refused_because_remaining_durations_would_have_to_move_too():
