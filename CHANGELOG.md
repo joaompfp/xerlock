@@ -4,6 +4,17 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.45.0] - 2026-12-14
+
+### Added
+- **The native document** (XERlock#139, section 2), for integrations: `POST /api/document` reads a .xer as openCPM 0.9.0's
+  document (a UUID for every project, WBS element, activity, relationship and calendar; the file's keys kept as provenance;
+  canonical JSON), `POST /api/document/ops` applies logged operations to it (set, add and delete activity, link, unlink,
+  set setting), all or none, with the first refusal named, and `POST /api/document/xer` writes it back as a .xer with a
+  loss report: the tables the document does not hold, calendars generated from a working pattern, activities created here.
+  Nothing is stored and the app itself does not call these routes. docs/NATIVE-DOCUMENT.md.
+- The browser bundle carries the store, operations and translators too, ready for the editing work that builds on them.
+
 ## [1.44.1] - 2026-12-14
 
 ### Changed
