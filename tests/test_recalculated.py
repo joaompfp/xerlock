@@ -175,3 +175,13 @@ def test_a_file_the_engine_does_not_model_is_still_refused_on_the_recalculated_b
 
 def test_the_default_basis_is_the_files_and_says_so(served):
     assert whatif.run(served, _EDIT(served))["basis"] == "file"
+
+
+def test_the_recalculated_result_numbers_the_float_paths_and_says_what_the_numbering_rests_on(served):
+    from backend import recalculated
+    r = recalculated.run(served)
+    fp = r["float_paths"]
+    assert fp["paths"] and fp["paths"][0]["number"] == 1
+    assert "not verified" in fp["basis"]
+    numbered = [a["float_path"] for a in r["activities"].values() if "float_path" in a]
+    assert numbered and min(numbered) == 1

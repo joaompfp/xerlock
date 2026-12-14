@@ -109,6 +109,9 @@ export interface ActivityRecalc {
   }
   /** The fields (es, ef, ls, lf, tf, ff) where the file's stored value was wrong. */
   differs: string[]
+  /** The float path the engine numbers this activity into (1 is the longest path). XERlock's numbering, not
+   *  P6's: it exists only here, on a recalculated activity, and the basis it rests on is in the result. */
+  float_path?: number
   /** False when the file's differences were too many to list (backend/recalc.py caps them), so a field
    *  not in `differs` is not known to match: it is shown as unknown, never as the same. */
   differs_known: boolean

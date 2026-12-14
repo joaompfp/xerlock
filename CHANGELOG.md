@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.38.0] - 2026-12-14
+
+### Added
+- **Float paths.** In Recalculate mode the activity table has a Path column: the float path the engine numbers each
+  activity into, 1 being the longest path, 2 the chain driving the lowest-float activity left over, and so on up to 20
+  (P6 shows up to 20). The number is XERlock's and is marked as recalculated like the dates; the file stores no such
+  number for most files, and the result carries the basis it rests on: the numbering follows P6's published description
+  of multiple float paths and is not verified against a P6 export that stores `float_path`.
+
 ## [1.37.0] - 2026-12-14
 
 ### Added
