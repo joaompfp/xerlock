@@ -10,7 +10,7 @@ types. main.py calls `run` once per parse; cpm.py never sees a table.
 from datetime import datetime
 from typing import Any, Optional
 
-from backend import cpm
+from opencpm import p6 as cpm
 
 # DCMA 12 test delay: 600 working days is the common practice value used with the
 # DCMA 14-Point Assessment. It is deliberately far longer than any real float.

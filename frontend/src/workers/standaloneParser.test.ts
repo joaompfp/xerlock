@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadPyodide } from 'pyodide'
 import { STANDALONE_PYTHON_FILES } from '../../scripts/standalone-files.mjs'
+import { opencpmFiles } from '../../scripts/opencpm-source.mjs'
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -18,6 +19,8 @@ describe('standalone parser (Pyodide)', () => {
     for (const name of STANDALONE_PYTHON_FILES) {
       py.FS.writeFile(`/xerlock/backend/${name}`, readFileSync(`${repo}backend/${name}`, 'utf8'))
     }
+    py.FS.mkdirTree('/xerlock/opencpm')
+    for (const [name, text] of Object.entries(await opencpmFiles())) py.FS.writeFile(`/xerlock/opencpm/${name}`, text)
     py.runPython("import sys; sys.path.insert(0, '/xerlock')")
     py.FS.writeFile('/tmp/upload.bin', readFileSync(`${repo}examples/sample-schedule.xer`))
     const json = py.runPython(
@@ -36,6 +39,8 @@ describe('standalone parser (Pyodide)', () => {
     for (const name of STANDALONE_PYTHON_FILES) {
       py.FS.writeFile(`/xerlock/backend/${name}`, readFileSync(`${repo}backend/${name}`, 'utf8'))
     }
+    py.FS.mkdirTree('/xerlock/opencpm')
+    for (const [name, text] of Object.entries(await opencpmFiles())) py.FS.writeFile(`/xerlock/opencpm/${name}`, text)
     py.runPython("import sys; sys.path.insert(0, '/xerlock')")
     py.FS.writeFile('/tmp/source.xer', readFileSync(`${repo}examples/sample-schedule.xer`))
     py.FS.writeFile('/tmp/edits.json', JSON.stringify([
@@ -73,6 +78,8 @@ describe('standalone parser (Pyodide)', () => {
     for (const name of STANDALONE_PYTHON_FILES) {
       py.FS.writeFile(`/xerlock/backend/${name}`, readFileSync(`${repo}backend/${name}`, 'utf8'))
     }
+    py.FS.mkdirTree('/xerlock/opencpm')
+    for (const [name, text] of Object.entries(await opencpmFiles())) py.FS.writeFile(`/xerlock/opencpm/${name}`, text)
     py.runPython("import sys; sys.path.insert(0, '/xerlock')")
     // The sample with one activity's stored dates pushed three days later: a file exported without F9.
     let fields: string[] = [], table = ''

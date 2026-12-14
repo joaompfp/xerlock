@@ -1,10 +1,14 @@
 // The Python files the standalone build ships under py/backend/: the readers, the analysis,
 // the CPM engine and the scenario tools, exactly the files the server runs (mpp.py needs
-// Java and isolate.py is the server's process wrapper, so both stay on the server). One
-// list, read by prepare-standalone.mjs and by the test that parses the sample through
-// Pyodide.
+// Java and isolate.py is the server's process wrapper, so both stay on the server). The CPM
+// engine is not among them: it is the openCPM library, fetched at the tag pinned in
+// requirements.txt (opencpm-source.mjs). One list each, read by prepare-standalone.mjs and
+// by the test that parses the sample through Pyodide.
 export const STANDALONE_PYTHON_FILES = [
-  'model.py', 'schedule.py', 'xer.py', 'pmxml.py', 'mspdi.py', 'analysis.py', 'worktime.py',
-  'cpm_core.py', 'cpm.py', 'recalc.py', 'cpm_msp.py', 'recalc_msp.py',
+  'model.py', 'schedule.py', 'xer.py', 'pmxml.py', 'mspdi.py', 'analysis.py',
+  'recalc.py', 'recalc_msp.py',
   'scenario.py', 'qsra.py', 'whatif.py', 'recalculated.py', 'rescheduled.py', 'xerprogress.py', 'xerwrite.py',
 ]
+
+// The openCPM modules the browser needs (xer.py there is its own .xer reader, not used here).
+export const STANDALONE_LIBRARY_FILES = ['__init__.py', 'worktime.py', 'core.py', 'p6.py', 'msp.py']

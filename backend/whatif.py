@@ -14,9 +14,10 @@ module only applies the edits and compares the two runs.
 from dataclasses import replace
 from typing import Optional
 
-from backend import cpm, scenario
+from opencpm import p6 as cpm
+from backend import scenario
 from backend.scenario import NotSupported, _dt, _iso
-from backend.worktime import ALL_HOURS
+from opencpm.worktime import ALL_HOURS
 
 LINK_TYPES = ("PR_FS", "PR_SS", "PR_FF", "PR_SF")
 

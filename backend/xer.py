@@ -507,7 +507,7 @@ def read_tables(raw_tables: dict[str, RawTable], calendars: list, project_id: Op
             "cstr_type2": _str(row.get("cstr_type2")),
             "cstr_date2": _date(row.get("cstr_date2")),
             # The expected finish a P6 "use expected finish dates" schedule honours
-            # (backend/cpm.py, Options.use_expected_finish).
+            # (opencpm/p6.py, Options.use_expected_finish).
             "expect_end": _date(row.get("expect_end_date")),
             "act_start": _date(row.get("act_start_date")),
             "act_end": _date(row.get("act_end_date")),
@@ -517,7 +517,7 @@ def read_tables(raw_tables: dict[str, RawTable], calendars: list, project_id: Op
             "resource_names": sorted(task_rsrc.get(task_id, ())),
         })
         # Work paused after it started: with both dates, the remaining work restarts at the resume date
-        # (backend/cpm.py). Carried only when set, so a file without suspensions serves what it always did.
+        # (opencpm/p6.py). Carried only when set, so a file without suspensions serves what it always did.
         for key in ("suspend_date", "resume_date"):
             value = _date(row.get(key))
             if value:

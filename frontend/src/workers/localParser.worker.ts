@@ -36,7 +36,7 @@ export type ParseResponse =
   | { id: number; ok: true; json: string; bytes?: Uint8Array }
   | { id: number; ok: false; error: string }
 
-interface Manifest { python: string[] }
+interface Manifest { python: string[]; library: string[] }
 
 const ASSETS = new URL(import.meta.env.BASE_URL + 'py/', self.location.origin).href
 const post = (msg: ParseResponse, transfer: Transferable[] = []) => self.postMessage(msg, transfer)
@@ -51,6 +51,11 @@ async function boot(stage: (s: string) => void): Promise<PyodideInterface> {
   py.FS.mkdirTree('/xerlock/backend')
   for (const name of manifest.python) {
     py.FS.writeFile(`/xerlock/backend/${name}`, await (await fetch(ASSETS + 'backend/' + name)).text())
+  }
+  // The CPM engine is the openCPM library, a package beside backend/.
+  py.FS.mkdirTree('/xerlock/opencpm')
+  for (const name of manifest.library) {
+    py.FS.writeFile(`/xerlock/opencpm/${name}`, await (await fetch(ASSETS + 'opencpm/' + name)).text())
   }
   py.runPython("import sys; sys.path.insert(0, '/xerlock')")
   return py

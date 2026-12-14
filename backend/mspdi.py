@@ -12,7 +12,7 @@ mapping decision.
 
 Everything here is Project's own stored value: Start/Finish, LateStart/LateFinish,
 TotalSlack/FreeSlack, Critical, actuals, Baseline 0, constraints and calendars are read
-from the file; the recalculation (backend/recalc_msp.py, backend/cpm_msp.py) recomputes
+from the file; the recalculation (backend/recalc_msp.py, opencpm/msp.py) recomputes
 them from the file's own logic and reports where the two differ.
 """
 

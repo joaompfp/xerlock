@@ -7,3 +7,6 @@ python-multipart==0.0.34
 # JRE on the machine; the Dockerfile installs one. The standalone build does not use them.
 mpxj==16.12.0
 JPype1==1.8.1
+# The CPM engine: openCPM, the canonical library (docs/RULES.md there). One pin, read by the server's pip and by the
+# in-browser build (frontend/scripts/opencpm-source.mjs), so both runtimes run the same engine. Standard library only.
+opencpm @ https://github.com/joaompfp/opencpm/archive/refs/tags/v0.3.0.tar.gz

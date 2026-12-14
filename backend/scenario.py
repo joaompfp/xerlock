@@ -22,8 +22,8 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Optional
 
-from backend import cpm
-from backend.worktime import ALL_HOURS, WorkCalendar
+from opencpm import p6 as cpm
+from opencpm.worktime import ALL_HOURS, WorkCalendar
 
 # Formats whose scheduling rules can be rebuilt from the served structure (see module
 # docstring). P6 XML is mapped onto the .xer tables before analysis, so it rebuilds
