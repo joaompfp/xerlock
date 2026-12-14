@@ -220,6 +220,10 @@ class _Engine:
         if p.status == COMPLETE:
             actual = p.act_end if finish_side else p.act_start
             if actual:
+                # An actual date after the data date holds nothing back: P6 does not let work it
+                # counts as done delay what follows it beyond the data date (docs/METHODOLOGY.md).
+                if self.dd and actual > self.dd:
+                    actual = self.dd
                 return max(self.lag_cal(l).add_working_hours(actual, l.lag_hrs), base)
         return self.lag_cal(l).add_working_hours(base, l.lag_hrs)
 

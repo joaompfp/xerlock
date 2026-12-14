@@ -255,8 +255,19 @@ computed):
   held date is what its successors see, which is how P6 keeps out-of-sequence completion
   from releasing successors early. The lag of a link from completed work counts from the
   activity's actual finish (or start); a lag already spent before the data date holds
-  nothing. SS lags from started work count from the early start, which P6 holds at the
-  data date, unless `sched_lag_early_start_flag` says to count from the actual start.
+  nothing. An actual date *after* the data date (a status date that was not moved on
+  after progress was entered) is treated as the data date: it holds nothing back beyond
+  it. On two real P6 exports whose engine-versus-stored differences were 99 of 564 and
+  243 of 542 activities, this one rule brought them to 3 and 9; ignoring the actual date
+  altogether did not (303 and 326). SS lags from started work count from the early start,
+  which P6 holds at the data date, unless `sched_lag_early_start_flag` says to count from
+  the actual start. **Open:** on those same two files the flag says "early start", yet
+  counting an SS lag from the actual start of the in-progress predecessor reproduces the
+  stored dates of the one link where it matters; it is one link in one project, so the
+  engine keeps the documented reading until a second file or an F9 in P6 settles it. What
+  still differs on those files is the backward pass of two activities and the early dates
+  of zero-duration ALAP milestones, which the engine places at the close of a working day
+  where P6 stores the next opening.
 - *Expected finish* (`expect_end_date`, when `sched_use_expect_end_flag` is on) replaces
   the early finish when it is later than the early start (unverified on real files).
 - *Level of effort* never drives. It starts with the earliest link from its predecessors

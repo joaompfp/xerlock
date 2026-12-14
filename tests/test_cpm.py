@@ -313,6 +313,18 @@ def test_completed_work_sits_on_the_data_date_and_lags_count_from_its_actual_fin
     assert run([earlier, task(2, 8)], [Link(1, 2, "PR_FS", 4)])[2].es == DD
 
 
+def test_a_completed_activity_with_an_actual_date_after_the_data_date_holds_nothing_back():
+    # Finished Wed 4th 16:00 but the data date is Mon 2nd: P6 releases the successors from the data date.
+    done = task(1, 0, status="TK_Complete", act_start=dt(2026, 2, 23, 8), act_end=dt(2026, 3, 4, 16))
+    d = run([done, task(2, 8)], [Link(1, 2)])
+    assert d[2].es == DD
+    # An in-progress successor likewise keeps its remaining start at the data date.
+    started = task(2, 16, status="TK_Active", act_start=dt(2026, 2, 25, 8))
+    assert run([done, started], [Link(1, 2)])[2].es == DD
+    # A lag still counts from the data date, the latest the actual date can be.
+    assert run([done, task(2, 8)], [Link(1, 2, "PR_FS", 8)])[2].es == dt(2026, 3, 3, 8)
+
+
 def test_retained_logic_holds_successors_of_completed_out_of_sequence_work():
     # 1 is unfinished, 2 completed before it: 2's early date waits for 1 and so does 3.
     done = task(2, 0, status="TK_Complete", act_start=dt(2026, 2, 23, 8), act_end=dt(2026, 2, 27, 16))
