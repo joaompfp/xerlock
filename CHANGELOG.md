@@ -4,6 +4,13 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.44.1] - 2026-12-14
+
+### Changed
+- openCPM 0.8.0: the native document (`opencpm.model`, XERlock#139 section 2): every project, WBS element, activity,
+  relationship and calendar with a UUID of its own, the file's keys kept as provenance. Nothing in XERlock reads it
+  yet, so no figure changes; it ships in the browser bundle too, ready for the editing work that builds on it.
+
 ## [1.44.0] - 2026-12-14
 
 ### Added
