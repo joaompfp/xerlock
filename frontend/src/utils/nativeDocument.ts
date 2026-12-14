@@ -53,8 +53,9 @@ function byCode(summary: DocSummary, code: string, what: string): { id: string; 
 
 /** The operations a form stands for, or the problem that stops it. Hours are working hours on the activity's calendar. */
 export function buildOperations(form: DocForm, f: DocFields, summary: DocSummary): Built {
-  const need = (v: number | null, what: string): string | null =>
-    v === null || Number.isNaN(v) || v < 0 ? `${what} is a number of hours, zero or more.` : null
+  // A cleared number input is '' at runtime (v-model.number), not null: only a finite number passes.
+  const need = (v: unknown, what: string): string | null =>
+    typeof v !== 'number' || !Number.isFinite(v) || v < 0 ? `${what} is a number of hours, zero or more.` : null
   if (form === 'add_activity') {
     if (!f.code.trim()) return { ok: false, problem: 'An activity needs a code.' }
     const bad = need(f.hrs, 'The duration')
@@ -86,7 +87,9 @@ export function buildOperations(form: DocForm, f: DocFields, summary: DocSummary
     return rel ? { ok: true, operations: [{ op: 'unlink', relationship: rel.id }] }
       : { ok: false, problem: `${f.pred.trim()} and ${f.succ.trim()} are not linked.` }
   }
-  return { ok: true, operations: [{ op: 'link', pred: p.id, succ: s.id, type: f.type || 'PR_FS', lag_hrs: f.lag ?? 0 }] }
+  const blank = (f.lag as unknown) === null || (f.lag as unknown) === ''
+  if (!blank && (typeof f.lag !== 'number' || !Number.isFinite(f.lag))) return { ok: false, problem: 'The lag is a number of hours.' }
+  return { ok: true, operations: [{ op: 'link', pred: p.id, succ: s.id, type: f.type || 'PR_FS', lag_hrs: blank ? 0 : f.lag }] }
 }
 
 /** One log entry in words, by the codes the document had when it was read. */

@@ -28,6 +28,13 @@ describe('the operations a form stands for', () => {
     expect(a.ok && a.operations.map(o => o.field)).toEqual(['remain_drtn_hr_cnt', 'target_drtn_hr_cnt'])
     expect(b.ok && b.operations.map(o => o.field)).toEqual(['remain_drtn_hr_cnt'])
   })
+  it('treats a cleared number input as missing, not as an empty duration', () => {
+    const blank = '' as unknown as number
+    expect(buildOperations('duration', f({ code: 'A', hrs: blank }), summary)).toMatchObject({ ok: false })
+    expect(buildOperations('add_activity', f({ code: 'N', hrs: blank }), summary)).toMatchObject({ ok: false })
+    expect(buildOperations('link', f({ pred: 'A', succ: 'B', lag: blank }), summary)).toMatchObject({ ok: true, operations: [{ lag_hrs: 0 }] })
+    expect(buildOperations('link', f({ pred: 'B', succ: 'A', lag: 'x' as unknown as number }), summary)).toMatchObject({ ok: false })
+  })
   it('links by id, and unlinks the relationship that exists', () => {
     expect(buildOperations('link', f({ pred: 'B', succ: 'A', lag: 4 }), summary))
       .toEqual({ ok: true, operations: [{ op: 'link', pred: 'u2', succ: 'u1', type: 'PR_FS', lag_hrs: 4 }] })
