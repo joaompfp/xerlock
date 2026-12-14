@@ -53,27 +53,36 @@ export default defineComponent({
   },
   emits: { jump: (_taskId: number) => true },
   data() {
-    return { running: false, error: '', result: null as ActivityStatsResult | null }
+    return { running: false, error: '', result: null as ActivityStatsResult | null, runId: 0 }
   },
   computed: {
     shown(): ActivityStatsResult['activities'] { return (this.result?.activities || []).slice(0, 40) },
   },
   watch: {
     // A new file or settings make the old figures describe something else.
-    data() { this.result = null },
-    settings: { deep: true, handler() { this.result = null } },
+    data() { this.discard() },
+    settings: { deep: true, handler() { this.discard() } },
   },
   methods: {
     formatDate,
+    /** Settings or the file changed: what is shown, and anything still running, describes something else. */
+    discard() {
+      this.runId++
+      this.result = null
+      this.error = ''
+      this.running = false
+    },
     async run() {
+      const id = ++this.runId
       this.running = true
       this.error = ''
       try {
-        this.result = await runActivityStats(this.data, { ...this.settings, iterations: 100 })
+        const r = await runActivityStats(this.data, { ...this.settings, iterations: 100 })
+        if (id === this.runId) this.result = r
       } catch (e) {
-        this.error = e instanceof Error ? e.message : String(e)
+        if (id === this.runId) this.error = e instanceof Error ? e.message : String(e)
       } finally {
-        this.running = false
+        if (id === this.runId) this.running = false
       }
     },
   },
