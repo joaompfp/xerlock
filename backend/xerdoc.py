@@ -142,10 +142,14 @@ class XerDoc:
         vals = row["values"]
         return vals[i].decode("utf-8", "replace") if i < len(vals) else ""
 
+    def live_rows(self, table: str) -> list:
+        """The table's rows as the batch stands: those an earlier edit deleted are gone, those it added are there."""
+        return [r for r in self.table(table)["row_list"] if r["line"] not in self._deleted]
+
     def rows_where(self, table: str, field: str, value) -> list:
         i = self.field_index(table, field)
         want = str(value)
-        return [r for r in self.table(table)["row_list"] if self.value(r, i) == want]
+        return [r for r in self.live_rows(table) if self.value(r, i) == want]
 
     def one_row(self, table: str, field: str, value, what: str) -> dict:
         rows = self.rows_where(table, field, value)

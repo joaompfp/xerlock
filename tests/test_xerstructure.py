@@ -178,3 +178,43 @@ def test_a_later_edit_can_name_an_inserted_activity_by_its_code():
     assert "A999" in payload["journal"][1]["detail"]
     with pytest.raises(EditRefused, match="must be an activity id"):
         run(xer_text(), [{"op": "add_link", "pred": 2, "succ": "A999"}])
+
+
+# ── Review findings: what an earlier edit removed is gone for the later ones ──
+
+def test_an_activity_deleted_earlier_in_the_batch_cannot_be_linked_to_later():
+    with pytest.raises(EditRefused, match="is not in this file"):
+        run(chain(), [{"op": "delete_activity", "task_id": 2, "drop_links": True},
+                      {"op": "add_link", "pred": 1, "succ": 2}])
+
+
+def test_nor_renamed_nor_given_a_note_nor_deleted_twice():
+    for later in ({"op": "set_name", "task_id": 2, "name": "x"}, {"op": "delete_activity", "task_id": 2, "drop_links": True}):
+        with pytest.raises(EditRefused, match="is not in this file"):
+            run(chain(), [{"op": "delete_activity", "task_id": 2, "drop_links": True}, later])
+
+
+def test_a_code_freed_by_a_delete_can_be_inserted_again_in_the_same_batch():
+    payload, derived = run(chain(), [{"op": "delete_activity", "task_id": 2, "drop_links": True},
+                                     {"op": "insert_activity", "code": "A110", "name": "Again", "days": 1}])
+    assert any("A110" in l and "Again" in l for l in lines(derived))
+
+
+def test_an_existing_weaker_join_is_not_mistaken_for_the_one_the_dissolve_needs():
+    raw = xer_text(tasks=[task_row(1, "A100", "S"), task_row(2, "A110", "M"), task_row(3, "A120", "E")],
+                   links=[link_row(1, 2, n=1), link_row(2, 3, n=2), link_row(1, 3, ltype="PR_SS", n=3)])
+    with pytest.raises(EditRefused, match="not finish to start"):
+        run(raw, [{"op": "dissolve_activity", "task_id": 2}])
+
+
+def test_an_existing_stronger_join_is_kept():
+    raw = xer_text(tasks=[task_row(1, "A100", "S"), task_row(2, "A110", "M"), task_row(3, "A120", "E")],
+                   links=[link_row(1, 2, n=1), link_row(2, 3, n=2), link_row(1, 3, lag="16", n=3)])
+    payload, _ = run(raw, [{"op": "dissolve_activity", "task_id": 2}])
+    assert "already linked: A100 -> A120" in payload["journal"][0]["detail"]
+
+
+def test_a_wbs_element_of_another_project_is_refused():
+    raw = xer_text().replace(b"%R\t10\t1\tT\tTest project\tY", b"%R\t10\t1\tT\tTest project\tY\r\n%R\t20\t2\tU\tOther project\tY", 1)
+    with pytest.raises(EditRefused, match="belongs to another project"):
+        run(raw, [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1, "wbs_id": 20}])

@@ -85,11 +85,11 @@ def insert_activity(doc: XerDoc, edit: dict, where: str, entry: _Entry) -> None:
     proj = _project_row(doc, edit.get("proj_id") if edit.get("proj_id") is None else _int_id(edit.get("proj_id"), f"{where}: the project"), where)
     proj_id = doc.integer_field("PROJECT", "proj_id", proj)
     if any(doc.value(r, doc.field_index("TASK", "task_code")) == code and doc.integer_field("TASK", "proj_id", r) == proj_id
-           for r in doc.table("TASK")["row_list"]):
+           for r in doc.live_rows("TASK")):
         raise EditRefused(f"{where}: the activity code {code!r} is already used in this project.")
 
     # The template: an activity of this project that has not started, whose row flags the new one takes.
-    template = next((r for r in doc.table("TASK")["row_list"]
+    template = next((r for r in doc.live_rows("TASK")
                      if doc.integer_field("TASK", "proj_id", r) == proj_id
                      and doc.value(r, doc.field_index("TASK", "status_code")) == "TK_NotStart"
                      and doc.value(r, doc.field_index("TASK", "task_type")) == "TT_Task"), None)
@@ -100,15 +100,20 @@ def insert_activity(doc: XerDoc, edit: dict, where: str, entry: _Entry) -> None:
     defaults: list = []
     wbs = edit.get("wbs_id")
     if wbs in (None, ""):
-        roots = [r for r in doc.table("PROJWBS")["row_list"]
+        roots = [r for r in doc.live_rows("PROJWBS")
                  if doc.integer_field("PROJWBS", "proj_id", r) == proj_id
                  and doc.value(r, doc.field_index("PROJWBS", "proj_node_flag")) == "Y"] if doc.has("PROJWBS") else []
         if len(roots) != 1:
             raise EditRefused(f"{where}: name the WBS element with 'wbs_id'; the project root cannot be told apart.")
         wbs = doc.integer_field("PROJWBS", "wbs_id", roots[0])
         defaults.append("WBS (the project root)")
-    elif not doc.has("PROJWBS") or not doc.rows_where("PROJWBS", "wbs_id", _int_id(wbs, f"{where}: the WBS")):
-        raise EditRefused(f"{where}: WBS element {wbs} is not in this file.")
+    else:
+        found = doc.rows_where("PROJWBS", "wbs_id", _int_id(wbs, f"{where}: the WBS")) if doc.has("PROJWBS") else []
+        if not found:
+            raise EditRefused(f"{where}: WBS element {wbs} is not in this file.")
+        if doc.integer_field("PROJWBS", "proj_id", found[0]) != proj_id:
+            raise EditRefused(f"{where}: WBS element {wbs} belongs to another project; the activity would sit outside "
+                              "its own project's WBS tree.")
     cal = edit.get("clndr_id")
     if cal in (None, ""):
         cal = doc.value(proj, doc.field_index("PROJECT", "clndr_id")).strip() if "clndr_id" in doc.table("PROJECT")["fields"] else ""
@@ -229,7 +234,13 @@ def dissolve_activity(doc: XerDoc, edit: dict, where: str, entry: _Entry) -> Non
     joined, kept = [], []
     for a, b in pairs:
         pa, pb = _task_row(doc, a, where), _task_row(doc, b, where)
-        if _existing_link(doc, b, a):
+        existing = _existing_link(doc, b, a)
+        if existing is not None:
+            lag = doc.value(existing, doc.field_index("TASKPRED", "lag_hr_cnt")).strip()
+            if doc.value(existing, doc.field_index("TASKPRED", "pred_type")) != "PR_FS" or float(lag or 0) < 0:
+                raise EditRefused(f"{where}: {_code(doc, pa)} already links to {_code(doc, pb)}, but not finish to start with a "
+                                  "non-negative lag, so it does not hold the logic that passes through "
+                                  f"{code}. Change that relationship first.")
             kept.append(f"{_code(doc, pa)} -> {_code(doc, pb)}")
             continue
         doc.add_row("TASKPRED", {
