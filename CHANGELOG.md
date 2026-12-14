@@ -4,6 +4,20 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.44.0] - 2026-12-14
+
+### Added
+- **Insert, delete and dissolve activities** in a working copy (XERlock#139, Phase A), transactional like every other
+  edit: one refusal, no file. *Insert* adds an activity from a code, a name and a duration; the WBS element and the
+  calendar come from the project's own defaults unless named, the row settings from a not-started activity of the same
+  project, and the journal says which were defaults. It has no dates until the copy is recalculated, and a relationship
+  added after it in the same batch can name it by its code. *Delete* removes only an activity that has not started (its
+  actuals would be lost), and only with its relationships when `drop_links` says so. *Dissolve* removes an activity and
+  joins each predecessor to each successor; it is allowed only when every relationship around it is finish to start with
+  no lag, and anything else is refused by name rather than approximated. Rows elsewhere in the file that point at the
+  activity (resource assignments and so on) make a delete or dissolve refuse, naming the table and the count.
+  Checked on a real export: insert, link and recalculate read back with 0 differences.
+
 ## [1.43.1] - 2026-12-14
 
 ### Changed

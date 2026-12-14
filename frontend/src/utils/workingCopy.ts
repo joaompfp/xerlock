@@ -16,6 +16,10 @@ export type WorkingCopyOp =
   | 'add_link'
   | 'remove_link'
   | 'set_note'
+  /** Structural edits (XERlock#139 Phase A): the writer's backend/xerstructure.py. */
+  | 'insert_activity'
+  | 'delete_activity'
+  | 'dissolve_activity'
   /** On its own: every date, float and longest-path flag rewritten from XERlock's engine (issue #102, phase 2). */
   | 'reschedule'
   /** Progress edits (issue #102, phase 3): the writer's backend/xerprogress.py. */
@@ -28,10 +32,15 @@ export type WorkingCopyOp =
 export interface WorkingCopyEdit {
   op: WorkingCopyOp
   task_id?: number
+  /** A new activity's code (insert_activity). */
+  code?: string
+  /** delete_activity: also remove the activity's relationships, which opens the logic around it. */
+  drop_links?: boolean
   name?: string
   days?: number
-  pred?: number
-  succ?: number
+  /** An activity id, or the code of one inserted earlier in the same batch. */
+  pred?: number | string
+  succ?: number | string
   type?: string
   lag_days?: number
   text?: string

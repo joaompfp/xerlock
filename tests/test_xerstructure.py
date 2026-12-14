@@ -1,0 +1,180 @@
+"""Insert, delete and dissolve an activity in a working copy: the rows added or removed are exactly the ones the journal
+names, and everything this cannot carry without leaving the file inconsistent is refused by name, writing no file."""
+
+import pytest
+
+from backend.xerwrite import EditRefused
+from tests.test_xerwrite import link_row, run, source_lines, task_row, xer_text
+
+
+def chain(*, status_b="TK_NotStart"):
+    """1 -> 2 -> 3, finish-to-start, no lag; the middle activity is the one the tests remove."""
+    return xer_text(tasks=[
+        task_row(1, "A100", "Start", remain="80"),
+        task_row(2, "A110", "Middle", remain="40", status=status_b),
+        task_row(3, "A120", "End", remain="80"),
+    ], links=[link_row(1, 2, n=1), link_row(2, 3, n=2)])
+
+
+def lines(derived):
+    return [l.decode("utf-8").rstrip("\r") for l in source_lines(derived)]
+
+
+# ── insert ────────────────────────────────────────────────────────────────────
+
+def test_an_inserted_activity_is_one_new_task_row_and_names_what_was_defaulted():
+    raw = xer_text()
+    payload, derived = run(raw, [{"op": "insert_activity", "code": "A999", "name": "Commissioning", "days": 5}])
+    new = [l for l in lines(derived) if "A999" in l]
+    assert len(new) == 1 and "Commissioning" in new[0]
+    detail = payload["journal"][0]["detail"]
+    assert "inserted A999" in detail and "5 d at 8 h/day" in detail
+    assert "WBS (the project root)" in detail and "calendar (the project's default)" in detail
+    assert "no dates until" in detail and "row settings from A100" in detail
+    # Only an added row: every source line survives byte for byte.
+    assert len(lines(derived)) == len(lines(raw)) + 1
+    row = dict(zip(["task_id", "proj_id", "wbs_id", "clndr_id"], new[0].split("\t")[1:5]))
+    assert row == {"task_id": "4", "proj_id": "1", "wbs_id": "10", "clndr_id": "100"}
+
+
+def test_the_new_row_carries_hours_status_type_and_no_dates():
+    _, derived = run(xer_text(), [{"op": "insert_activity", "code": "A999", "name": "N", "days": 2}])
+    from backend.xerdoc import XerDoc
+    d = XerDoc(derived)
+    row = d.rows_where("TASK", "task_code", "A999")[0]
+    v = lambda f: d.value(row, d.field_index("TASK", f))  # noqa: E731
+    assert (v("status_code"), v("task_type"), v("remain_drtn_hr_cnt"), v("target_drtn_hr_cnt")) == ("TK_NotStart", "TT_Task", "16", "16")
+    assert v("early_start_date") == v("early_end_date") == v("act_start_date") == "" and v("guid")
+    assert v("duration_type") == "DT_FixedDrtn"            # copied from A100, not invented
+
+
+def test_an_inserted_activity_can_be_linked_in_the_same_batch():
+    payload, derived = run(xer_text(), [
+        {"op": "insert_activity", "code": "A999", "name": "N", "days": 1},
+        {"op": "add_link", "pred": 2, "succ": 4},
+    ])
+    assert any(l.startswith("%R\t") and l.split("\t")[2:4] == ["4", "2"] for l in lines(derived) if "PR_FS" in l)
+
+
+@pytest.mark.parametrize("edit, message", [
+    ({"code": "", "name": "x", "days": 1}, "needs a 'code' and a 'name'"),
+    ({"code": "A100", "name": "x", "days": 1}, "already used"),
+    ({"code": "B1", "name": "x"}, "'days' is required"),
+    ({"code": "B1", "name": "x", "days": -1}, "cannot be negative"),
+    ({"code": "B1", "name": "x", "days": 2, "type": "start_milestone"}, "milestone has none"),
+    ({"code": "B1", "name": "x", "days": 1, "type": "wbs"}, "type must be one of"),
+    ({"code": "B1", "name": "x", "days": 1, "wbs_id": 99}, "WBS element 99 is not in this file"),
+    ({"code": "B1", "name": "x", "days": 1, "clndr_id": 99}, "calendar 99 is not in this file"),
+])
+def test_an_insert_that_invents_or_breaks_something_is_refused_by_name(edit, message):
+    with pytest.raises(EditRefused, match=message):
+        run(xer_text(), [{"op": "insert_activity", **edit}])
+
+
+def test_a_project_with_no_not_started_task_gives_nothing_to_copy_row_settings_from():
+    only_done = xer_text(tasks=[task_row(1, "A100", "Done", status="TK_Complete", remain="0")], links=[])
+    with pytest.raises(EditRefused, match="nothing is invented"):
+        run(only_done, [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1}])
+
+
+# ── delete ────────────────────────────────────────────────────────────────────
+
+def test_deleting_removes_the_row_and_its_relationships_when_told_to_drop_them():
+    raw = chain()
+    payload, derived = run(raw, [{"op": "delete_activity", "task_id": 2, "drop_links": True}])
+    assert not any("A110" in l for l in lines(derived))
+    assert len(lines(derived)) == len(lines(raw)) - 3          # the task and both links
+    assert "deleted A110 with 1 predecessor and 1 successor" in payload["journal"][0]["detail"]
+
+
+def test_deleting_an_activity_with_logic_needs_drop_links_to_say_so():
+    with pytest.raises(EditRefused, match="drop_links"):
+        run(chain(), [{"op": "delete_activity", "task_id": 2}])
+
+
+def test_an_activity_that_has_started_cannot_be_removed():
+    with pytest.raises(EditRefused, match="has started"):
+        run(chain(status_b="TK_Active"), [{"op": "delete_activity", "task_id": 2, "drop_links": True}])
+    with pytest.raises(EditRefused, match="has started"):
+        run(chain(status_b="TK_Active"), [{"op": "dissolve_activity", "task_id": 2}])
+
+
+def test_rows_elsewhere_that_point_at_the_activity_are_named_not_orphaned():
+    from backend.xerdoc import XerDoc
+    raw = chain().replace(b"%T\tPROJECT", b"%T\tTASKRSRC\r\n%F\ttaskrsrc_id\ttask_id\r\n%R\t1\t2\r\n%T\tPROJECT", 1)
+    assert XerDoc(raw).has("TASKRSRC")
+    with pytest.raises(EditRefused, match=r"1 row\(s\) in TASKRSRC"):
+        run(raw, [{"op": "delete_activity", "task_id": 2, "drop_links": True}])
+
+
+# ── dissolve ──────────────────────────────────────────────────────────────────
+
+def test_dissolving_joins_the_predecessor_to_the_successor():
+    raw = chain()
+    payload, derived = run(raw, [{"op": "dissolve_activity", "task_id": 2}])
+    out = lines(derived)
+    assert not any("A110" in l for l in out)
+    joined = [l for l in out if l.startswith("%R") and "PR_FS" in l]
+    assert len(joined) == 1 and joined[0].split("\t")[2:4] == ["3", "1"]          # succ 3, pred 1
+    assert "dissolved A110: joined A100 -> A120" in payload["journal"][0]["detail"]
+
+
+def test_a_join_that_already_exists_is_kept_not_duplicated():
+    raw = xer_text(tasks=[task_row(1, "A100", "S"), task_row(2, "A110", "M"), task_row(3, "A120", "E")],
+                   links=[link_row(1, 2, n=1), link_row(2, 3, n=2), link_row(1, 3, n=3)])
+    payload, derived = run(raw, [{"op": "dissolve_activity", "task_id": 2}])
+    assert "already linked: A100 -> A120" in payload["journal"][0]["detail"]
+    assert sum(1 for l in lines(derived) if l.startswith("%R") and l.split("\t")[2:4] == ["3", "1"]) == 1
+
+
+@pytest.mark.parametrize("links, message", [
+    ([link_row(1, 2, ltype="PR_SS", n=1), link_row(2, 3, n=2)], "not finish-to-start with no lag"),
+    ([link_row(1, 2, lag="16", n=1), link_row(2, 3, n=2)], "not finish-to-start with no lag"),
+    ([link_row(2, 3, n=1)], "nothing to join through it"),
+])
+def test_a_dissolve_that_would_change_the_logic_is_refused_not_approximated(links, message):
+    raw = xer_text(tasks=[task_row(1, "A100", "S"), task_row(2, "A110", "M"), task_row(3, "A120", "E")], links=links)
+    with pytest.raises(EditRefused, match=message):
+        run(raw, [{"op": "dissolve_activity", "task_id": 2}])
+
+
+def test_a_refused_batch_writes_nothing():
+    with pytest.raises(EditRefused):
+        run(chain(), [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1},
+                      {"op": "delete_activity", "task_id": 2}])
+
+
+# ── With the rest of the working copy, on a real-shaped file ──────────────────
+
+def test_an_inserted_activity_can_be_linked_and_given_dates_by_the_rescheduled_copy():
+    """The sample, a file the engine reproduces exactly: insert an activity, hang it after another and reschedule. The
+    copy must read back as the engine's own dates for every activity, the new one included."""
+    from pathlib import Path
+    from backend.schedule import parse_schedule
+    raw = (Path(__file__).resolve().parent.parent / "examples" / "sample-schedule.xer").read_bytes()
+    base = parse_schedule(str(Path(__file__).resolve().parent.parent / "examples" / "sample-schedule.xer"))
+    pred = next(a for a in base["activities"] if a["status"] == "TK_NotStart" and a["successors"])
+    new_id = max(a["task_id"] for a in base["activities"]) + 1
+    payload, derived = run(raw, [
+        {"op": "insert_activity", "code": "ZZ-NEW", "name": "Inserted", "days": 3},
+        {"op": "add_link", "pred": pred["task_id"], "succ": new_id},
+        {"op": "reschedule"},
+    ], project={"proj_id": base["project"]["proj_id"], "name": "sample"})
+    assert payload["manifest"]["rescheduled"]["round_trip"]["differing"] == 0
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".xer") as f:
+        f.write(derived)
+        f.flush()
+        after = parse_schedule(f.name)
+    new = next(a for a in after["activities"] if a["task_code"] == "ZZ-NEW")
+    assert new["early_start"] and new["early_end"] and after["project"]["recalculation"]["differing"] == 0
+
+
+def test_a_later_edit_can_name_an_inserted_activity_by_its_code():
+    payload, derived = run(xer_text(), [
+        {"op": "insert_activity", "code": "A999", "name": "N", "days": 1},
+        {"op": "add_link", "pred": 2, "succ": "A999"},
+    ])
+    assert "A999" in payload["journal"][1]["detail"]
+    with pytest.raises(EditRefused, match="must be an activity id"):
+        run(xer_text(), [{"op": "add_link", "pred": 2, "succ": "A999"}])

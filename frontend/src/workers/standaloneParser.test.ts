@@ -45,6 +45,7 @@ describe('standalone parser (Pyodide)', () => {
     py.FS.writeFile('/tmp/source.xer', readFileSync(`${repo}examples/sample-schedule.xer`))
     py.FS.writeFile('/tmp/edits.json', JSON.stringify([
       { op: 'set_name', task_id: 1, name: 'Renamed in the browser' },
+      { op: 'insert_activity', code: 'ZZ-BROWSER', name: 'Inserted in the browser', days: 2 },
     ]))
     const json = py.runPython(
       "import json\nfrom backend.xerwrite import build\n"
@@ -57,11 +58,13 @@ describe('standalone parser (Pyodide)', () => {
     expect(out.schema).toBe('xerlock.workingcopy/1')
     expect(out.journal[0].detail).toContain('Renamed in the browser')
     expect(out.summary.lines_replaced).toBe(1)
+    expect(out.summary.lines_added).toBe(1)
+    expect(out.journal[1].detail).toContain('inserted ZZ-BROWSER')
     const after = py.FS.readFile('/tmp/out.xer') as Uint8Array
     expect(after.byteLength).toBeGreaterThan(0)
     // Only one line was rewritten: the file keeps the source's line count.
     const count = (b: Uint8Array) => new TextDecoder().decode(b).split('\n').length
-    expect(count(after)).toBe(count(readFileSync(`${repo}examples/sample-schedule.xer`)))
+    expect(count(after)).toBe(count(readFileSync(`${repo}examples/sample-schedule.xer`)) + 1)
     // The file it wrote parses back through the reader in the same runtime.
     py.FS.writeFile('/tmp/check.xer', after)
     const check = py.runPython(
