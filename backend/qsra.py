@@ -25,6 +25,7 @@ from typing import Optional
 from opencpm import p6 as cpm
 from backend import scenario
 from backend.scenario import NotSupported, _dt, _iso
+from opencpm.montecarlo import percentile, triangular
 from opencpm.worktime import ALL_HOURS
 
 DEFAULT_ITERATIONS = 200
@@ -40,28 +41,9 @@ DEFAULT_TORNADO_TOP = 12
 HISTOGRAM_BINS = 20
 
 
-def _triangular(rng: random.Random, low: float, mode: float, high: float) -> float:
-    """Inverse-CDF sample from a triangular distribution, deterministic under the seed."""
-    if high <= low:
-        return low
-    u = rng.random()
-    c = (mode - low) / (high - low)
-    if u < c:
-        return low + math.sqrt(u * (high - low) * (mode - low))
-    return high - math.sqrt((1 - u) * (high - low) * (high - mode))
-
-
-def _percentile(values: list[datetime], p: float) -> datetime:
-    """Linear interpolation between order statistics (the R-7 / numpy default), on the
-    timestamps' own clock. With 200 iterations the difference between conventions is
-    smaller than the precision a reviewer should read into them. Needs at least one value (a run
-    has at least 50 iterations)."""
-    ordered = sorted(values)
-    k = (len(ordered) - 1) * p
-    lo, hi = math.floor(k), math.ceil(k)
-    if lo == hi:
-        return ordered[int(k)]
-    return ordered[lo] + (ordered[hi] - ordered[lo]) * (k - lo)
+# One definition of the sampling and the percentile, shared with openCPM's per-activity statistics.
+_triangular = triangular
+_percentile = percentile
 
 
 def _share_at_or_before(values: list, target: datetime) -> float:

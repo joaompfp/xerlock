@@ -687,12 +687,14 @@ def _plan_from(doc: "XerDoc", project: dict, version: str) -> dict:
     from backend.scenario import NotSupported
     from backend.schedule import parse_schedule
 
-    if doc.has("TASKPRED") and "float_path" in doc.table("TASKPRED")["fields"]:
-        i = doc.field_index("TASKPRED", "float_path")
-        if any(doc.value(r, i).strip() for r in doc.table("TASKPRED")["row_list"]):
-            raise EditRefused(
-                "This file has float path numbers stored on its relationships (multiple float path calculation). "
-                "A rescheduled copy would have to carry them, and XERlock cannot write them, so it is not written.")
+    # Where the engine's `float_path_data` looks too: the numbers may sit on the activities or on the relationships.
+    for table, where in (("TASK", "activities"), ("TASKPRED", "relationships")):
+        if doc.has(table) and "float_path" in doc.table(table)["fields"]:
+            i = doc.field_index(table, "float_path")
+            if any(doc.value(r, i).strip() for r in doc.table(table)["row_list"]):
+                raise EditRefused(
+                    f"This file has float path numbers stored on its {where} (multiple float path calculation). "
+                    "A rescheduled copy would have to carry them, and XERlock cannot write them, so it is not written.")
     fd, path = tempfile.mkstemp(suffix=".xer")
     try:
         with os.fdopen(fd, "wb") as fh:

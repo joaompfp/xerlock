@@ -4,6 +4,19 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.42.0] - 2026-12-14
+
+### Changed
+- openCPM 0.7.0: **settings the engine ignored or assumed are now named in the recalculation's notes** instead of
+  defaulted in silence: the option to anchor float on the project's Must Finish By date (modelled when on, which every
+  export compared has; warned when off, since no export with it off has been compared), a float type or lag calendar
+  value the engine does not know, and a setting the file does not state (float type, relationship lag calendar,
+  progress mode). No date changes: 3 of 564, 9 of 542 and 106 of 4,217 activities still differ on the known exports.
+- XERlock's P6 XML reader takes its element-to-table mapping from openCPM instead of keeping a second copy; the risk
+  simulation samples and takes percentiles with openCPM's functions (a seeded run gives the same figures as before).
+- A rescheduled copy is also refused when float path numbers are stored on the activities, not only on the
+  relationships, as the engine's own check already looked at both.
+
 ## [1.41.0] - 2026-12-14
 
 ### Added

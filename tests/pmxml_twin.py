@@ -8,7 +8,7 @@ the .xer reader on the same schedule, and MPXJ's reading of the twin against the
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from backend.pmxml import CONSTRAINT, CRITICAL_PATH, LAG_CALENDAR, PCT_TYPE, REL_TYPE, STATUS, TASK_TYPE, WEEKDAY
+from opencpm.pmxml import CONSTRAINT, CRITICAL_PATH, LAG_CALENDAR, PCT_TYPE, REL_TYPE, STATUS, TASK_TYPE, WEEKDAY
 from backend.xer import parse_calendar_data, parse_raw_tables, table_records
 
 NS = "http://xmlns.oracle.com/Primavera/P6/V23.12/API/BusinessObjects"
