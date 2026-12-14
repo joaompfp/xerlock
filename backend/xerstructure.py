@@ -82,6 +82,9 @@ def insert_activity(doc: XerDoc, edit: dict, where: str, entry: _Entry) -> None:
     if days < 0 or (kind != "task" and days != 0):
         raise EditRefused(f"{where}: a duration cannot be negative, and a milestone has none.")
 
+    if code in doc.inserted:
+        raise EditRefused(f"{where}: this batch already inserted an activity coded {code!r}. Later edits name an inserted "
+                          "activity by its code, so two would be ambiguous (even in different projects); use another code.")
     proj = _project_row(doc, edit.get("proj_id") if edit.get("proj_id") is None else _int_id(edit.get("proj_id"), f"{where}: the project"), where)
     proj_id = doc.integer_field("PROJECT", "proj_id", proj)
     if any(doc.value(r, doc.field_index("TASK", "task_code")) == code and doc.integer_field("TASK", "proj_id", r) == proj_id

@@ -307,3 +307,14 @@ def test_the_journal_reads_a_cp1252_name_as_it_is_written():
     assert "Café name" in payload["journal"][0]["detail"]
     with pytest.raises(EditRefused, match="already called that"):
         run(_cp1252(), [{"op": "set_name", "task_id": 1, "name": "Café name"}])
+
+
+# ── Round five: a code names one inserted activity in a batch ─────────────────
+
+def test_the_same_code_cannot_be_inserted_twice_in_one_batch_even_in_two_projects():
+    two = xer_text().replace(b"%R\t1\tT\t.\t", b"%R\t2\tU\t.\t1\t100\t2026-11-16 08:00\t\t\tg2\tY\r\n%R\t1\tT\t.\t", 1)
+    two = two.replace(b"%R\t10\t1\tT\tTest project\tY", b"%R\t10\t1\tT\tTest project\tY\r\n%R\t20\t2\tU\tOther\tY", 1)
+    two = two.replace(b"%R\t1\t1\t10\t100", b"%R\t1\t1\t10\t100", 1)
+    with pytest.raises(EditRefused, match="already inserted an activity coded 'NEW'"):
+        run(two, [{"op": "insert_activity", "proj_id": 1, "code": "NEW", "name": "a", "days": 1},
+                  {"op": "insert_activity", "proj_id": 2, "code": "NEW", "name": "b", "days": 1}])
