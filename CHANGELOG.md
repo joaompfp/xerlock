@@ -4,6 +4,17 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.36.0] - 2026-12-14
+
+### Changed
+- **The CPM engine is now the openCPM library, not a copy.** `cpm.py`, `cpm_core.py`, `cpm_msp.py` and `worktime.py`
+  are gone from `backend/`; XERlock imports openCPM 0.3.0, pinned in one line of `requirements.txt`. The server installs
+  it with pip and the in-browser build fetches the same tag, so both runtimes run one engine and the two cannot drift.
+  No rule changed: the test suite, the Pyodide parse and the round trip pass, and the activities that disagree with the
+  stored dates on the known exports are unchanged (3 of 564, 9 of 542, 106 of 4,217). The engine's own tests moved to
+  openCPM with it.
+- README: thirteen views (it said nine), and the Risk simulation's basis described as it is since 1.33.0.
+
 ## [1.35.0] - 2026-12-14
 
 ### Fixed

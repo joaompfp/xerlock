@@ -47,7 +47,7 @@ reproduced every stored date and float: 0 differences on each file.
   resets the early dates of completed work to the data date, so early dates alone would
   collapse finished work onto the data date.
 - **Working time.** Every comparison of two dates that stands for a duration, lag or float
-  is measured in working hours on a P6 calendar (`backend/worktime.py`), never in clock
+  is measured in working hours on a P6 calendar (`opencpm/worktime.py`), never in clock
   time. Calendars are decoded from `CALENDAR.clndr_data`: weekly work periods plus dated
   exceptions (holidays, and worked days that would otherwise be non-working).
 
@@ -187,7 +187,7 @@ profile kept in a repository diffs readably between revisions.
 
 ## Recalculation
 
-`backend/cpm.py` is a CPM engine that reschedules the project from the file's own logic,
+`opencpm/p6.py` is a CPM engine that reschedules the project from the file's own logic,
 remaining durations, calendars, constraints, progress and scheduling options, the way P6
 does. `backend/recalc.py` feeds it the raw tables and compares the result with what P6
 stored. **P6 is the oracle**: a rule is in the engine because real exports show P6
@@ -555,8 +555,8 @@ refused with MPXJ's message.
 
 ## Recalculation of Microsoft Project files
 
-`backend/cpm_msp.py` is a second CPM engine, with Microsoft Project's rules, on the same
-format-free core as the P6 one (`backend/cpm_core.py`: result and link types, ordering,
+`opencpm/msp.py` is a second CPM engine, with Microsoft Project's rules, on the same
+format-free core as the P6 one (`opencpm/core.py`: result and link types, ordering,
 the comparison, the Critical Path Test). `backend/recalc_msp.py` builds its input from the
 MSPDI elements, decides what must be refused, runs it and compares the result with the
 `Start`, `Finish`, `LateStart`, `LateFinish`, `TotalSlack` and `FreeSlack` Project stored,

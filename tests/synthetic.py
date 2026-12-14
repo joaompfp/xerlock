@@ -104,7 +104,8 @@ def consistent_xer(activities: int = 8000, seed: int = 1) -> str:
     tools accept it (they refuse a file whose stored dates they cannot recompute)."""
     import tempfile
 
-    from backend import cpm, scenario
+    from opencpm import p6 as cpm
+    from backend import scenario
     from backend.main import parse_xer
 
     with tempfile.TemporaryDirectory() as tmp:

@@ -7,15 +7,16 @@ play.
 
 This is the only module that knows both the MSPDI element names and cpm_msp's data
 types, as recalc.py is for the .xer tables. backend/mspdi.py hands it the parsed
-elements; cpm_msp.py never sees XML. SPEC-MSPROJECT.md §7 is the design record.
+elements; opencpm/msp.py never sees XML. SPEC-MSPROJECT.md §7 is the design record.
 """
 
 from datetime import datetime
 from typing import Any, Optional
 
-from backend import cpm_core, cpm_msp, mspdi, recalc
-from backend.cpm_msp import ALAP, ASAP, FNET, FNLT, MSO, SNLT
-from backend.worktime import ALL_HOURS
+from opencpm import core as cpm_core, msp as cpm_msp
+from backend import mspdi, recalc
+from opencpm.msp import ALAP, ASAP, FNET, FNLT, MSO, SNLT
+from opencpm.worktime import ALL_HOURS
 
 LAG_CALENDAR = "rcal_Successor"
 

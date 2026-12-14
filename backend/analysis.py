@@ -13,9 +13,9 @@ from datetime import datetime
 
 from typing import Any, cast
 
-from backend.cpm import lag_calendar
+from opencpm.p6 import lag_calendar
 from backend.model import Intermediate
-from backend.worktime import ALL_HOURS, WorkCalendar
+from opencpm.worktime import ALL_HOURS, WorkCalendar
 
 # Per-table row cap for the raw inspector. Far above any real single-project export
 # (TASKPRED on a 10k-activity file is ~30k rows, which still fits) but bounds the JSON

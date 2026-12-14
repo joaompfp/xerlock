@@ -19,7 +19,7 @@ Pure Python, no web framework: it runs under Pyodide in the browser too.
 """
 
 from backend import recalculated
-from backend.cpm_core import round_hours
+from opencpm.core import round_hours
 from backend.scenario import NotSupported
 
 # Below this many activities, or share of those not started, a stale-late pattern is not called levelling.

@@ -7,7 +7,8 @@ import copy
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import cpm, qsra, scenario, whatif
+from opencpm import p6 as cpm
+from backend import qsra, scenario, whatif
 from backend.main import app
 
 client = TestClient(app)
@@ -230,8 +231,8 @@ def test_the_longest_path_includes_every_activity_finishing_last():
     # has the lower id. Tracing from one alone would call the other newly critical when
     # the first is shortened.
     from datetime import datetime as dt
-    from backend.cpm import Options, Task, schedule
-    from backend.worktime import WorkCalendar
+    from opencpm.p6 import Options, Task, schedule
+    from opencpm.worktime import WorkCalendar
     week = {str(d): [] for d in range(1, 8)}
     for d in "23456":
         week[d] = [{"start": "08:00", "finish": "16:00"}]

@@ -21,7 +21,7 @@ from datetime import datetime
 from typing import Optional
 
 from backend import analysis
-from backend.worktime import WorkCalendar
+from opencpm.worktime import WorkCalendar
 from backend.model import Intermediate, RawTable
 from backend.xer import RAW_TABLE_ROW_CAP, read_tables
 

@@ -5,7 +5,7 @@ a schedule, and neither weakens the read-only promise: the file is still parsed 
 never stored, never modified. The what-if report is a comparison against the file; the risk
 simulation is a distribution of finishes. Neither output can be mistaken for a programme.
 
-Both run on the same CPM engine that reproduces the file's own dates (`backend/cpm.py`), and
+Both run on the same CPM engine that reproduces the file's own dates (`opencpm/p6.py`), and
 both refuse to run unless that engine has already reproduced the file exactly.
 
 ## Shared preconditions

@@ -47,7 +47,7 @@ tracing rebuilds an activity's driving path link by link.*
 
 ## Features
 
-**The shell** - a sidebar grouping the nine views as *Programme* / *Analysis* / *Audit*, with
+**The shell** - a sidebar grouping the thirteen views as *Programme* / *Analysis* / *Audit*, with
 the project, its data date and the Health Check score always in view. Light and dark themes,
 both real, with the semantic state colours re-lit per theme so criticality never changes
 meaning. Works down to a phone, where the sidebar slides over from a hamburger.
@@ -130,7 +130,8 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   optimistic and pessimistic factor, with the finish movement in working days
 - Seeded and reproducible; runs on this computer, in the same Pyodide worker that parses
   the file. It is XERlock's simulation, not P6's QSRA: durations are independent, and the
-  view says so. Runs only on a P6 file the recalculation engine reproduces exactly
+  view says so. Runs on a P6 file the recalculation engine reproduces exactly, or, since 1.33.0, on
+  the engine's own recalculated dates when the file's stored ones are stale; the results say which basis they ran on
 
 **What-if** - the effect of a change, without making it
 - Propose edits - drop an imposed date, change a remaining duration, add or remove a
@@ -244,6 +245,10 @@ evidence for each decision.
 └──────────────────────────┘
 ```
 
+- **Engine** ([openCPM](https://github.com/joaompfp/opencpm), pinned in `requirements.txt`): the CPM engine, calendars
+  and working-time arithmetic are a separate library, standard library only, and the one source of the scheduling rules
+  (`docs/RULES.md` there). XERlock imports it in both places it runs: the server through pip, the browser as the same
+  files at the same tag. A rule is changed in openCPM, with its test, and XERlock moves the pin.
 - **Parsing** (`backend/*.py`): one Python core, two homes. In the browser (every format except
   `.mpp`) it runs under Pyodide in a Web Worker (`frontend/src/workers/`); on the server it
   serves the `.mpp` that needs Java. `frontend/src/utils/parseSchedule.ts` is the one place that
@@ -388,8 +393,8 @@ scrolling sideways, or any WCAG 2 A/AA fault axe finds. CI runs it on every pull
 The backend suite pins the numerically load-bearing behaviour - working-time arithmetic on P6
 calendars, the driving rule and its agreement with P6's own Longest Path, the CPLI hand
 calculation, % complete per P6 type, float/day conversion, the display-date convention,
-calendar exception decoding, every CPM engine rule on a minimal network and exact reproduction
-of the sample - plus the API contract, including that no uploaded file survives the request.
+calendar exception decoding and exact reproduction of the sample (the engine's own rules, each on a
+minimal network, are tested in openCPM) - plus the API contract, including that no uploaded file survives the request.
 `tests/test_mspdi.py` pins every Microsoft Project mapping rule on minimal XML documents and
 the agreement of the two samples; `tests/test_mpp.py` the `.mpp` conversion (skipped without
 Java; CI installs a JRE). The frontend suite tests each health-check rule on a minimal

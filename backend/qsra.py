@@ -22,9 +22,10 @@ import time
 from datetime import datetime, timedelta
 from typing import Optional
 
-from backend import cpm, scenario
+from opencpm import p6 as cpm
+from backend import scenario
 from backend.scenario import NotSupported, _dt, _iso
-from backend.worktime import ALL_HOURS
+from opencpm.worktime import ALL_HOURS
 
 DEFAULT_ITERATIONS = 200
 MAX_ITERATIONS = 2000

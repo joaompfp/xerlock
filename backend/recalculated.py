@@ -11,7 +11,8 @@ value wrong, so the page can show stored and recalculated side by side.
 Pure Python, no web framework: it runs under Pyodide in the browser too.
 """
 
-from backend import cpm, scenario
+from opencpm import p6 as cpm
+from backend import scenario
 from backend.scenario import NotSupported
 
 SCHEMA = "xerlock.recalculated/1"
