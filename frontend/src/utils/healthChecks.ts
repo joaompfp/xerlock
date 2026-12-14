@@ -527,7 +527,7 @@ export function saveHealthConfig(cfg: HealthConfig): void {
 
 /** The report sections of the Health check view; a failing or passing check links to one. */
 export type SectionKey = 'openEnds' | 'rel' | 'constraints' | 'alap' | 'negfloat' | 'highfloat' | 'invdates' | 'manual' | 'summarylogic'
-  | 'missed' | 'highdur' | 'loe' | 'driving' | 'recalc' | 'redundant' | 'cpt' | 'oos' | 'resources'
+  | 'missed' | 'highdur' | 'loe' | 'driving' | 'recalc' | 'redundant' | 'settings' | 'cpt' | 'oos' | 'resources'
 
 /** One check as the scorecard shows it. */
 export interface ScorecardItem {

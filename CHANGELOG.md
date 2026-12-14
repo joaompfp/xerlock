@@ -4,7 +4,23 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.43.0] - 2026-12-14
+
+### Added
+- **Calculation settings** in the Health Check, read only: for each scheduling setting the P6 field, what the file
+  states, the value the engine used, what it changes, and whether the engine models it (modelled; assumed because the
+  file does not state it; not modelled, with a warning; only changes what P6 reports). Fields the engine gives no
+  meaning to are listed as stored, never interpreted. Settings are project data: identical logic and activities can
+  finish weeks apart on settings alone.
+- **"Calculated under" line** at the top of the Review, Health check, Risk simulation and What-if views, so a print or a
+  saved page says under which progress mode, float type and lag calendar its dates were computed (a setting the file
+  did not state is marked assumed). The other views follow in a later release.
+
 ## [1.42.0] - 2026-12-14
+
+> Correction, found by the review of 1.43.0: the notes this entry describes (a setting the file does not state, the
+> Must Finish By float anchor switched off) were not reaching the page for real uploads, because XERlock still kept its
+> own copy of the engine's input builder. 1.43.0 removes that copy and uses openCPM's, and tests the real upload path.
 
 ### Changed
 - openCPM 0.7.0: **settings the engine ignored or assumed are now named in the recalculation's notes** instead of

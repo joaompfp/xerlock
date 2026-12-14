@@ -187,3 +187,47 @@ def test_the_report_names_the_rules_the_engine_applied():
     out = recalc.schedule_log(log)
     assert out["applied"] == [{"rule": "held_to_planned_start", "meaning": recalc.LOG_RULES["held_to_planned_start"],
                                "count": 2, "task_ids": [7, 9]}]
+
+
+def test_a_file_that_does_not_state_its_lag_calendar_says_so_on_the_real_upload_path(tmp_path):
+    """The assumption reaches the report and the settings rows through the parser, not only through a hand-built Options."""
+    from backend.schedule import parse_schedule
+    text = (Path(__file__).resolve().parent.parent / "examples" / "sample-schedule.xer").read_text(encoding="cp1252")
+    out, table, fields = [], "", []
+    for line in text.split("\n"):
+        p = line.split("\t")
+        if p[0] == "%T":
+            table = p[1]
+        if p[0] == "%F":
+            fields = p[1:]
+        if p[0] == "%R" and table == "SCHEDOPTIONS" and "sched_calendar_on_relationship_lag" in fields:
+            p[1 + fields.index("sched_calendar_on_relationship_lag")] = ""
+        out.append("\t".join(p))
+    f = tmp_path / "no-lag.xer"
+    f.write_text("\n".join(out), encoding="cp1252")
+    r = parse_schedule(str(f))["project"]["recalculation"]
+    assert any("does not state its relationship lag calendar" in w for w in r["warnings"])
+    row = next(x for x in r["settings"] if x["key"] == "lag_calendar")
+    assert row["status"].startswith("assumed")
+
+
+def test_the_float_anchor_switched_off_is_named_on_the_real_upload_path(tmp_path):
+    from backend.schedule import parse_schedule
+    text = (Path(__file__).resolve().parent.parent / "examples" / "sample-schedule.xer").read_text(encoding="cp1252")
+    out, table, fields = [], "", []
+    for line in text.split("\n"):
+        p = line.split("\t")
+        if p[0] == "%T":
+            table = p[1]
+        if p[0] == "%F":
+            fields = p[1:]
+        if p[0] == "%R" and table == "SCHEDOPTIONS" and "sched_use_project_end_date_for_float" in fields:
+            p[1 + fields.index("sched_use_project_end_date_for_float")] = "N"
+        if p[0] == "%R" and table == "PROJECT" and "plan_end_date" in fields:
+            p[1 + fields.index("plan_end_date")] = "2027-06-01 16:00"
+        out.append("\t".join(p))
+    f = tmp_path / "anchor-off.xer"
+    f.write_text("\n".join(out), encoding="cp1252")
+    r = parse_schedule(str(f))["project"]["recalculation"]
+    assert any("Must Finish By" in w for w in r["warnings"])
+    assert next(x for x in r["settings"] if x["key"] == "float_anchor")["status"].startswith("not modelled")

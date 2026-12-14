@@ -85,9 +85,19 @@ def options_of(schedule: dict) -> cpm.Options:
         mode = "retained"
     else:
         mode = "actual"
+    # What the file did not state is named, as opencpm.xer.engine_input names it (the served options say what was read).
+    assumed = []
+    if not o.get("float_type"):
+        assumed.append(("float type", "finish float"))
+    if not o.get("lag_calendar"):
+        assumed.append(("relationship lag calendar", "the predecessor's calendar (sources disagree on P6's own default)"))
+    if not o.get("present"):
+        assumed.append(("progress mode", "Retained Logic"))
     return cpm.Options(
         data_date=data_date,
         progress_mode=mode,
+        use_project_end_for_float=o.get("float_to_project_finish"),
+        assumed=tuple(assumed),
         float_type=o.get("float_type") or "FT_FF",
         lag_calendar=o.get("lag_calendar") or "rcal_Predecessor",
         open_ends_critical=bool(o.get("open_ends_critical")),
