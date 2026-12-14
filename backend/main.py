@@ -24,7 +24,7 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 app = FastAPI(
     title="XERlock",
-    version="1.44.1",
+    version="1.45.0",
     description="Parses Primavera P6 .xer exports and Microsoft Project files (XML, .mpp) in "
     "memory and returns the full schedule (activities, WBS tree, project stats, longest-path "
     "trace) as JSON. Nothing is persisted.",
@@ -168,7 +168,7 @@ from backend.schedule import EXTENSIONS, parse_schedule as parse_schedule_dict
 from backend.isolate import ParseFailed, parse_isolated
 from backend.scenario import NotSupported as ScenarioNotSupported, analyse as run_analysis
 from backend.xerwrite import EditRefused, build as build_working_copy
-from backend import devprogrammes
+from backend import devprogrammes, nativedoc
 
 
 def parse_schedule(filepath: str) -> ScheduleData:
@@ -280,6 +280,48 @@ async def working_copy(file: UploadFile = File(...), edits: str = Form(...),
     except EditRefused as e:
         raise HTTPException(422, str(e))
     return payload
+
+
+class StoredDocument(BaseModel):
+    document: str
+
+
+class DocumentOps(StoredDocument):
+    operations: list
+
+
+@app.post("/api/document")
+async def native_document(file: UploadFile = File(...), project: Optional[int] = Form(None)):
+    """A .xer as openCPM's native document: canonical JSON (a UUID for every project, WBS element,
+    activity, relationship and calendar, the file's own keys kept as provenance) and what the
+    document does not hold of the file. Nothing is stored. docs/NATIVE-DOCUMENT.md."""
+    if not file.filename or not file.filename.lower().endswith(".xer"):
+        raise HTTPException(400, "The native document is read from a Primavera P6 .xer file.")
+    raw = await file.read()
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"File exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit")
+    try:
+        return await run_in_threadpool(nativedoc.document_of, raw, project, file.filename)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/api/document/ops")
+async def native_document_ops(req: DocumentOps):
+    """Apply logged operations to a stored document: all or none, the first refusal named."""
+    try:
+        return await run_in_threadpool(nativedoc.apply_ops, req.document, req.operations)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/api/document/xer")
+async def native_document_xer(req: StoredDocument):
+    """A stored document written as .xer text, with what that file does not carry."""
+    try:
+        return await run_in_threadpool(nativedoc.xer_of, req.document)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
 
 
 # ── Serve frontend ───────────────────────────────────────────────────────────
