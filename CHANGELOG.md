@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.40.0] - 2026-12-14
+
+### Added
+- **Redundant logic** in the Health Check, on demand: finish-to-start relationships that another chain of finish-to-start
+  relationships already forces, whatever the durations (openCPM 0.5.0; 371 found among 4,217 activities in about two
+  seconds on the largest sample). It reads no dates, so it works on a stale file too. Each finding names the chain that
+  forces it and opens the successor in the Gantt. A finding to look at, not a defect: redundant logic hides which path
+  really drives, and a planner may keep it on purpose.
+
 ## [1.39.0] - 2026-12-14
 
 ### Added

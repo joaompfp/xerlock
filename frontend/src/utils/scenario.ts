@@ -226,3 +226,18 @@ export async function runActivityStats(data: Schedule, options: Record<string, u
   const r = await runScenarioLocally('activitystats', slim(data), JSON.parse(JSON.stringify(options)) as Record<string, unknown>, onStage)
   return r as ActivityStatsResult
 }
+
+/** backend/redundantlogic.py's answer: finish-to-start links another chain already forces. */
+export interface RedundantLogicResult {
+  schema: 'xerlock.redundantlogic/1'
+  links_checked: number
+  links: { pred: LogicActivity; succ: LogicActivity; type: string; via: LogicActivity[] }[]
+  /** What "redundant" means here; shown with the list. */
+  basis: string
+}
+interface LogicActivity { task_id: number; task_code: string | null; task_name: string | null }
+
+export async function runRedundantLogic(data: Schedule, onStage?: (s: string) => void): Promise<RedundantLogicResult> {
+  const { runScenarioLocally } = await import('./localParser')
+  return await runScenarioLocally('redundantlogic', slim(data), {}, onStage) as RedundantLogicResult
+}

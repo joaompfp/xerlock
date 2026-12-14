@@ -16,7 +16,7 @@ export interface ParseRequest { id: number; action?: 'parse'; bytes?: ArrayBuffe
 export interface ScenarioRequest {
   id: number
   action: 'scenario'
-  kind: 'qsra' | 'whatif' | 'recalculate' | 'activitystats'
+  kind: 'qsra' | 'whatif' | 'recalculate' | 'activitystats' | 'redundantlogic'
   schedule: unknown
   options: Record<string, unknown>
 }
