@@ -11,6 +11,7 @@ order of the two steps, and the result says so (`basis`): it is a method's answe
 Pure Python, no web framework: it runs under Pyodide in the browser too.
 """
 
+from dataclasses import replace
 from typing import Optional
 
 from opencpm import p6 as cpm
@@ -19,11 +20,33 @@ from backend import scenario
 from backend.scenario import NotSupported, _iso
 
 
-def _snapshot(schedule: dict, which: str) -> tuple:
+def _codes(schedule: dict, which: str) -> dict:
+    """{task_id: task_code}, refusing a file where one code names two activities: matching by code would
+    then be a guess, and the half-step would split the movement on it."""
+    out: dict = {}
+    seen: dict = {}
+    for a in schedule["activities"]:
+        code = a.get("task_code")
+        if code in seen:
+            raise NotSupported(f"the {which} file has the activity code {code!r} on two activities, so the two files "
+                               "cannot be matched by code")
+        seen[code] = a["task_id"]
+        out[int(a["task_id"])] = code
+    return out
+
+
+def _snapshot(schedule: dict, which: str, ids: Optional[dict] = None, spare_from: int = 0) -> tuple:
+    """The engine's input for one file. `ids` maps this file's task ids to the ids both snapshots share (the
+    later file's); an activity with no counterpart gets a fresh id from `spare_from` up, so it matches nothing."""
     try:
         tasks, links, cals, default_cal, opts = scenario.rebuild(schedule)
     except NotSupported as e:
         raise NotSupported(f"the {which} file cannot be rescheduled: {e}")
+    if ids is not None:
+        fresh = iter(range(spare_from, spare_from + len(tasks)))
+        ids = {t.id: ids.get(t.id) if ids.get(t.id) is not None else next(fresh) for t in tasks}
+        tasks = [replace(t, id=ids[t.id]) for t in tasks]
+        links = [replace(l, pred=ids[l.pred], succ=ids[l.succ]) for l in links if l.pred in ids and l.succ in ids]
     return Snapshot(tuple(tasks), tuple(links), cals, default_cal, opts), tasks
 
 
@@ -32,7 +55,12 @@ def run(schedule: dict, options: Optional[dict] = None) -> dict:
     earlier = (options or {}).get("earlier")
     if not earlier:
         raise NotSupported("the earlier file is needed: load one in Compare first")
-    a, _ = _snapshot(earlier, "earlier")
+    # The two files number their activities independently (an export renumbers), so the later file's ids are the
+    # shared ones and the earlier file's activities are matched to them by activity code, as Compare matches them.
+    earlier_codes, later_codes = _codes(earlier, "earlier"), _codes(schedule, "later")
+    by_code = {code: tid for tid, code in later_codes.items()}
+    ids = {tid: by_code.get(code) for tid, code in earlier_codes.items()}
+    a, _ = _snapshot(earlier, "earlier", ids, spare_from=max(later_codes, default=0) + 1)
     b, tasks = _snapshot(schedule, "later")
     r = half_step(a, b, cpm.project_finish)
     if r is None:

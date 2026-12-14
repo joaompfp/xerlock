@@ -12,7 +12,8 @@ snapshots rely on, is a major version.
   `halfstep`). The intermediate schedule is the earlier network with the later file's data date, status and actual
   dates; revised durations, logic, constraints, calendars and added or removed activities count as replanning. The page
   states that order of steps (taken the other way round the split differs) and, per file, how many stored dates differ
-  from the engine's rescheduling, since the figures are the engine's.
+  from the engine's rescheduling, since the figures are the engine's. The two files are matched by activity code, as
+  Compare matches them, because an export renumbers its activities; a code on two activities is refused by name.
 
 ## [1.40.0] - 2026-12-14
 
