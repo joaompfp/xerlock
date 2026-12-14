@@ -19,7 +19,8 @@ snapshots rely on, is a major version.
   Checked on a real export: insert, link and recalculate read back with 0 differences. Edits later in a batch see the
   file as the earlier ones left it: a deleted activity can no longer be linked to or renamed; a join that already exists
   must itself be finish to start with no negative lag or the dissolve is refused; an explicit WBS element must belong
-  to the project the activity is inserted into.
+  to the project the activity is inserted into. Two neighbouring activities can be dissolved in one batch (the second takes
+  back the join the first added), and the page names the project it inserts into, so a multi-project file works.
 
 ## [1.43.1] - 2026-12-14
 

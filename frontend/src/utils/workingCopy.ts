@@ -32,8 +32,9 @@ export type WorkingCopyOp =
 export interface WorkingCopyEdit {
   op: WorkingCopyOp
   task_id?: number
-  /** A new activity's code (insert_activity). */
+  /** A new activity's code (insert_activity), and the project it goes into: a multi-project file needs it named. */
   code?: string
+  proj_id?: number | null
   /** delete_activity: also remove the activity's relationships, which opens the logic around it. */
   drop_links?: boolean
   name?: string

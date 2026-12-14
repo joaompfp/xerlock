@@ -218,3 +218,48 @@ def test_a_wbs_element_of_another_project_is_refused():
     raw = xer_text().replace(b"%R\t10\t1\tT\tTest project\tY", b"%R\t10\t1\tT\tTest project\tY\r\n%R\t20\t2\tU\tOther project\tY", 1)
     with pytest.raises(EditRefused, match="belongs to another project"):
         run(raw, [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1, "wbs_id": 20}])
+
+
+# ── Review findings, round two ────────────────────────────────────────────────
+
+def _four():
+    return xer_text(tasks=[task_row(i, f"A{i}00", f"T{i}") for i in (1, 2, 3, 4)],
+                    links=[link_row(1, 2, n=1), link_row(2, 3, n=2), link_row(3, 4, n=3)])
+
+
+def test_two_neighbours_can_be_dissolved_in_one_batch():
+    """The second dissolve removes the join the first one added."""
+    payload, derived = run(_four(), [{"op": "dissolve_activity", "task_id": 2}, {"op": "dissolve_activity", "task_id": 3}])
+    out = lines(derived)
+    assert not any("A200" in l or "A300" in l for l in out)
+    joins = [l for l in out if l.startswith("%R") and "PR_FS" in l]
+    assert len(joins) == 1 and joins[0].split("\t")[2:4] == ["4", "1"]        # only 1 -> 4 is left
+    assert payload["summary"]["lines_added"] == 1                              # the row taken back is not counted
+
+
+def test_an_activity_inserted_and_deleted_in_one_batch_leaves_no_trace():
+    raw = xer_text()
+    payload, derived = run(raw, [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1},
+                                 {"op": "delete_activity", "task_id": 4}])
+    assert derived == raw and payload["summary"]["lines_added"] == 0
+
+
+def test_a_row_added_before_one_taken_back_keeps_its_place():
+    """Two inserts, the first deleted: the second's later cell edit must still land on its own line."""
+    _, derived = run(xer_text(), [
+        {"op": "insert_activity", "code": "B1", "name": "first", "days": 1},
+        {"op": "insert_activity", "code": "B2", "name": "second", "days": 1},
+        {"op": "delete_activity", "task_id": 4},
+        {"op": "set_name", "task_id": 5, "name": "second, renamed"},
+    ])
+    out = lines(derived)
+    assert not any("first" in l for l in out) and sum(1 for l in out if "second, renamed" in l) == 1
+
+
+def test_an_insert_into_a_multi_project_file_names_its_project():
+    # A second PROJECT row makes the project ambiguous unless the edit names it.
+    two = xer_text().replace(b"%R\t1\tT\t.\t", b"%R\t2\tU\t.\t1\t100\t2026-11-16 08:00\t\t\tg2\tY\r\n%R\t1\tT\t.\t", 1)
+    with pytest.raises(EditRefused, match="name the project"):
+        run(two, [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1}])
+    payload, _ = run(two, [{"op": "insert_activity", "proj_id": 1, "code": "B1", "name": "x", "days": 1}])
+    assert "inserted B1" in payload["journal"][0]["detail"]

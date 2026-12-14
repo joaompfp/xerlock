@@ -92,7 +92,8 @@ class XerDoc:
         self.inserted: "dict[str, int]" = {}
         self._replaced: "dict[int, bytes]" = {}
         self._deleted: "set[int]" = set()
-        self._insert_after: "dict[int, list[bytes]]" = {}
+        # A removed added row leaves None in its place, so the slots of the rows after it stay valid.
+        self._insert_after: "dict[int, list[bytes | None]]" = {}
         self._parse()
 
     # ── reading ──────────────────────────────────────────────────────────────
@@ -238,8 +239,15 @@ class XerDoc:
 
     def delete_row(self, row: _Row) -> None:
         line = row["line"]
-        if row.get("added") or line is None:
-            raise EditRefused("A row added by this working copy cannot also be deleted by it.")
+        if row.get("added"):
+            # A row this batch added is taken back: its line is never written, and later edits no longer see it.
+            anchor, position = row["slot"]
+            self._insert_after[anchor][position] = None
+            for t in self.tables.values():
+                t["row_list"][:] = [r for r in t["row_list"] if r is not row]
+            return
+        if line is None:
+            raise EditRefused("A row without a source line cannot be deleted.")
         self._deleted.add(line)
 
     # ── output ───────────────────────────────────────────────────────────────
@@ -258,7 +266,8 @@ class XerDoc:
             # Rows added to a table hang off its last row, which this batch may also have
             # deleted: they are still written.
             for extra in self._insert_after.get(idx, []):
-                out.append(("+", extra, None))
+                if extra is not None:
+                    out.append(("+", extra, None))
         return out
 
     def render(self) -> bytes:

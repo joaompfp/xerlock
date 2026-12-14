@@ -260,7 +260,7 @@ export default defineComponent({
         if (this.rowProblem(row)) continue
         const act = (code: string): Activity | null => activityByCode(this.data, code)
         if (row.op === 'insert_activity') {
-          out.push({ op: row.op, code: row.code.trim(), name: row.name.trim(), days: row.days ?? 0 })
+          out.push({ op: row.op, proj_id: this.data.project.proj_id, code: row.code.trim(), name: row.name.trim(), days: row.days ?? 0 })
           continue
         }
         if (row.op === 'add_link' || row.op === 'remove_link') {

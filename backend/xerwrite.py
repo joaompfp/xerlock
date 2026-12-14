@@ -332,7 +332,7 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
     # What changed, in source-file terms: a replaced line, an inserted row, a deleted row.
     # (The diff text below counts both sides of a replacement, as a diff does.)
     n_replaced = len(doc._replaced)
-    n_inserted = sum(len(v) for v in doc._insert_after.values())
+    n_inserted = sum(1 for v in doc._insert_after.values() for line in v if line is not None)
     n_deleted = len(doc._deleted)
     n_changed = n_replaced + n_inserted + n_deleted
     diff_text, truncated = _unified(records)
