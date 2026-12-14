@@ -38,8 +38,13 @@ def random_batch(rng: random.Random) -> list:
         elif op in ("add_link", "remove_link"):
             a, b = rng.sample(ids, 2)
             # An inserted activity may be named by its code, or by the id it took (the page uses codes).
-            ref = lambda x: f"N{rng.randint(1, 3)}" if (x > 7 and rng.random() < 0.7) else x  # noqa: E731
-            edits.append({"op": op, "pred": ref(a), "succ": ref(b)})
+            edit: dict = {"op": op}
+            for key, x in (("pred", a), ("succ", b)):
+                if x > 7 and rng.random() < 0.7:
+                    edit[f"{key}_code"] = f"N{rng.randint(1, 3)}"
+                else:
+                    edit[key] = x
+            edits.append(edit)
         elif op == "set_name":
             edits.append({"op": op, "task_id": rng.choice(ids), "name": f"renamed {rng.randint(1, 99)}"})
         elif op == "set_duration":

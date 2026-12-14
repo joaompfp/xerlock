@@ -264,12 +264,15 @@ export default defineComponent({
           continue
         }
         if (row.op === 'add_link' || row.op === 'remove_link') {
-          // An activity inserted earlier in this batch is named by its code; the writer knows the id it took.
-          const pred = act(row.pred)?.task_id ?? row.pred.trim()
-          const succ = act(row.succ)?.task_id ?? row.succ.trim()
+          // An existing activity is named by its id; one inserted earlier in this batch by its code, under its own key.
+          const end = (code: string, key: 'pred' | 'succ') => {
+            const a = act(code)
+            return a ? { [key]: a.task_id } : { [`${key}_code`]: code.trim() }
+          }
+          const ends = { ...end(row.pred, 'pred'), ...end(row.succ, 'succ') }
           out.push(row.op === 'add_link'
-            ? { op: row.op, pred, succ, type: row.type, lag_days: row.lag ?? 0 }
-            : { op: row.op, pred, succ })
+            ? { op: row.op, ...ends, type: row.type, lag_days: row.lag ?? 0 }
+            : { op: row.op, ...ends })
           continue
         }
         if (isProgressOp(row.op)) {
@@ -328,8 +331,9 @@ export default defineComponent({
     /** Codes of the activities inserted by rows ABOVE `row`: the writer resolves a code only once it has been inserted,
      *  and an earlier-than-insertion name would be read as an existing activity's id instead. */
     insertedCodes(row: Row): Set<string> {
+      // Only an insertion that will be sent counts: a row with a problem is left out of the batch.
       const above = this.rows.slice(0, this.rows.indexOf(row))
-      return new Set(above.filter(r => r.op === 'insert_activity' && r.code.trim()).map(r => r.code.trim()))
+      return new Set(above.filter(r => r.op === 'insert_activity' && !this.rowProblem(r)).map(r => r.code.trim()))
     },
     isEmptyRow(row: Row): boolean {
       if (row.op === 'set_data_date') return false

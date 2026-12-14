@@ -39,9 +39,12 @@ export interface WorkingCopyEdit {
   drop_links?: boolean
   name?: string
   days?: number
-  /** An activity id, or the code of one inserted earlier in the same batch. */
-  pred?: number | string
-  succ?: number | string
+  /** Activity ids. A code is never put here: an activity inserted earlier in the same batch is named by `pred_code` /
+   *  `succ_code`, so a code that looks like a number cannot be taken for an id. */
+  pred?: number
+  succ?: number
+  pred_code?: string
+  succ_code?: string
   type?: string
   lag_days?: number
   text?: string

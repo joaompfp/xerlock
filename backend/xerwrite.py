@@ -49,7 +49,7 @@ _MEMO_HEAD = (
 _MEMO_TAIL = "</BODY></HTML>"
 
 from backend.xerdoc import (  # noqa: F401  (callers import EditRefused, _fmt_hours and _task_row from here)
-    DIFF_MAX_CHANGED, EditRefused, XerDoc, _Entry, _Row, _existing_link, _fmt_hours, _hrs_per_day, _int_id, _reaches,
+    DIFF_MAX_CHANGED, EditRefused, XerDoc, _Entry, _Row, _endpoint, _existing_link, _fmt_hours, _hrs_per_day, _int_id, _reaches,
     _task_row,
 )
 
@@ -257,8 +257,8 @@ def build(raw: bytes, edits: list, *, project: Optional[dict] = None, project_id
             xerprogress.apply(doc, edit, where, entry, warnings, project)
 
         elif op in ("add_link", "remove_link"):
-            pred_id = _int_id(edit.get("pred"), f"{where}: the predecessor", doc)
-            succ_id = _int_id(edit.get("succ"), f"{where}: the successor", doc)
+            pred_id = _endpoint(doc, edit, "pred", f"{where}: the predecessor")
+            succ_id = _endpoint(doc, edit, "succ", f"{where}: the successor")
             pred = _task_row(doc, pred_id, f"{where}: the predecessor")
             succ = _task_row(doc, succ_id, f"{where}: the successor")
             entry["task_id"] = succ_id

@@ -173,11 +173,11 @@ def test_an_inserted_activity_can_be_linked_and_given_dates_by_the_rescheduled_c
 def test_a_later_edit_can_name_an_inserted_activity_by_its_code():
     payload, derived = run(xer_text(), [
         {"op": "insert_activity", "code": "A999", "name": "N", "days": 1},
-        {"op": "add_link", "pred": 2, "succ": "A999"},
+        {"op": "add_link", "pred": 2, "succ_code": "A999"},
     ])
     assert "A999" in payload["journal"][1]["detail"]
-    with pytest.raises(EditRefused, match="must be an activity id"):
-        run(xer_text(), [{"op": "add_link", "pred": 2, "succ": "A999"}])
+    with pytest.raises(EditRefused, match="no activity coded 'A999' has been inserted"):
+        run(xer_text(), [{"op": "add_link", "pred": 2, "succ_code": "A999"}])
 
 
 # ── Review findings: what an earlier edit removed is gone for the later ones ──
@@ -275,18 +275,18 @@ def test_an_activity_edited_earlier_in_the_batch_can_be_deleted_or_dissolved_aft
 
 
 def test_a_code_of_a_deleted_insert_does_not_resolve_to_whatever_takes_its_id_next():
-    with pytest.raises(EditRefused, match="must be an activity id"):
+    with pytest.raises(EditRefused, match="no activity coded 'B1' has been inserted"):
         run(xer_text(), [
             {"op": "insert_activity", "code": "B1", "name": "first", "days": 1},
             {"op": "delete_activity", "task_id": 4},
             {"op": "insert_activity", "code": "B2", "name": "second", "days": 1},
-            {"op": "add_link", "pred": 2, "succ": "B1"},
+            {"op": "add_link", "pred": 2, "succ_code": "B1"},
         ])
     payload, _ = run(xer_text(), [
         {"op": "insert_activity", "code": "B1", "name": "first", "days": 1},
         {"op": "delete_activity", "task_id": 4},
         {"op": "insert_activity", "code": "B2", "name": "second", "days": 1},
-        {"op": "add_link", "pred": 2, "succ": "B2"},
+        {"op": "add_link", "pred": 2, "succ_code": "B2"},
     ])
     assert "B2" in payload["journal"][3]["detail"]
 
@@ -339,3 +339,20 @@ def test_a_user_defined_field_value_on_the_activity_stops_its_removal(op):
 def test_a_user_defined_field_value_on_something_else_with_the_same_id_does_not():
     payload, _ = run(_with_udf(table_name="PROJECT"), [{"op": "delete_activity", "task_id": 2, "drop_links": True}])
     assert "deleted A110" in payload["journal"][0]["detail"]
+
+
+# ── Round seven: an id is never a code ────────────────────────────────────────
+
+def test_a_numeric_code_is_never_taken_for_an_activity_id():
+    """Task 3 exists. A relationship to the code '3' of an activity that was never inserted must not land on task 3."""
+    with pytest.raises(EditRefused, match="no activity coded '3' has been inserted"):
+        run(chain(), [{"op": "add_link", "pred": 1, "succ_code": "3"}])
+    payload, derived = run(chain(), [{"op": "insert_activity", "code": "3", "name": "numeric code", "days": 1},
+                                     {"op": "add_link", "pred": 1, "succ_code": "3"}])
+    assert "numeric code" in "".join(lines(derived)) and "A100 -> 3" in payload["journal"][1]["detail"]
+
+
+def test_an_endpoint_is_an_id_or_a_code_not_both():
+    with pytest.raises(EditRefused, match="not both"):
+        run(chain(), [{"op": "insert_activity", "code": "B1", "name": "x", "days": 1},
+                      {"op": "add_link", "pred": 1, "succ": 2, "succ_code": "B1"}])

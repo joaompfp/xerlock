@@ -81,6 +81,19 @@ await f.locator('.wc-edit tr').nth(2).locator('.wc-code').first().fill('ZZ-NEW')
 await f.locator('.wc-edit tr').nth(2).locator('.wc-name').first().fill('Late insert')
 ok('a relationship above the insert it names is flagged, not sent', /inserted by a row below/.test(await f.locator('.wc-row-hint').first().innerText()))
 
+// An insert that is not complete is not sent, so a relationship below it cannot name it either.
+const g = await open(readFileSync(SAMPLE), 'sample.xer')
+await g.locator('.sb-item', { hasText: 'Working copy' }).first().click()
+await g.getByRole('button', { name: 'Add a change' }).click()
+await g.locator('.wc-edit .wc-select').first().selectOption({ label: 'Insert an activity' })
+await g.locator('.wc-edit .wc-code').first().fill('3')                       // a code with no name: incomplete
+await g.getByRole('button', { name: 'Add a change' }).click()
+await g.locator('.wc-edit tr').nth(2).locator('.wc-select').first().selectOption({ label: 'Add a relationship' })
+await g.locator('.wc-edit tr').nth(2).locator('.wc-code').first().fill('ST-020')
+await g.locator('.wc-edit tr').nth(2).locator('.wc-code').nth(1).fill('3')
+ok('a relationship to an incomplete insert is flagged, so a numeric code cannot be read as an id', /No activity has that successor/.test(await g.locator('.wc-row-hint').last().innerText()))
+ok('and nothing is offered to write', await g.getByRole('button', { name: 'Write working copy' }).isDisabled())
+
 await b.close()
 ok('no page errors', errors.length === 0)
 if (failures.length) { console.log(`\n${failures.length} check(s) failed`); process.exit(1) }

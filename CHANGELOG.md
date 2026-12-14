@@ -25,7 +25,10 @@ snapshots rely on, is a major version.
 ### Fixed
 - Insert, delete and dissolve: user-defined field values on an activity (they point at it by `fk_id`) now stop its removal like
   any other row that references it; the page accepts an inserted activity's code only from a row below its insert, since above
-  it a numeric code would be read as an existing activity's id; one code is inserted once per batch.
+  it a numeric code would be read as an existing activity's id; one code is inserted once per batch. At the root of those
+  (a code taken for an id) an activity inserted earlier in the batch is now named under its own key, `pred_code` or
+  `succ_code`, and `pred`/`succ` are always ids; a code nothing inserted is refused by name, never matched to an activity
+  that happens to have that number. A row with a problem no longer lends its code to the rows below it.
 - The working-copy writer read a CP1252 file's text as UTF-8, which is what P6 exports mostly are not: an accented activity
   name or code was misread, so the journal showed a replacement character for the name an edit replaced, a rename to
   the name an activity already had was not noticed, and an inserted code could duplicate an existing accented one. It now

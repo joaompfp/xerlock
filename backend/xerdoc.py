@@ -285,10 +285,9 @@ class XerDoc:
         return [text for kind, text, _i in self._records() if kind != "-"]
 
 
-def _int_id(value, what: str, doc: Optional["XerDoc"] = None) -> int:
-    """An activity id; or, with `doc`, the code of an activity inserted earlier in this batch."""
-    if doc is not None and isinstance(value, str) and value in doc.inserted:
-        return doc.inserted[value]
+def _int_id(value, what: str) -> int:
+    """An activity id (the P6 task_id). Never a code: a code is a different thing and has its own key, so a code that
+    looks like a number cannot be taken for an id."""
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -363,3 +362,16 @@ def _reaches(doc: XerDoc, start: int, target: int) -> bool:
         seen.add(n)
         stack.extend(adj.get(n, ()))
     return False
+
+
+def _endpoint(doc: XerDoc, edit: dict, key: str, what: str) -> int:
+    """One end of a relationship: `key` is an activity id; `key`_code names an activity inserted earlier in this batch
+    by its code. An id and a code are different keys, so the one can never be read as the other."""
+    code = edit.get(f"{key}_code")
+    if code is not None:
+        if edit.get(key) is not None:
+            raise EditRefused(f"{what}: give '{key}' or '{key}_code', not both.")
+        if code not in doc.inserted:
+            raise EditRefused(f"{what}: no activity coded {code!r} has been inserted before this edit in this batch.")
+        return doc.inserted[code]
+    return _int_id(edit.get(key), what)
