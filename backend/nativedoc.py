@@ -9,7 +9,7 @@ the bytes the readers of this app already know how to decode and shapes the answ
 import copy
 from typing import Optional
 
-from opencpm import model, ops, p6, store, translate
+from opencpm import lineage, library, model, ops, p6, store, translate, translate_csv, translate_mspdi
 from opencpm.ops import OpError
 
 from backend.xerdoc import _is_utf8
@@ -56,6 +56,64 @@ def xer_of(document: str) -> dict:
     return {"xer": text, "loss": {"dropped_tables": loss.dropped_tables, "notes": loss.notes}}
 
 
+def _load(text: str) -> model.Document:
+    try:
+        return store.loads(text)
+    except ValueError as e:
+        raise OpError(str(e)) from None
+
+
+def csv_open(activities: str, relationships: str, data_date: str, hours_per_day: float = 8.0, name: str = "CSV import") -> dict:
+    """Two CSV tables as a document: the data date and the working day are the caller's, since two tables carry neither."""
+    try:
+        doc = translate_csv.from_csv(activities, relationships, data_date, float(hours_per_day), name or "CSV import")
+    except (TypeError, ValueError) as e:
+        raise OpError(str(e)) from None
+    return {"document": store.dumps(doc)}
+
+
+def csv_of(document: str, hours_per_day: float = 8.0) -> dict:
+    a, r, loss = translate_csv.to_csv(_load(document), float(hours_per_day))
+    return {"activities": a, "relationships": r, "loss": {"dropped_tables": loss.dropped_tables, "notes": loss.notes}}
+
+
+def mspdi_of(document: str) -> dict:
+    """The document as MSPDI, the XML Microsoft Project opens, with what that file does not claim."""
+    xml, loss = translate_mspdi.to_mspdi(_load(document))
+    return {"mspdi": xml, "loss": {"dropped_tables": loss.dropped_tables, "notes": loss.notes}}
+
+
+def library_of(document: str, library_id: str, version: int, names: Optional[list] = None) -> dict:
+    """The document's calendars (or the named ones) as a library, to adopt elsewhere with the `adopt_library` operation."""
+    return {"library": library.publish(_load(document), library_id, version, names)}
+
+
+def _label(doc: model.Document, kind: str, uid: str) -> str:
+    o = next((o for o in getattr(doc, kind) if o.id == uid), None)
+    if o is None:
+        return uid
+    if kind == "relationships":
+        code = {a.id: a.code for a in doc.activities}
+        return f"{code.get(o.pred, '?')} -> {code.get(o.succ, '?')}"
+    return getattr(o, "code", "") or getattr(o, "name", "") or uid
+
+
+def diff_of(base: str, current: str) -> dict:
+    """What changed between two states of one document, by identity, in the codes people read."""
+    a, b = _load(base), _load(current)
+    d = lineage.diff(a, b)
+    out = {}
+    for kind in lineage.KINDS:
+        out[kind] = {
+            "added": [{"id": u, "label": _label(b, kind, u)} for u in d.added[kind]],
+            "removed": [{"id": u, "label": _label(a, kind, u)} for u in d.removed[kind]],
+            "changed": [{"id": u, "label": _label(b, kind, u), "fields": [{"field": k, "was": v[0], "now": v[1]} for k, v in f.items()]}
+                        for u, f in d.changed[kind].items()],
+        }
+    return {"diff": out, "settings": [{"field": k, "was": v[0], "now": v[1]} for k, v in d.settings.items()],
+            "project": [{"field": k, "was": v[0], "now": v[1]} for k, v in d.project.items()], "empty": not d}
+
+
 # ── The in-browser view of a document (no server involved) ───────────────────
 
 CALC_BASIS = ("Dates are the ones XERlock's engine calculates from the document's logic, constraints and data date; "
@@ -91,14 +149,19 @@ def summary(doc: model.Document) -> dict:
         d = calc["dates"].get(a.id, {})
         rows.append({"id": a.id, "code": a.code, "name": a.name, "type": a.fields.get("task_type", ""),
                      "status": a.fields.get("status_code", ""), "hrs": a.fields.get("remain_drtn_hr_cnt", ""),
-                     "created_here": a.source.format == "native", "es": d.get("es"), "ef": d.get("ef")})
+                     "created_here": a.source.format == "native", "es": d.get("es"), "ef": d.get("ef"),
+                     "actual_start": a.fields.get("act_start_date", ""), "actual_finish": a.fields.get("act_end_date", ""),
+                     "constraint": " ".join(x for x in (a.fields.get("cstr_type", ""), a.fields.get("cstr_date", "")) if x)})
     return {
         "project": {"id": doc.project.id, "name": doc.project.name},
         "activities": rows,
         "relationships": [{"id": r.id, "pred": r.pred, "succ": r.succ, "pred_code": code.get(r.pred, ""),
                            "succ_code": code.get(r.succ, ""), "type": r.type, "lag_hrs": r.lag_hrs}
                           for r in doc.relationships],
-        "log": doc.log, "dropped": doc.dropped,
+        "log": doc.log, "dropped": doc.dropped, "libraries": doc.libraries,
+        "data_date": doc.project.fields.get("last_recalc_date", ""),
+        "calendars": [{"id": c.id, "name": c.name, "default": c.default, "exceptions": len(c.exceptions)} for c in doc.calendars],
+        "wbs": [{"id": w.id, "code": w.code, "name": w.name} for w in doc.wbs],
         "calc": {"ok": calc["ok"], "reason": calc["reason"], "finish": calc.get("finish"), "basis": CALC_BASIS},
     }
 
@@ -113,6 +176,17 @@ def run(req: dict, raw: Optional[bytes] = None) -> dict:
             if raw is None:
                 raise OpError("no file to open")
             text = document_of(raw, req.get("project"))["document"]
+        elif kind == "csv_open":
+            text = csv_open(req.get("activities") or "", req.get("relationships") or "", req.get("data_date") or "",
+                            req.get("hours_per_day") or 8.0, req.get("name") or "CSV import")["document"]
+        elif kind == "csv":
+            return csv_of(req.get("document") or "", req.get("hours_per_day") or 8.0)
+        elif kind == "mspdi":
+            return mspdi_of(req.get("document") or "")
+        elif kind == "diff":
+            return diff_of(req.get("base") or "", req.get("document") or "")
+        elif kind == "library":
+            return library_of(req.get("document") or "", req.get("library_id") or "", req.get("version") or 0, req.get("names"))
         elif kind in ("view", "apply", "xer"):
             text = req.get("document") or ""
             if kind == "apply":

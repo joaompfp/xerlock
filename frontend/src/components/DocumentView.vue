@@ -11,7 +11,12 @@
       <div class="doc-actions">
         <button v-if="!state && file" class="doc-run" :disabled="busy" @click="openFile">Open this file as a document</button>
         <button class="doc-btn" :disabled="busy" @click="($refs.picker as HTMLInputElement).click()">Open a saved document…</button>
+        <button class="doc-btn" :disabled="busy" :aria-pressed="panel === 'csv'" @click="toggle('csv')">Open CSV…</button>
+        <button v-if="state" class="doc-btn" :disabled="busy" :aria-pressed="panel === 'changes'" @click="toggleChanges">Changes since opened</button>
+        <button v-if="state" class="doc-btn" :disabled="busy" :aria-pressed="panel === 'library'" @click="toggle('library')">Calendar library…</button>
         <button v-if="state" class="doc-btn" :disabled="busy" @click="save">Save the document (.json)</button>
+        <button v-if="state" class="doc-btn" :disabled="busy" @click="writeCsv">Write CSV</button>
+        <button v-if="state" class="doc-btn" :disabled="busy" @click="writeMspdi">Write MS Project XML</button>
         <button v-if="state" class="doc-run" :disabled="busy" @click="writeXer">Write a .xer</button>
         <input ref="picker" type="file" accept=".json,application/json" hidden @change="openSaved" />
       </div>
@@ -19,6 +24,10 @@
 
     <div v-if="busy" class="doc-running"><span class="spinner"></span>{{ stage || 'Working…' }}</div>
     <div v-if="error" class="doc-error" role="alert">{{ error }}</div>
+
+    <DocumentCsv v-if="panel === 'csv'" :busy="busy" @open="openCsv" />
+    <DocumentLibrary v-if="state && panel === 'library'" :busy="busy" :libraries="state.summary.libraries" @publish="publishLibrary" @adopt="adoptLibrary" />
+    <DocumentChanges v-if="state && panel === 'changes' && changes" :diff="changes" />
 
     <div v-if="!state" class="doc-empty">
       <p v-if="file">Open the file you loaded as a document to edit it here, or open a document you saved earlier.</p>
@@ -39,36 +48,18 @@
       <p class="doc-basis">{{ state.summary.calc.basis }} Dates marked <i>calc</i> are XERlock's, not the file's.</p>
       <p v-if="droppedText" class="doc-dropped"><b>Not in this document:</b> {{ droppedText }}.</p>
 
-      <div class="doc-edit">
-        <select v-model="form" class="doc-select" aria-label="Change">
-          <option v-for="(label, key) in labels" :key="key" :value="key">{{ label }}</option>
-        </select>
-        <datalist :id="listId"><option v-for="a in state.summary.activities" :key="a.id" :value="a.code">{{ a.name }}</option></datalist>
-        <template v-if="form === 'link' || form === 'unlink'">
-          <label>Predecessor <input v-model="f.pred" :list="listId" class="doc-code" placeholder="Activity ID" /></label>
-          <label>Successor <input v-model="f.succ" :list="listId" class="doc-code" placeholder="Activity ID" /></label>
-          <label v-if="form === 'link'">Type
-            <select v-model="f.type" class="doc-select"><option v-for="[v, l] in linkTypes" :key="v" :value="v">{{ l }}</option></select></label>
-          <label v-if="form === 'link'">Lag (h) <input v-model.number="f.lag" type="number" class="doc-num" /></label>
-        </template>
-        <template v-else>
-          <label>Activity ID <input v-model="f.code" :list="form === 'add_activity' ? undefined : listId" class="doc-code" :placeholder="form === 'add_activity' ? 'New code' : 'Activity ID'" /></label>
-          <label v-if="form === 'add_activity' || form === 'rename'">Name <input v-model="f.name" class="doc-name" /></label>
-          <label v-if="form === 'add_activity' || form === 'duration'">Hours <input v-model.number="f.hrs" type="number" min="0" class="doc-num" /></label>
-        </template>
-        <button class="doc-run" :disabled="busy" @click="apply">Apply</button>
-      </div>
-      <div v-if="problem" class="doc-error" role="alert">{{ problem }}</div>
+      <DocumentEditor :summary="state.summary" :busy="busy" @apply="apply" />
 
       <div class="doc-cols">
         <section>
           <h3 class="doc-h">Activities <input v-model="query" class="doc-filter" placeholder="Filter by code or name" aria-label="Filter activities" /></h3>
           <table class="doc-table">
-            <thead><tr><th>ID</th><th>Name</th><th class="r">Hours</th><th>Start <i>calc</i></th><th>Finish <i>calc</i></th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th class="r">Hours</th><th>Start <i>calc</i></th><th>Finish <i>calc</i></th><th>Progress and constraint</th></tr></thead>
             <tbody>
               <tr v-for="a in shown" :key="a.id" :class="{ 'doc-new': a.created_here }">
                 <td class="mono">{{ a.code }}</td><td>{{ a.name }}</td><td class="r mono">{{ a.hrs }}</td>
                 <td class="mono">{{ a.es || '—' }}</td><td class="mono">{{ a.ef || '—' }}</td>
+                <td class="mono doc-prog">{{ progress(a) }}</td>
               </tr>
             </tbody>
           </table>
@@ -82,7 +73,7 @@
       </div>
 
       <div v-if="xerNotes" class="doc-loss">
-        <b>The .xer was written.</b> UTF-8, with only the six tables the document holds. What it does not carry:
+        <b>The file was written.</b> What it does not carry:
         <ul><li v-for="n in xerNotes" :key="n">{{ n }}</li></ul>
       </div>
     </div>
@@ -92,18 +83,21 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import InfoTip from './ui/InfoTip.vue'
+import DocumentEditor from './DocumentEditor.vue'
+import DocumentChanges from './DocumentChanges.vue'
+import DocumentCsv, { type CsvRequest } from './DocumentCsv.vue'
+import DocumentLibrary from './DocumentLibrary.vue'
 import { downloadBytes } from '../utils/workingCopy'
 import {
-  FORM_LABELS, LINK_TYPES, buildOperations, describeOperation,
-  type DocFields, type DocForm, type DocOperation, type DocState, type DocXer,
+  describeOperation,
+  type DocActivity, type DocCsv, type DocDiff, type DocMspdi, type DocOperation, type DocState, type DocXer,
 } from '../utils/nativeDocument'
 
-let seq = 0
 const SHOWN = 300
 
 export default defineComponent({
   name: 'DocumentView',
-  components: { InfoTip },
+  components: { InfoTip, DocumentEditor, DocumentChanges, DocumentCsv, DocumentLibrary },
   props: {
     /** The File the schedule was parsed from; null when it came back from the browser's cache. */
     file: { type: Object as PropType<File | null>, default: null },
@@ -113,15 +107,14 @@ export default defineComponent({
   emits: ['need-file'],
   data() {
     return {
-      listId: `doc-activities-${++seq}`,
       state: null as DocState | null,
-      busy: false, stage: '', error: null as string | null, problem: null as string | null,
-      form: 'add_activity' as DocForm,
-      f: { code: '', name: '', hrs: 8, pred: '', succ: '', type: 'PR_FS', lag: 0 } as DocFields,
+      /** The document as it was opened, so "changes since opened" has a state of the same lineage to compare with. */
+      base: '',
+      panel: null as 'csv' | 'changes' | 'library' | null,
+      changes: null as DocDiff | null,
+      busy: false, stage: '', error: null as string | null,
       query: '',
       xerNotes: null as string[] | null,
-      labels: FORM_LABELS,
-      linkTypes: LINK_TYPES,
     }
   },
   computed: {
@@ -155,7 +148,7 @@ export default defineComponent({
     async openFile() {
       if (!this.file) return
       const out = await this.call<DocState>({ op: 'open', project: this.projectId ?? undefined }, this.file)
-      if (out) { this.state = out; this.xerNotes = null }
+      if (out) this.adopt0(out)
     },
     async openSaved(e: Event) {
       const input = e.target as HTMLInputElement
@@ -163,15 +156,58 @@ export default defineComponent({
       input.value = ''
       if (!picked) return
       const out = await this.call<DocState>({ op: 'view', document: await picked.text() })
-      if (out) { this.state = out; this.xerNotes = null }
+      if (out) this.adopt0(out)
     },
-    async apply() {
+    /** A document just opened is the base every later change is compared with. */
+    adopt0(out: DocState) { this.state = out; this.base = out.document; this.changes = null; this.xerNotes = null; if (this.panel === 'csv') this.panel = null },
+    async apply(operations: DocOperation[]) {
       if (!this.state) return
-      const built = buildOperations(this.form, this.f, this.state.summary)
-      this.problem = built.ok ? null : built.problem
-      if (!built.ok) return
-      const out = await this.call<DocState>({ op: 'apply', document: this.state.document, operations: built.operations })
-      if (out) { this.state = out; this.xerNotes = null }
+      const out = await this.call<DocState>({ op: 'apply', document: this.state.document, operations })
+      if (out) { this.state = out; this.xerNotes = null; if (this.panel === 'changes') await this.refreshChanges() }
+    },
+    toggle(p: 'csv' | 'changes' | 'library') { this.panel = this.panel === p ? null : p },
+    async toggleChanges() {
+      if (this.panel === 'changes') this.panel = null
+      else await this.refreshChanges()
+    },
+    async refreshChanges() {
+      if (!this.state) return
+      const out = await this.call<DocDiff>({ op: 'diff', base: this.base, document: this.state.document })
+      if (out) { this.changes = out; this.panel = 'changes' }
+    },
+    async openCsv(r: CsvRequest) {
+      const out = await this.call<DocState>({ op: 'csv_open', ...r, name: 'CSV import' })
+      if (out) this.adopt0(out)
+    },
+    async writeCsv() {
+      if (!this.state) return
+      const out = await this.call<DocCsv>({ op: 'csv', document: this.state.document })
+      if (!out) return
+      const name = (this.state.summary.project.name || 'programme').replace(/[^\w.-]+/g, '_')
+      downloadBytes(new TextEncoder().encode(out.activities), `${name}.activities.csv`, 'text/csv')
+      downloadBytes(new TextEncoder().encode(out.relationships), `${name}.relationships.csv`, 'text/csv')
+      const dropped = Object.entries(out.loss.dropped_tables).map(([t, n]) => `${t}: ${n} rows of the source are not in the files`)
+      this.xerNotes = [...dropped, ...out.loss.notes]
+    },
+    async writeMspdi() {
+      if (!this.state) return
+      const out = await this.call<DocMspdi>({ op: 'mspdi', document: this.state.document })
+      if (!out) return
+      const name = (this.state.summary.project.name || 'programme').replace(/[^\w.-]+/g, '_')
+      downloadBytes(new TextEncoder().encode(out.mspdi), `${name}.from-document.xml`, 'application/xml')
+      const dropped = Object.entries(out.loss.dropped_tables).map(([t, n]) => `${t}: ${n} rows of the source are not in the file`)
+      this.xerNotes = [...dropped, ...out.loss.notes]
+    },
+    async publishLibrary(r: { library_id: string; version: number }) {
+      if (!this.state) return
+      const out = await this.call<{ library: { id: string } }>({ op: 'library', document: this.state.document, ...r })
+      if (out) downloadBytes(new TextEncoder().encode(JSON.stringify(out.library, null, 1)), `${r.library_id}.v${r.version}.library.json`, 'application/json')
+    },
+    async adoptLibrary(library: unknown) {
+      await this.apply([{ op: 'adopt_library', library }])
+    },
+    progress(a: DocActivity): string {
+      return [a.actual_finish ? `finished ${a.actual_finish}` : a.actual_start ? `started ${a.actual_start}` : '', a.constraint].filter(Boolean).join(' · ') || '—'
     },
     save() {
       if (!this.state) return
@@ -209,13 +245,7 @@ export default defineComponent({
 .doc-h-sub { font: var(--text-micro); color: var(--ink-3); margin-right: var(--space-3); }
 .doc-warn { color: var(--crit); }
 .doc-basis, .doc-dropped { font: var(--text-micro); color: var(--ink-3); margin: var(--space-2) 0; }
-.doc-edit { display: flex; align-items: flex-end; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); }
-.doc-edit label { display: flex; flex-direction: column; gap: 3px; font: var(--text-micro); color: var(--ink-3); }
-.doc-select, .doc-code, .doc-num, .doc-name, .doc-filter { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 8px; background: var(--panel); color: var(--ink); font: var(--text-small); }
-.doc-code { width: 130px; font-family: var(--font-mono); }
-.doc-num { width: 90px; font-family: var(--font-mono); }
-.doc-name { width: 220px; }
-.doc-filter { margin-left: var(--space-3); font-weight: 400; width: 200px; }
+.doc-filter { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 8px; background: var(--panel); color: var(--ink); font: var(--text-small); margin-left: var(--space-3); font-weight: 400; width: 200px; }
 .doc-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr); gap: var(--space-4); }
 .doc-h { font: var(--text-small); font-weight: 600; color: var(--ink); margin: var(--space-2) 0; }
 .doc-table { width: 100%; border-collapse: collapse; font: var(--text-small); }
@@ -223,6 +253,7 @@ export default defineComponent({
 .doc-table td { padding: 4px 6px; border-bottom: 1px solid var(--line-soft, var(--gray-150)); }
 .doc-table .r { text-align: right; }
 .doc-table .mono, .mono { font-family: var(--font-mono); }
+.doc-prog { color: var(--ink-3); font-size: 12px; }
 .doc-new td { background: var(--accent-soft); }
 .doc-log { margin: 0; padding-left: 20px; font: var(--text-small); color: var(--ink-2); }
 .doc-loss { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--near); background: var(--near-tint); border-radius: var(--radius-sm); font: var(--text-small); color: var(--ink); }

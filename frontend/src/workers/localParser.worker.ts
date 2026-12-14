@@ -35,11 +35,22 @@ export interface WorkingCopyRequest {
 export interface DocumentRequest {
   id: number
   action: 'document'
-  op: 'open' | 'view' | 'apply' | 'xer'
+  op: 'open' | 'view' | 'apply' | 'xer' | 'diff' | 'csv_open' | 'csv' | 'mspdi' | 'library'
   bytes?: ArrayBuffer
   document?: string
   operations?: unknown[]
   project?: number
+  /** diff: the state to compare against. */
+  base?: string
+  /** csv_open: the two tables, the data date and the working day a CSV does not carry. */
+  activities?: string
+  relationships?: string
+  data_date?: string
+  hours_per_day?: number
+  name?: string
+  /** library: the calendars of the document published under this id and version. */
+  library_id?: string
+  version?: number
 }
 export type WorkerRequest = ParseRequest | ScenarioRequest | WorkingCopyRequest | DocumentRequest
 export type ParseResponse =
@@ -133,10 +144,10 @@ function workingCopy(py: PyodideInterface, req: WorkingCopyRequest, stage: (s: s
 }
 
 function nativeDocument(py: PyodideInterface, req: DocumentRequest, stage: (s: string) => void): string {
-  stage(req.op === 'xer' ? 'Writing the .xer on this computer…' : 'Working on the document on this computer…')
+  stage(req.op === 'xer' || req.op === 'csv' || req.op === 'mspdi' ? 'Writing the file on this computer…' : 'Working on the document on this computer…')
   if (req.bytes) py.FS.writeFile('/tmp/doc-source.bin', new Uint8Array(req.bytes))
   py.FS.writeFile('/tmp/doc-request.json', new TextEncoder().encode(
-    JSON.stringify({ op: req.op, document: req.document, operations: req.operations, project: Number.isInteger(req.project) ? req.project : null })))
+    JSON.stringify((({ id: _id, action: _action, bytes: _bytes, ...rest }) => ({ ...rest, project: Number.isInteger(req.project) ? req.project : null }))(req))))
   try {
     return py.runPython(
       "import json, os\nfrom backend import nativedoc\n"

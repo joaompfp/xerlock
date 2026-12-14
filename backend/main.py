@@ -24,7 +24,7 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 app = FastAPI(
     title="XERlock",
-    version="1.46.0",
+    version="1.47.0",
     description="Parses Primavera P6 .xer exports and Microsoft Project files (XML, .mpp) in "
     "memory and returns the full schedule (activities, WBS tree, project stats, longest-path "
     "trace) as JSON. Nothing is persisted.",
@@ -320,6 +320,70 @@ async def native_document_xer(req: StoredDocument):
     """A stored document written as .xer text, with what that file does not carry."""
     try:
         return await run_in_threadpool(nativedoc.xer_of, req.document)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+class DocumentCsv(BaseModel):
+    activities: str
+    relationships: str = ""
+    data_date: str
+    hours_per_day: float = 8.0
+    name: str = "CSV import"
+
+
+class DocumentDiff(StoredDocument):
+    base: str
+
+
+class DocumentLibrary(StoredDocument):
+    library_id: str
+    version: int
+    names: Optional[list] = None
+
+
+@app.post("/api/document/csv-in")
+async def native_document_csv_in(req: DocumentCsv):
+    """Two CSV tables (activities, relationships) as a document. The data date and the working day are the caller's."""
+    try:
+        return await run_in_threadpool(nativedoc.csv_open, req.activities, req.relationships, req.data_date,
+                                       req.hours_per_day, req.name)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/api/document/csv-out")
+async def native_document_csv_out(req: StoredDocument):
+    """A stored document as two CSV tables, with what two tables do not carry."""
+    try:
+        return await run_in_threadpool(nativedoc.csv_of, req.document)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/api/document/mspdi")
+async def native_document_mspdi(req: StoredDocument):
+    """A stored document as MSPDI (Microsoft Project XML). No calculated dates are written, and the loss says so."""
+    try:
+        return await run_in_threadpool(nativedoc.mspdi_of, req.document)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/api/document/diff")
+async def native_document_diff(req: DocumentDiff):
+    """What changed between two states of one document, by identity (refused for documents that share none)."""
+    try:
+        return await run_in_threadpool(nativedoc.diff_of, req.base, req.document)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/api/document/library")
+async def native_document_library(req: DocumentLibrary):
+    """The document's calendars as a shared library at a version; adopt it with the `adopt_library` operation."""
+    try:
+        return await run_in_threadpool(nativedoc.library_of, req.document, req.library_id, req.version, req.names)
     except nativedoc.OpError as e:
         raise HTTPException(422, str(e))
 
