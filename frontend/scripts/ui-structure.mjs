@@ -68,6 +68,19 @@ const msg = (await q.locator('.wc-error').count()) ? await q.locator('.wc-error'
 ok('a dissolve XERlock cannot carry is refused with its reason', /has started|not finish-to-start|nothing to join/.test(msg))
 ok('and no copy is offered', (await q.locator('.wc-headline').count()) === 0)
 
+// A relationship may name an inserted activity only from a row below the insert: above it the code would be read as an id.
+const f = await open(readFileSync(SAMPLE), 'sample.xer')
+await f.locator('.sb-item', { hasText: 'Working copy' }).first().click()
+await f.getByRole('button', { name: 'Add a change' }).click()
+await f.locator('.wc-edit .wc-select').first().selectOption({ label: 'Add a relationship' })
+await f.locator('.wc-edit tr').nth(1).locator('.wc-code').first().fill('ST-020')
+await f.locator('.wc-edit tr').nth(1).locator('.wc-code').nth(1).fill('ZZ-NEW')
+await f.getByRole('button', { name: 'Add a change' }).click()
+await f.locator('.wc-edit tr').nth(2).locator('.wc-select').first().selectOption({ label: 'Insert an activity' })
+await f.locator('.wc-edit tr').nth(2).locator('.wc-code').first().fill('ZZ-NEW')
+await f.locator('.wc-edit tr').nth(2).locator('.wc-name').first().fill('Late insert')
+ok('a relationship above the insert it names is flagged, not sent', /inserted by a row below/.test(await f.locator('.wc-row-hint').first().innerText()))
+
 await b.close()
 ok('no page errors', errors.length === 0)
 if (failures.length) { console.log(`\n${failures.length} check(s) failed`); process.exit(1) }

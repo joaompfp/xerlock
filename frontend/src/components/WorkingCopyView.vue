@@ -325,9 +325,11 @@ export default defineComponent({
     },
     isProgress: isProgressOp,
     needsActivity,
-    /** Codes of the activities inserted by this batch's own rows, which later rows may name. */
-    insertedCodes(): Set<string> {
-      return new Set(this.rows.filter(r => r.op === 'insert_activity' && r.code.trim()).map(r => r.code.trim()))
+    /** Codes of the activities inserted by rows ABOVE `row`: the writer resolves a code only once it has been inserted,
+     *  and an earlier-than-insertion name would be read as an existing activity's id instead. */
+    insertedCodes(row: Row): Set<string> {
+      const above = this.rows.slice(0, this.rows.indexOf(row))
+      return new Set(above.filter(r => r.op === 'insert_activity' && r.code.trim()).map(r => r.code.trim()))
     },
     isEmptyRow(row: Row): boolean {
       if (row.op === 'set_data_date') return false
@@ -349,9 +351,9 @@ export default defineComponent({
         return null
       }
       if (row.op === 'add_link' || row.op === 'remove_link') {
-        const named = (code: string) => act(code) || (this.insertedCodes().has(code.trim()) ? code : null)
-        if (!named(row.pred)) return 'No activity has that predecessor ID in this file.'
-        if (!named(row.succ)) return 'No activity has that successor ID in this file.'
+        const named = (code: string) => act(code) || (this.insertedCodes(row).has(code.trim()) ? code : null)
+        if (!named(row.pred)) return 'No activity has that predecessor ID in this file (an activity inserted by a row below this one cannot be named yet).'
+        if (!named(row.succ)) return 'No activity has that successor ID in this file (an activity inserted by a row below this one cannot be named yet).'
         if (row.pred.trim() === row.succ.trim()) return 'An activity cannot be linked to itself.'
         return null
       }

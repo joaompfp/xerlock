@@ -145,17 +145,31 @@ def insert_activity(doc: XerDoc, edit: dict, where: str, entry: _Entry) -> None:
 
 
 def _references(doc: XerDoc, task_id: int) -> dict:
-    """{table: row count} for every table but TASK that holds a row pointing at the activity."""
+    """{table: row count} for every table but TASK that holds a row pointing at the activity: by `task_id` or
+    `pred_task_id`, or, for user-defined field values, by `fk_id` when the field belongs to activities."""
     out: dict = {}
+
+    def add(name: str, n: int) -> None:
+        if n:
+            out[name] = out.get(name, 0) + n
+
     for name, table in doc.tables.items():
         if name == "TASK":
             continue
         fields = table["fields"]
         for f in ("task_id", "pred_task_id"):
             if f in fields:
-                n = len(doc.rows_where(name, f, task_id))
-                if n:
-                    out[name] = out.get(name, 0) + n
+                add(name, len(doc.rows_where(name, f, task_id)))
+        if "fk_id" in fields:
+            # UDFVALUE.fk_id is the id of whatever object the field is on; the field's type says which table that is.
+            # Without that answer the row is counted: leaving a value behind is worse than refusing.
+            for r in doc.rows_where(name, "fk_id", task_id):
+                owner = ""
+                if name == "UDFVALUE" and doc.has("UDFTYPE") and "udf_type_id" in fields:
+                    types = doc.rows_where("UDFTYPE", "udf_type_id", doc.value(r, doc.field_index(name, "udf_type_id")))
+                    owner = doc.value(types[0], doc.field_index("UDFTYPE", "table_name")) if types and "table_name" in doc.table("UDFTYPE")["fields"] else ""
+                if owner in ("", "TASK"):
+                    add(name, 1)
     return out
 
 

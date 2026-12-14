@@ -318,3 +318,24 @@ def test_the_same_code_cannot_be_inserted_twice_in_one_batch_even_in_two_project
     with pytest.raises(EditRefused, match="already inserted an activity coded 'NEW'"):
         run(two, [{"op": "insert_activity", "proj_id": 1, "code": "NEW", "name": "a", "days": 1},
                   {"op": "insert_activity", "proj_id": 2, "code": "NEW", "name": "b", "days": 1}])
+
+
+# ── Round six: user-defined field values point at an activity by fk_id ────────
+
+def _with_udf(table_name="TASK", fk=2):
+    raw = chain().replace(
+        b"%T\tPROJECT",
+        b"%T\tUDFTYPE\r\n%F\tudf_type_id\ttable_name\tudf_type_label\r\n%R\t5\t" + table_name.encode() + b"\tOwner\r\n"
+        b"%T\tUDFVALUE\r\n%F\tudf_type_id\tfk_id\tudf_text\r\n%R\t5\t" + str(fk).encode() + b"\tvalue\r\n%T\tPROJECT", 1)
+    return raw
+
+
+@pytest.mark.parametrize("op", ["delete_activity", "dissolve_activity"])
+def test_a_user_defined_field_value_on_the_activity_stops_its_removal(op):
+    with pytest.raises(EditRefused, match=r"1 row\(s\) in UDFVALUE"):
+        run(_with_udf(), [{"op": op, "task_id": 2, "drop_links": True}])
+
+
+def test_a_user_defined_field_value_on_something_else_with_the_same_id_does_not():
+    payload, _ = run(_with_udf(table_name="PROJECT"), [{"op": "delete_activity", "task_id": 2, "drop_links": True}])
+    assert "deleted A110" in payload["journal"][0]["detail"]
