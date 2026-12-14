@@ -353,6 +353,8 @@
       @jump="id => $emit('jump', id)"
     />
 
+    <HealthRedundantLogic class="health-section" :data="data" :open="expanded.redundant" @toggle="toggle('redundant')" @jump="id => $emit('jump', id)" />
+
     <!-- DCMA 12: Critical Path Test, only on a file the recalculation reproduces -->
     <HealthCriticalPathTest
       class="health-section"
@@ -437,6 +439,7 @@ import Icon from './Icon.vue'
 import FloatBar from './ui/FloatBar.vue'
 import OpenEndsGlyph from './ui/OpenEndsGlyph.vue'
 import HealthRecalculation from './HealthRecalculation.vue'
+import HealthRedundantLogic from './HealthRedundantLogic.vue'
 import { activityOf, codeOf } from '../utils/activityLookup'
 import HealthCriticalPathTest from './HealthCriticalPathTest.vue'
 import ActivityListTable from './ActivityListTable.vue'
@@ -450,7 +453,7 @@ import type { Annotations } from '../utils/annotations'
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { FloatBar, OpenEndsGlyph, Icon, JumpButton, RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthCriticalPathTest },
+  components: { FloatBar, OpenEndsGlyph, Icon, JumpButton, RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthRedundantLogic, HealthCriticalPathTest },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
@@ -472,6 +475,7 @@ export default defineComponent({
         loe: false,
         driving: false,
         recalc: false,
+        redundant: false,
         cpt: true,
         oos: false,
         resources: false,

@@ -7,8 +7,8 @@
 export const STANDALONE_PYTHON_FILES = [
   'model.py', 'schedule.py', 'xer.py', 'pmxml.py', 'mspdi.py', 'analysis.py',
   'recalc.py', 'recalc_msp.py',
-  'scenario.py', 'activitystats.py', 'qsra.py', 'whatif.py', 'recalculated.py', 'rescheduled.py', 'xerprogress.py', 'xerwrite.py',
+  'scenario.py', 'activitystats.py', 'redundantlogic.py', 'qsra.py', 'whatif.py', 'recalculated.py', 'rescheduled.py', 'xerprogress.py', 'xerwrite.py',
 ]
 
 // The openCPM modules the browser needs (xer.py there is its own .xer reader, not used here).
-export const STANDALONE_LIBRARY_FILES = ['__init__.py', 'worktime.py', 'core.py', 'p6.py', 'msp.py', 'paths.py', 'drag.py', 'montecarlo.py']
+export const STANDALONE_LIBRARY_FILES = ['__init__.py', 'worktime.py', 'core.py', 'p6.py', 'msp.py', 'paths.py', 'drag.py', 'montecarlo.py', 'redundant.py']

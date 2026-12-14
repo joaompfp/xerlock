@@ -123,10 +123,12 @@ describe('standalone parser (Pyodide)', () => {
       + "d = parse_schedule('/tmp/upload.bin')\n"
       + "s = analyse('activitystats', d, {'iterations': 30})\n"
       + "r = analyse('recalculate', d, {})\n"
-      + "json.dumps({'rows': len(s['activities']), 'drag': s['drag_basis'], 'paths': r['float_paths']['paths'][0]['number']})",
+      + "q = analyse('redundantlogic', d, {})\n"
+      + "json.dumps({'redundant': q['links_checked'], 'rows': len(s['activities']), 'drag': s['drag_basis'], 'paths': r['float_paths']['paths'][0]['number']})",
     ) as string
     const out = JSON.parse(json)
     expect(out.rows).toBeGreaterThan(0)
+    expect(out.redundant).toBeGreaterThan(0)
     expect(out.drag).toContain('not a saving that can be realised')
     expect(out.paths).toBe(1)
   }, 120_000)
