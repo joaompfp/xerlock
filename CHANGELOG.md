@@ -14,6 +14,11 @@ snapshots rely on, is a major version.
   or P6's QSRA, and **drag is theoretical** (the finish movement if the activity took no time, unlimited resources) and
   not a saving that can be realised. It starts from the recalculation when Recalculate mode is on.
 
+### Fixed
+- The float path numbering's basis (it follows P6's published description and is not verified against a P6 export that
+  stores `float_path`) was in the result but not on the page. It is now in the Path column's header and cell tooltips and
+  in the provenance statement every export carries. Found by the review of 1.38.0, which I merged before reading it.
+
 ## [1.38.0] - 2026-12-14
 
 ### Added

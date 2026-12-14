@@ -113,6 +113,7 @@ export function applyRecalculated(data: Schedule, result: RecalculatedResult, en
   })
   const recalculated_by: RecalculatedBy = {
     engine_version: engineVersion, options: result.options, differing: result.differing, warnings: result.warnings,
+    float_path_basis: result.float_paths?.basis,
   }
   // The project's own figures are derived from the activities: left as the file has them they would
   // contradict the activities beside them, and a chart drawn on the file's range would clip moved dates.
@@ -143,6 +144,7 @@ export function provenanceStatement(project: { recalculated_by?: RecalculatedBy 
     `Settings used: ${o.progress_mode} progress mode, ${o.float_type} float, lag on the ${o.lag_calendar} calendar, critical = ${o.critical_basis}, data date ${o.data_date ?? 'none'}.`,
     `The dates stored in the file differ from this recalculation in ${by.differing} ${by.differing === 1 ? 'activity' : 'activities'}.`,
     ...by.warnings.map(w => `Note: ${w}.`),
+    ...(by.float_path_basis ? [`Float path numbers: ${by.float_path_basis}.`] : []),
   ]
 }
 
