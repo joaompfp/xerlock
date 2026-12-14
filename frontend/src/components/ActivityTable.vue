@@ -40,6 +40,7 @@
           <th @click="sortBy('early_start')" class="sortable num">Start {{ sortIcon('early_start') }}</th>
           <th @click="sortBy('early_end')" class="sortable num">End {{ sortIcon('early_end') }}</th>
           <th @click="sortBy('total_float_hrs')" class="sortable num">Float {{ sortIcon('total_float_hrs') }}</th>
+          <th v-if="hasRecalc" class="num" title="Float path, numbered by XERlock's engine (1 = the longest path). Not stored in the file; present only because the schedule is recalculated.">Path</th>
           <template v-if="storedShown"><th class="num stored-col">File's start</th><th class="num stored-col">File's end</th><th class="num stored-col">File's float</th></template>
           <th v-if="hasRecalc" class="num" title="Float path, numbered by XERlock's engine (1 = the longest path). Not stored in the file; present only because the schedule is recalculated.">Path</th>
         </tr>
@@ -75,6 +76,7 @@
           <td class="num-cell"><span :class="markClass(act, 'es')" :title="markTitle(act, 'es')">{{ formatDate(displayStart(act)) }}</span></td>
           <td class="num-cell"><span :class="markClass(act, 'ef')" :title="markTitle(act, 'ef')">{{ formatDate(displayEnd(act)) }}</span></td>
           <td class="num-cell" :class="floatClass(act.total_float_hrs)"><span :class="markClass(act, 'tf')" :title="markTitle(act, 'tf')">{{ formatFloat(act.total_float_hrs, act.calendar_hrs_per_day) }}</span></td>
+          <td v-if="hasRecalc" class="num-cell" :title="act.recalc?.float_path ? 'Float path ' + act.recalc.float_path + ', numbered by XERlock\'s engine; the file stores no such number' : ''"><span v-if="act.recalc?.float_path" class="recalc-val">{{ act.recalc.float_path }}</span></td>
           <template v-if="storedShown">
             <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_start) : '' }}</td>
             <td class="num-cell stored-col">{{ act.recalc ? formatDate(act.recalc.stored.early_end) : '' }}</td>
