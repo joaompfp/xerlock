@@ -30,7 +30,18 @@ export interface WorkingCopyRequest {
   filename: string
   version: string
 }
-export type WorkerRequest = ParseRequest | ScenarioRequest | WorkingCopyRequest
+/** The native document (backend/nativedoc.py): a file opened as openCPM's document, a stored document viewed,
+ *  edited by logged operations, or written as a .xer. The document text goes in and comes back; nothing leaves. */
+export interface DocumentRequest {
+  id: number
+  action: 'document'
+  op: 'open' | 'view' | 'apply' | 'xer'
+  bytes?: ArrayBuffer
+  document?: string
+  operations?: unknown[]
+  project?: number
+}
+export type WorkerRequest = ParseRequest | ScenarioRequest | WorkingCopyRequest | DocumentRequest
 export type ParseResponse =
   | { id: number; stage: string }
   | { id: number; ok: true; json: string; bytes?: Uint8Array }
@@ -121,6 +132,25 @@ function workingCopy(py: PyodideInterface, req: WorkingCopyRequest, stage: (s: s
   }
 }
 
+function nativeDocument(py: PyodideInterface, req: DocumentRequest, stage: (s: string) => void): string {
+  stage(req.op === 'xer' ? 'Writing the .xer on this computer…' : 'Working on the document on this computer…')
+  if (req.bytes) py.FS.writeFile('/tmp/doc-source.bin', new Uint8Array(req.bytes))
+  py.FS.writeFile('/tmp/doc-request.json', new TextEncoder().encode(
+    JSON.stringify({ op: req.op, document: req.document, operations: req.operations, project: Number.isInteger(req.project) ? req.project : null })))
+  try {
+    return py.runPython(
+      "import json, os\nfrom backend import nativedoc\n"
+        + "req = json.load(open('/tmp/doc-request.json'))\n"
+        + "raw = open('/tmp/doc-source.bin', 'rb').read() if os.path.exists('/tmp/doc-source.bin') else None\n"
+        + "json.dumps(nativedoc.run(req, raw))",
+    ) as string
+  } finally {
+    for (const path of ['/tmp/doc-source.bin', '/tmp/doc-request.json']) {
+      try { py.FS.unlink(path) } catch { /* already gone */ }
+    }
+  }
+}
+
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const req = e.data
   const stage = (s: string) => post({ id: req.id, stage: s })
@@ -129,6 +159,10 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     const py = await ready.catch(err => { ready = null; throw err })
     if (req.action === 'scenario') {
       post({ id: req.id, ok: true, json: await scenario(py, req, stage) })
+      return
+    }
+    if (req.action === 'document') {
+      post({ id: req.id, ok: true, json: nativeDocument(py, req, stage) })
       return
     }
     if (req.action === 'workingcopy') {

@@ -4,7 +4,7 @@
 
 import type { Schedule } from '../types/schedule'
 import type { OnStage } from './parseSchedule'
-import type { ParseResponse, ScenarioRequest, WorkerRequest, WorkingCopyRequest } from '../workers/localParser.worker'
+import type { DocumentRequest, ParseResponse, ScenarioRequest, WorkerRequest, WorkingCopyRequest } from '../workers/localParser.worker'
 
 interface Pending { resolve: (v: unknown) => void; reject: (e: Error) => void; onStage?: OnStage }
 
@@ -92,5 +92,20 @@ export async function runWorkingCopyLocally(
     getWorker().postMessage({
       id, action: 'workingcopy', bytes, edits, filename: file.name, version,
     } satisfies WorkingCopyRequest, [bytes])
+  })
+}
+
+/** One request of the Document view. The file's bytes (to open) or the stored document text go in and the
+ *  document text and its summary come back, all in this worker. */
+export async function runDocumentLocally<T>(
+  request: Omit<DocumentRequest, 'id' | 'action' | 'bytes'>,
+  file?: File,
+  onStage?: OnStage,
+): Promise<T> {
+  const bytes = file ? await file.arrayBuffer() : undefined
+  const id = nextId++
+  return new Promise<T>((resolve, reject) => {
+    pending.set(id, { resolve: resolve as (v: unknown) => void, reject, onStage })
+    getWorker().postMessage({ id, action: 'document', ...request, bytes } satisfies DocumentRequest, bytes ? [bytes] : [])
   })
 }

@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.46.0] - 2026-12-14
+
+### Added
+- **The Document view** (sidebar, Analysis, XERlock#139 section 2). Open the file you loaded as openCPM's native document
+  (an identity of its own for every activity and relationship, whatever the file called it), or open a document you
+  saved. Edit it with logged operations: add, rename, change duration, delete an activity, add and remove a
+  relationship. Each is checked whole and a refusal is named (a link that would close a logic loop, a code two
+  activities share) with nothing changed. The log lists every operation in words, with the value it replaced; dates
+  shown are XERlock's engine's, marked *calc* with their basis stated. Save the document as canonical JSON, or write
+  a .xer from it: the page says what that file does not carry (tables the document does not hold, activities created
+  here). Everything runs in the browser; nothing is uploaded.
+
+### Changed
+- A refusal from the document's operations reaches the page by its own words, like the working copy's.
+
 ## [1.45.0] - 2026-12-14
 
 ### Added
