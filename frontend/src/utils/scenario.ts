@@ -241,3 +241,19 @@ export async function runRedundantLogic(data: Schedule, onStage?: (s: string) =>
   const { runScenarioLocally } = await import('./localParser')
   return await runScenarioLocally('redundantlogic', slim(data), {}, onStage) as RedundantLogicResult
 }
+
+/** backend/halfstepanalysis.py's answer: the finish movement between two files split into progress and replanning. */
+export interface HalfStepResult {
+  schema: 'xerlock.halfstep/1'
+  earlier_finish: string; intermediate_finish: string; later_finish: string
+  progress_days: number; replanning_days: number; total_days: number
+  /** Activities whose stored dates differ from the engine's recalculation, per file: nonzero means the figures are the engine's. */
+  stale: { earlier: number; later: number }
+  /** The method and its order of steps; shown with the figures. */
+  basis: string
+}
+
+export async function runHalfStep(later: Schedule, earlier: Schedule, onStage?: (s: string) => void): Promise<HalfStepResult> {
+  const { runScenarioLocally } = await import('./localParser')
+  return await runScenarioLocally('halfstep', slim(later), { earlier: slim(earlier) } as unknown as Record<string, unknown>, onStage) as HalfStepResult
+}

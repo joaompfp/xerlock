@@ -131,6 +131,8 @@
     </CollapsibleSection>
 
     <!-- Slip tornado -->
+    <CompareHalfStep :current="current" :baseline="baseline" />
+
     <CollapsibleSection class="compare-section" v-if="tornadoRows.length" :open="expanded.tornado" @toggle="toggle('tornado')">
       <template #title>Biggest Movers <em>({{ dateChanges.length }})</em></template>
       <template #hint>Finish-date change per activity — slips grow right, gains grow left</template>
@@ -311,6 +313,7 @@ import CollapsibleSection from './CollapsibleSection.vue'
 import CompareTable from './CompareTable.vue'
 import CompareVerdict from './CompareVerdict.vue'
 import CompareScorecard from './CompareScorecard.vue'
+import CompareHalfStep from './CompareHalfStep.vue'
 import { formatDate, formatFloat, formatHours } from '../utils/format'
 import { cstrLabel, displayStart, displayEnd } from '../utils/p6'
 import { actualDateChanges, baselineExecutionIndex, constraintChanges, finishVerdict, finishDrivers, longestPathStability, type ActualChange, type ExecutionIndex, type FinishDrivers, type PathChange, type FinishVerdict, type MatchedPair, type Stability } from '../utils/compareChecks'
@@ -325,7 +328,7 @@ import WaterfallBars from './ui/WaterfallBars.vue'
 type SectionKey = 'drivers' | 'milestones' | 'tornado' | 'dates' | 'durations' | 'actuals' | 'constraints' | 'float' | 'critical' | 'logic' | 'addrem' | 'bei'
 export default defineComponent({
   name: 'CompareView',
-  components: { CollapsibleSection, CompareTable, CompareVerdict, CompareScorecard, WaterfallBars },
+  components: { CollapsibleSection, CompareTable, CompareVerdict, CompareScorecard, CompareHalfStep, WaterfallBars },
   mixins: [rowLimitMixin],
   props: {
     // Either side may be a snapshot saved by an older version; see types/schedule.ts.

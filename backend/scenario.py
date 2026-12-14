@@ -338,7 +338,10 @@ def analyse(kind: str, schedule: dict, options: Optional[dict] = None) -> dict:
     if kind == "redundantlogic":
         from backend import redundantlogic
         return redundantlogic.run(schedule, options or {})
-    raise NotSupported(f"unknown analysis '{kind}' — expected 'qsra', 'whatif', 'recalculate', 'activitystats' or 'redundantlogic'")
+    if kind == "halfstep":
+        from backend import halfstepanalysis
+        return halfstepanalysis.run(schedule, options or {})
+    raise NotSupported(f"unknown analysis '{kind}' — expected 'qsra', 'whatif', 'recalculate', 'activitystats', 'redundantlogic' or 'halfstep'")
 
 
 def replace_remaining(tasks, factors: dict) -> list:
