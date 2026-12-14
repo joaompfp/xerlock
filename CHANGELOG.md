@@ -18,6 +18,10 @@ snapshots rely on, is a major version.
 
 ## [1.42.0] - 2026-12-14
 
+> Correction, found by the review of 1.43.0: the notes this entry describes (a setting the file does not state, the
+> Must Finish By float anchor switched off) were not reaching the page for real uploads, because XERlock still kept its
+> own copy of the engine's input builder. 1.43.0 removes that copy and uses openCPM's, and tests the real upload path.
+
 ### Changed
 - openCPM 0.7.0: **settings the engine ignored or assumed are now named in the recalculation's notes** instead of
   defaulted in silence: the option to anchor float on the project's Must Finish By date (modelled when on, which every

@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from opencpm import p6 as cpm
+from opencpm.xer import engine_input as xer_input
 from backend import calcsettings
 
 # DCMA 12 test delay: 600 working days is the common practice value used with the
@@ -36,60 +37,10 @@ def _hrs(s) -> Optional[float]:
         return None
 
 
-def engine_input(task_rows: list, pred_rows: list, project: dict, sched: dict):
-    """(tasks, links, options) for cpm.schedule from the raw TASK, TASKPRED, PROJECT
-    rows of one project and its SCHEDOPTIONS row."""
-    pid = str(project.get("proj_id"))
-    tasks = [cpm.Task(
-        id=int(r["task_id"]),
-        task_type=r.get("task_type", ""),
-        status=r.get("status_code", ""),
-        clndr_id=r.get("clndr_id", ""),
-        remaining_hrs=_hrs(r.get("remain_drtn_hr_cnt")) or 0.0,
-        act_start=_dt(r.get("act_start_date")),
-        act_end=_dt(r.get("act_end_date")),
-        cstr_type=r.get("cstr_type", ""),
-        cstr_date=_dt(r.get("cstr_date")),
-        cstr_type2=r.get("cstr_type2", ""),
-        cstr_date2=_dt(r.get("cstr_date2")),
-        expect_end=_dt(r.get("expect_end_date")),
-        external_dates=bool(_dt(r.get("external_early_start_date")) or _dt(r.get("external_late_end_date"))),
-        suspend_date=_dt(r.get("suspend_date")),
-        resume_date=_dt(r.get("resume_date")),
-    ) for r in task_rows if r.get("proj_id") == pid]
-    # Every relationship touching this project, cross-project ones included: the
-    # engine refuses those explicitly rather than dropping them.
-    links = []
-    for r in pred_rows:
-        if r.get("proj_id") != pid and r.get("pred_proj_id") != pid:
-            continue
-        try:
-            links.append(cpm.Link(int(r["pred_task_id"]), int(r["task_id"]), r.get("pred_type", ""),
-                                  _hrs(r.get("lag_hr_cnt")) or 0.0))
-        except (KeyError, ValueError):
-            continue
-    # P6 stores its three progress modes as two flags; neither set means Actual Dates.
-    if sched.get("sched_progress_override") == "Y":
-        mode = "override"
-    elif sched.get("sched_retained_logic") == "Y" or not sched:
-        mode = "retained"
-    else:
-        mode = "actual"
-    opts = cpm.Options(
-        data_date=_dt(project.get("last_recalc_date")),
-        progress_mode=mode,
-        float_type=sched.get("sched_float_type") or "FT_FF",
-        lag_calendar=sched.get("sched_calendar_on_relationship_lag") or "rcal_Predecessor",
-        open_ends_critical=sched.get("sched_open_critical_flag") == "Y",
-        use_expected_finish=sched.get("sched_use_expect_end_flag") == "Y",
-        must_finish=_dt(project.get("plan_end_date")),
-        plan_start=_dt(project.get("plan_start_date")),
-        ss_lag_from_actual_start=sched.get("sched_lag_early_start_flag") == "N",
-        multiple_float_paths=sched.get("enable_multiple_longest_path_calc") == "Y"
-        or any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid),
-        float_path_data=any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid),
-    )
-    return tasks, links, opts
+# The mapping from the raw tables to the engine's input is openCPM's (opencpm.xer.engine_input): it carries what the
+# file does not state (`Options.assumed`) and the settings the engine only warns about, which a second copy here
+# would have to keep in step.
+engine_input = xer_input
 
 
 def stored_dates(task_rows: list, pid: str) -> dict:
