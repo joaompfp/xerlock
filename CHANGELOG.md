@@ -22,6 +22,12 @@ snapshots rely on, is a major version.
   to the project the activity is inserted into. Two neighbouring activities can be dissolved in one batch (the second takes
   back the join the first added), and the page names the project it inserts into, so a multi-project file works.
 
+### Fixed
+- The working-copy writer read a CP1252 file's text as UTF-8, which is what P6 exports mostly are not: an accented activity
+  name or code was misread, so the journal showed a replacement character for the name an edit replaced, a rename to
+  the name an activity already had was not noticed, and an inserted code could duplicate an existing accented one. It now
+  reads each cell in the file's own encoding.
+
 ## [1.43.1] - 2026-12-14
 
 ### Changed

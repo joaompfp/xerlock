@@ -138,10 +138,10 @@ class XerDoc:
         except ValueError:
             raise EditRefused(f"This export's {table} table has no '{field}' column.")
 
-    @staticmethod
-    def value(row: _Row, i: int) -> str:
+    def value(self, row: _Row, i: int) -> str:
+        """A cell as text, decoded in the file's own encoding (P6 exports are mostly CP1252, not UTF-8)."""
         vals = row["values"]
-        return vals[i].decode("utf-8", "replace") if i < len(vals) else ""
+        return vals[i].decode(self.encoding, "replace") if i < len(vals) else ""
 
     def live_rows(self, table: str) -> list:
         """The table's rows as the batch stands: those an earlier edit deleted are gone, those it added are there."""

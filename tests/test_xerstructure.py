@@ -289,3 +289,21 @@ def test_a_code_of_a_deleted_insert_does_not_resolve_to_whatever_takes_its_id_ne
         {"op": "add_link", "pred": 2, "succ": "B2"},
     ])
     assert "B2" in payload["journal"][3]["detail"]
+
+
+# ── Round four: the file's own encoding ───────────────────────────────────────
+
+def _cp1252(code="Café"):
+    return xer_text(tasks=[task_row(1, code, "Café name"), task_row(2, "A110", "Other")], links=[], encoding="cp1252")
+
+
+def test_a_duplicate_code_is_found_in_a_cp1252_file_too():
+    with pytest.raises(EditRefused, match="already used"):
+        run(_cp1252(), [{"op": "insert_activity", "code": "Café", "name": "x", "days": 1}])
+
+
+def test_the_journal_reads_a_cp1252_name_as_it_is_written():
+    payload, _ = run(_cp1252(), [{"op": "set_name", "task_id": 1, "name": "New"}])
+    assert "Café name" in payload["journal"][0]["detail"]
+    with pytest.raises(EditRefused, match="already called that"):
+        run(_cp1252(), [{"op": "set_name", "task_id": 1, "name": "Café name"}])
