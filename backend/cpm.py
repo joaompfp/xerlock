@@ -92,6 +92,8 @@ class Options:
     # float_path numbers are stored on the activities. A report is unaffected; a write-back would
     # have to carry them, so it declines (see write_back_refusal in backend/recalc.py).
     float_path_data: bool = False
+    # PROJECT.plan_start_date: unstarted work does not start before it, even when the data date is earlier.
+    plan_start: Optional[datetime] = None
 
 
 def lag_calendar(basis: str, pred_cal: WorkCalendar, succ_cal: WorkCalendar,
@@ -260,6 +262,9 @@ class _Engine:
         # Remaining work starts no earlier than the data date. Under "Actual Dates" an
         # actual start after the data date is honoured instead.
         floor = self.dd
+        # Work not yet started waits for the project's planned start when that is later than the data date.
+        if not t.started and self.opts.plan_start and self.opts.plan_start > floor:
+            floor = self.opts.plan_start
         if t.status == ACTIVE and self.opts.progress_mode == "actual" and t.act_start and t.act_start > self.dd:
             floor = t.act_start
         # Suspended work picks up at the resume date, whatever the progress mode says about logic.

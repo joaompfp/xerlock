@@ -82,6 +82,7 @@ def engine_input(task_rows: list, pred_rows: list, project: dict, sched: dict):
         open_ends_critical=sched.get("sched_open_critical_flag") == "Y",
         use_expected_finish=sched.get("sched_use_expect_end_flag") == "Y",
         must_finish=_dt(project.get("plan_end_date")),
+        plan_start=_dt(project.get("plan_start_date")),
         ss_lag_from_actual_start=sched.get("sched_lag_early_start_flag") == "N",
         multiple_float_paths=sched.get("enable_multiple_longest_path_calc") == "Y"
         or any(r.get("float_path") for r in task_rows if r.get("proj_id") == pid),

@@ -93,6 +93,7 @@ def options_of(schedule: dict) -> cpm.Options:
         open_ends_critical=bool(o.get("open_ends_critical")),
         use_expected_finish=bool(o.get("use_expected_finish")),
         must_finish=_dt(o.get("plan_end_date")),
+        plan_start=_dt(o.get("plan_start_date")),
         ss_lag_from_actual_start=bool(o.get("ss_lag_from_actual_start")),
         # A file scheduled with multiple float paths is refused by the recalculation
         # before it reaches here, so the engine never runs with this set.

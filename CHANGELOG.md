@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.35.0] - 2026-12-14
+
+### Fixed
+- **A project that has not started is scheduled from its planned start.** Unstarted work does not start before the
+  project's planned start date when that is later than the data date, as in P6. The engine used the data date only, so
+  recalculating a programme loaded before it begins put every activity too early. On a real export of that kind the
+  activities that disagreed with the stored dates went from 4,217 of 4,217 to 106. Projects whose planned start is on or
+  before the data date, which is nearly all of them, are unaffected.
+
 ## [1.34.0] - 2026-12-14
 
 ### Fixed

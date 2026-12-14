@@ -313,6 +313,18 @@ def test_completed_work_sits_on_the_data_date_and_lags_count_from_its_actual_fin
     assert run([earlier, task(2, 8)], [Link(1, 2, "PR_FS", 4)])[2].es == DD
 
 
+def test_unstarted_work_waits_for_the_projects_planned_start():
+    later = dt(2026, 3, 9, 8)  # the Monday after the data date
+    o = opts(plan_start=later)
+    d = run([task(1, 8), task(2, 8)], [Link(1, 2)], o)
+    assert (d[1].es, d[2].es) == (later, dt(2026, 3, 10, 8))
+    # Work already in progress is placed from the data date, not the planned start.
+    started = task(1, 16, status="TK_Active", act_start=dt(2026, 2, 25, 8))
+    assert run([started], [], o)[1].es == DD
+    # A planned start before the data date changes nothing.
+    assert run([task(1, 8)], [], opts(plan_start=dt(2026, 2, 2, 8)))[1].es == DD
+
+
 def test_a_completed_activity_with_an_actual_date_after_the_data_date_holds_nothing_back():
     # Finished Wed 4th 16:00 but the data date is Mon 2nd: P6 releases the successors from the data date.
     done = task(1, 0, status="TK_Complete", act_start=dt(2026, 2, 23, 8), act_end=dt(2026, 3, 4, 16))
