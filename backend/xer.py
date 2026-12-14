@@ -196,6 +196,7 @@ def schedule_options_for(raw_tables: dict, proj_id) -> dict:
         # The "must finish by" date the backward pass works back from, when the project
         # has one; the scenario tools reschedule from the same options, so they need it.
         "plan_end_date": (proj.get("plan_end_date") or "").strip() or None,
+        "plan_start_date": (proj.get("plan_start_date") or "").strip() or None,
         # The scenario tools rebuild the engine's options from this dict; this flag
         # decides whether an SS lag counts from the actual start (backend/recalc.py).
         "ss_lag_from_actual_start": opts.get("sched_lag_early_start_flag") == "N",

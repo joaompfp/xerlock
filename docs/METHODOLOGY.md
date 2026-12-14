@@ -268,6 +268,12 @@ computed):
   still differs on those files is the backward pass of two activities and the early dates
   of zero-duration ALAP milestones, which the engine places at the close of a working day
   where P6 stores the next opening.
+- *Project planned start* (`plan_start_date`): work that has not started does not start
+  before it, when it is later than the data date. A not-yet-started project is scheduled
+  from it, not from the data date. On a real P6 export of an unstarted project whose planned
+  start is three weeks after its data date, using the data date made all 4,217 activities
+  disagree with the stored dates and using the planned start left 106 (the late dates of the
+  as-late-as-possible activities). Started work is placed from the data date as before.
 - *Expected finish* (`expect_end_date`, when `sched_use_expect_end_flag` is on) replaces
   the early finish when it is later than the early start (unverified on real files).
 - *Level of effort* never drives. It starts with the earliest link from its predecessors

@@ -30,6 +30,7 @@
    "critical_type": "CT_TotFloat",
    "critical_float_hrs": 0.0,
    "plan_end_date": null,
+   "plan_start_date": "2026-01-21 08:00",
    "ss_lag_from_actual_start": false
   },
   "cpli": {
