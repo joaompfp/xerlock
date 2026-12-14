@@ -1,6 +1,7 @@
 """The native document over the API."""
 
 import json
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -77,3 +78,14 @@ def test_the_view_run_names_what_it_cannot_do():
         nativedoc.run({"op": "view", "document": "x"})
     with pytest.raises(nativedoc.OpError, match="unknown request"):
         nativedoc.run({"op": "nope"})
+
+
+def test_a_named_project_of_a_multi_project_file_is_the_one_opened(tmp_path):
+    from backend import nativedoc
+    from tests.test_multiproject import two_project_xer
+    path, _ = two_project_xer(tmp_path, kept=10)
+    raw = Path(path).read_bytes()
+    default = nativedoc.run({"op": "open"}, raw)["summary"]
+    other = nativedoc.run({"op": "open", "project": 999}, raw)["summary"]
+    assert len(default["activities"]) == 24 and len(other["activities"]) == 10
+    assert other["project"]["name"] == "DEMO-BL"

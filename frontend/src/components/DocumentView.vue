@@ -29,6 +29,7 @@
 
     <div v-else class="doc-body">
       <div class="doc-headline">
+        <b class="doc-h-name">{{ state.summary.project.name }}</b>
         <span class="doc-h-k">{{ state.summary.activities.length }}</span><span class="doc-h-sub">activities</span>
         <span class="doc-h-k">{{ state.summary.relationships.length }}</span><span class="doc-h-sub">relationships</span>
         <span class="doc-h-k">{{ state.summary.log.length }}</span><span class="doc-h-sub">operations applied</span>
@@ -106,6 +107,8 @@ export default defineComponent({
   props: {
     /** The File the schedule was parsed from; null when it came back from the browser's cache. */
     file: { type: Object as PropType<File | null>, default: null },
+    /** The project of the file that is on screen: a multi-project file opens the one shown, not the default. */
+    projectId: { type: Number as PropType<number | null>, default: null },
   },
   emits: ['need-file'],
   data() {
@@ -151,7 +154,7 @@ export default defineComponent({
     },
     async openFile() {
       if (!this.file) return
-      const out = await this.call<DocState>({ op: 'open' }, this.file)
+      const out = await this.call<DocState>({ op: 'open', project: this.projectId ?? undefined }, this.file)
       if (out) { this.state = out; this.xerNotes = null }
     },
     async openSaved(e: Event) {
@@ -201,6 +204,7 @@ export default defineComponent({
 .doc-empty p { font: var(--text-small); color: var(--ink-2); }
 .doc-hint { font: var(--text-micro); color: var(--ink-3); }
 .doc-headline { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel-2); }
+.doc-h-name { color: var(--ink); margin-right: var(--space-3); }
 .doc-h-k { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--ink); }
 .doc-h-sub { font: var(--text-micro); color: var(--ink-3); margin-right: var(--space-3); }
 .doc-warn { color: var(--crit); }

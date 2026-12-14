@@ -229,7 +229,7 @@
 
       <!-- Document: the programme as openCPM's native document, edited by logged operations in the worker. -->
       <div v-if="opened.includes('document')" v-show="tab === 'document'" class="section section-full">
-        <DocumentView :file="currentFile" @need-file="pickFile" />
+        <DocumentView :file="currentFile" :project-id="data.project.proj_id" @need-file="pickFile" />
       </div>
 
       <!-- Calendars -->
