@@ -21,7 +21,7 @@ def upload():
 def test_a_file_becomes_a_canonical_document():
     out = upload()
     d = json.loads(out["document"])
-    assert d["schema_version"] == 1 and len(d["activities"]) == out["activities"] > 0
+    assert d["schema_version"] == 2 and len(d["activities"]) == out["activities"] > 0
     assert d["activities"][0]["source"]["key"] and d["activities"][0]["id"] != d["activities"][0]["source"]["key"]
 
 
@@ -89,3 +89,102 @@ def test_a_named_project_of_a_multi_project_file_is_the_one_opened(tmp_path):
     other = nativedoc.run({"op": "open", "project": 999}, raw)["summary"]
     assert len(default["activities"]) == 24 and len(other["activities"]) == 10
     assert other["project"]["name"] == "DEMO-BL"
+
+
+def _opened():
+    from backend import nativedoc
+    return nativedoc.run({"op": "open"}, SAMPLE_XER.read_bytes())
+
+
+def test_the_new_operations_go_through_the_same_route():
+    from backend import nativedoc
+    o = _opened()
+    s = o["summary"]
+    a = next(x for x in s["activities"] if x["status"] == "TK_NotStart")
+    cal = s["calendars"][0]["id"]
+    out = nativedoc.run({"op": "apply", "document": o["document"], "operations": [
+        {"op": "set_constraint", "activity": a["id"], "type": "CS_MSOA", "date": "2099-01-04 08:00"},
+        {"op": "add_exception", "calendar": cal, "date": "2031-05-05"},
+        {"op": "add_wbs", "code": "NEW", "name": "New area"}]})
+    t = out["summary"]
+    assert next(x for x in t["activities"] if x["id"] == a["id"])["constraint"].startswith("CS_MSOA")
+    assert t["calendars"][0]["exceptions"] == s["calendars"][0]["exceptions"] + 1 and t["wbs"][-1]["code"] == "NEW"
+
+
+def test_the_change_since_opening_is_by_identity_and_in_codes():
+    from backend import nativedoc
+    o = _opened()
+    a = o["summary"]["activities"][0]
+    out = nativedoc.run({"op": "apply", "document": o["document"], "operations": [
+        {"op": "set", "activity": a["id"], "field": "task_name", "value": "Renamed"},
+        {"op": "add_activity", "code": "NEW1", "duration_hrs": 8}]})
+    d = nativedoc.run({"op": "diff", "base": o["document"], "document": out["document"]})
+    assert not d["empty"]
+    acts = d["diff"]["activities"]
+    assert [x["label"] for x in acts["added"]] == ["NEW1"] and acts["changed"][0]["label"] == a["code"]
+    assert acts["changed"][0]["fields"] == [{"field": "task_name", "was": a["name"], "now": "Renamed"}]
+    same = nativedoc.run({"op": "diff", "base": o["document"], "document": o["document"]})
+    assert same["empty"]
+
+
+def test_a_diff_of_unrelated_documents_is_refused():
+    import pytest
+    from backend import nativedoc
+    a, b = _opened(), _opened()     # two reads of one file are two documents: their identities are not shared
+    with pytest.raises(nativedoc.OpError, match="not states of the same document"):
+        nativedoc.run({"op": "diff", "base": a["document"], "document": b["document"]})
+
+
+def test_csv_in_and_out_and_a_library_between_documents():
+    from backend import nativedoc
+    r = client.post("/api/document/csv-in", json={
+        "activities": "id,code,name,duration_days\n1,A,Alpha,2\n2,B,Beta,1\n", "relationships": "pred,succ\n1,2\n",
+        "data_date": "2026-03-02 08:00"})
+    assert r.status_code == 200
+    doc = r.json()["document"]
+    assert nativedoc.run({"op": "view", "document": doc})["summary"]["calc"]["ok"]
+    out = client.post("/api/document/csv-out", json={"document": doc}).json()
+    assert out["activities"].startswith("id,code,name") and any("calendars" in n for n in out["loss"]["notes"])
+    bad = client.post("/api/document/csv-in", json={"activities": "id,duration_days\n1,1\n", "data_date": "soon"})
+    assert bad.status_code == 422 and "no data date" in bad.json()["detail"]
+    lib = client.post("/api/document/library", json={"document": doc, "library_id": "shop", "version": 1}).json()["library"]
+    other = nativedoc.run({"op": "open"}, SAMPLE_XER.read_bytes())
+    adopted = nativedoc.run({"op": "apply", "document": other["document"],
+                             "operations": [{"op": "adopt_library", "library": lib}]})
+    assert adopted["summary"]["libraries"] == {"shop": 1}
+    assert any(c["name"].startswith("Mon-Fri") for c in adopted["summary"]["calendars"])
+    again = client.post("/api/document/ops", json={"document": adopted["document"], "operations": [{"op": "adopt_library", "library": lib}]})
+    assert again.status_code == 422 and "already holds library shop" in again.json()["detail"]
+
+
+def test_the_diff_route():
+    o = upload()
+    ops = [{"op": "add_activity", "code": "NEW1", "duration_hrs": 8}]
+    after = client.post("/api/document/ops", json={"document": o["document"], "operations": ops}).json()["document"]
+    r = client.post("/api/document/diff", json={"base": o["document"], "document": after})
+    assert r.status_code == 200 and r.json()["diff"]["activities"]["added"][0]["label"] == "NEW1"
+
+
+def test_the_mspdi_written_from_a_document_reads_back_in_the_mspdi_reader():
+    """The oracle for the writer is the reader this app already has for Microsoft Project files."""
+    from backend import mspdi
+    o = _opened()
+    acts = o["summary"]["activities"]
+    # Two activities with no link between them in the sample: a start-to-start link with a lag.
+    linked = {(r["pred"], r["succ"]) for r in o["summary"]["relationships"]}
+    pred, succ = next((x, y) for x in acts for y in acts if x is not y and (x["id"], y["id"]) not in linked and (y["id"], x["id"]) not in linked)
+    edited = client.post("/api/document/ops", json={"document": o["document"], "operations": [
+        {"op": "add_activity", "code": "NEW1", "name": "Inserted", "duration_hrs": 24},
+        {"op": "link", "pred": pred["id"], "succ": succ["id"], "type": "PR_SS", "lag_hrs": 8}]}).json()["document"]
+    r = client.post("/api/document/mspdi", json={"document": edited})
+    assert r.status_code == 200
+    out = r.json()
+    assert any("calculates them when it opens the file" in n for n in out["loss"]["notes"])
+    read = mspdi.parse_mspdi(out["mspdi"].encode())
+    names = {x["task_name"].split(" ")[0]: x for x in read["activities"]}
+    assert len(read["activities"]) == len(acts) + 1 and names["NEW1"]["duration_hrs"] == 24
+    assert read["project"]["data_date"].startswith("2026-03-02") and read["project"]["total_milestones"] == 2
+    links = [(x["task_name"].split(" ")[0], s["type"], s["lag_hrs"], next(y for y in read["activities"] if y["task_id"] == s["task_id"])["task_name"].split(" ")[0])
+             for x in read["activities"] for s in x["successors"]]
+    assert len(links) == len(o["summary"]["relationships"]) + 1
+    assert (pred["code"], "PR_SS", 8.0, succ["code"]) in links

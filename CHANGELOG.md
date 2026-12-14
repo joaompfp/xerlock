@@ -4,6 +4,28 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.47.0] - 2026-12-14
+
+### Added
+- **The Document view edits the whole programme** (openCPM 0.10.0). Beyond logic and durations: the data date, actual
+  start and finish, percent complete and constraints (with P6's rules: no actual date after the data date, no percent
+  by units, a start constraint on started work is allowed and the log says P6 ignores it), WBS elements and moving an
+  activity under one, and calendar holidays. The table shows each activity's progress and constraint.
+- **Changes since opened**: what differs from the document as it was opened, by identity, in activity codes: a rename
+  is one change, not a removal and an addition. Documents that share no identity are refused rather than matched by guess.
+- **CSV in and out**: open two tables (activities, relationships) as a document, with the data date and working day a
+  CSV does not carry, and write them back with a note of what two tables cannot hold.
+- **Calendar library**: publish a document's calendars under an id and a version, and adopt a library file: a newer
+  version replaces a calendar's pattern, never the calendar, so what uses it keeps using it.
+- **Write MS Project XML**: the document as MSPDI, with the loss in words: no calculated dates are written (Microsoft
+  Project calculates them when it opens the file, under its own rules), and the file has not been opened in Microsoft
+  Project by these tests; it is checked by reading it back with this app's own MSPDI reader.
+- Routes for integrations: `/api/document/diff`, `csv-in`, `csv-out`, `mspdi`, `library`.
+
+### Changed
+- openCPM 0.11.0. Stored documents are schema 2 (they record the library versions adopted); schema 1 documents open
+  and migrate.
+
 ## [1.46.0] - 2026-12-14
 
 ### Added
