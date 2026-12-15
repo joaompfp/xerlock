@@ -154,3 +154,9 @@ def test_a_lag_is_measured_in_the_successors_days_as_add_link_does(served):
     into_proposed, into_file = new_links[-2:]
     assert into_file.lag_hrs == 20.0                      # the file activity's 10-hour days
     assert into_proposed.lag_hrs == 3 * 8.0               # the proposed activity's default-calendar days
+
+
+def test_ids_that_differ_only_by_case_are_the_same_id_inside_one_fragnet(served):
+    op = fragnet(5, activities=[{"ref": "VO-1", "days": 1}, {"ref": "vo-1", "days": 1}])
+    with pytest.raises(NotSupported, match="already used"):
+        whatif.run(served, [op])

@@ -77,18 +77,20 @@ def apply(schedule: dict, tasks: list, links: list, op: dict, where: str, taken_
     in_file = {int(a["task_id"]): a for a in schedule["activities"]}
     next_id = max([t.id for t in tasks] + [0]) + 1
     by_ref: dict = {}
+    own_lower: set = set()      # IDs are compared without case, as the file's own and the page's are
     new_tasks, new_acts = [], []
     for n, a in enumerate(acts, 1):
         here = f"{where}, activity {n}"
         if not isinstance(a, dict):
             raise NotSupported(f"{here}: expected an object")
         ref = _ref(a.get("ref"), here)
-        if ref.lower() in taken_codes or ref in by_ref:
+        if ref.lower() in taken_codes or ref.lower() in own_lower:
             raise NotSupported(f"{here}: the ID {ref} is already used by another activity")
         days = _days(a.get("days"), here, "'days'")
         if days < 0:
             raise NotSupported(f"{here}: a duration cannot be negative")
         by_ref[ref] = next_id
+        own_lower.add(ref.lower())
         # A zero duration is a milestone, as in P6; the engine places it like any other.
         ttype = "TT_Mile" if days == 0 else "TT_Task"
         new_tasks.append(cpm.Task(id=next_id, task_type=ttype, status="TK_NotStart", clndr_id=clndr_id,
