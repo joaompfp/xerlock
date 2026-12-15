@@ -74,6 +74,12 @@ describe('telling the update on screen from another submission', () => {
     expect(fingerprint(revised)).not.toBe(fingerprint(sample))
     expect(fingerprint({ ...sample, project: { ...sample.project, data_date: '2020-01-01 08:00' } })).not.toBe(fingerprint(sample))      // the same content on another data date is another update
     const cstr: ScheduleCore = { ...sample, activities: sample.activities.map((a, i) => i === 0 ? { ...a, cstr_type: 'CS_MANDSTART' } : a) }
+    // what the engine reschedules from is part of the update: a revision that changes only a calendar or an option is another one
+    const withCal = (hrs: number) => ({ ...sample, calendars: [{ clndr_id: '1', day_hr_cnt: hrs }] }) as never
+    expect(fingerprint(withCal(9))).not.toBe(fingerprint(withCal(8)))
+    expect(fingerprint(withCal(8))).toBe(fingerprint(JSON.parse(JSON.stringify(withCal(8)))))
+    const opt = JSON.parse(JSON.stringify(sample)); opt.project.schedule_options = { ...opt.project.schedule_options, retained_logic: !opt.project.schedule_options?.retained_logic }
+    expect(fingerprint(opt)).not.toBe(fingerprint(sample))
     expect(fingerprint(cstr)).not.toBe(fingerprint(sample))      // a field the health checks read, outside the float and dates
     expect(revised.activities.length).toBe(sample.activities.length)
   })

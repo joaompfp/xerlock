@@ -6,7 +6,7 @@
 // score anyone saw at the time if the configuration has changed since.
 
 import { CHECK_DEFS, runChecks, weightedScore, type CheckKey, type HealthConfig } from './healthChecks'
-import type { ScheduleCore } from '../types/schedule'
+import type { Schedule, ScheduleCore } from '../types/schedule'
 
 export interface HistoryInput {
   /** What the row is called: a snapshot's file name, or "This file". */
@@ -120,8 +120,10 @@ export function floatLedger(inputs: HistoryInput[], code: string): LedgerRow[] {
  *  same fingerprint as the file on screen is that file saved and is not listed twice; one that merely shares a data date and
  *  an activity count is a different submission and stays. JSON drops what a snapshot's own round trip drops, so the two sides
  *  compare like for like. */
-export function fingerprint(data: ScheduleCore): string {
-  return JSON.stringify([data.project.data_date, data.activities])
+export function fingerprint(data: ScheduleCore & Partial<Pick<Schedule, 'calendars'>>): string {
+  // The calendars and the project's scheduling options are part of what an update is: the engine reschedules from them, so a
+  // revision that changes only a calendar is another submission, not the same parse.
+  return JSON.stringify([data.project.data_date, data.activities, data.project.schedule_options ?? null, data.calendars ?? null])
 }
 
 /** How far an activity's float moved between two ledger rows, in days: each row's float is converted with its own
