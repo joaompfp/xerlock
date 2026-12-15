@@ -100,7 +100,11 @@ options: {
     { "op": "remove_constraint", "task_id": 123 },
     { "op": "set_duration", "task_id": 124, "days": 12 },
     { "op": "add_link", "pred": 101, "succ": 124, "type": "PR_FS", "lag_days": 0 },
-    { "op": "remove_link", "pred": 102, "succ": 124 }
+    { "op": "remove_link", "pred": 102, "succ": 124 },
+    { "op": "add_fragnet",
+      "activities": [ { "ref": "VO-1", "name": "Variation works", "days": 10 } ],
+      "links": [ { "pred": 118, "succ": "VO-1" },
+                 { "pred": "VO-1", "succ": 119, "type": "PR_FS", "lag_days": 0 } ] }
   ],
   "basis": "file" | "recalculated"      // optional, default "file"
 }
@@ -111,6 +115,16 @@ a file whose stored dates are out of date is refused. `basis: "recalculated"` is
 is XERlock's recalculation of it, nothing is checked against the stale dates (`self_check.self_checked` is
 `false`, `differing` says how many activities the file stored wrongly), and the result says `basis:
 "recalculated"` so no figure can be read as the file's own.
+
+A **fragnet** (`add_fragnet`) proposes a few new activities and the relationships that tie them in. Each
+activity has a `ref` (its ID: text with a letter in it, not already used by an activity of the file or of an
+earlier fragnet), an optional `name` and `days` (working days; zero makes a milestone). A relationship end is a
+`ref` of this fragnet or the number (`task_id`) of an activity of the file; at least one relationship must tie the
+fragnet to the file, and a relationship between two activities of the file is not a fragnet's to add. The
+proposed activities take the project's default calendar and carry no constraint, resource or progress; the
+`applied` entry says so, and names an activity nothing follows (it moves the finish only if it ends after
+everything else) or that has no predecessor (it starts at the data date). Loops through the file's logic are
+refused like any other.
 
 Operations are applied to the in-memory copy in order. `set_duration` sets remaining
 duration in working days on the activity's own calendar; `add_link` measures a lag in the
@@ -124,6 +138,7 @@ Response (`schema: "xerlock.whatif/1"`):
 | `applied` | What each operation did, in words (`CS_MEOB 2026-09-15 16:00 removed`) |
 | `baseline`, `scenario` | Finish, finish activity, critical count and basis before and after |
 | `finish_delta_hrs`, `finish_delta_days` | The finish movement in working time on the default calendar (positive = later) |
+| `added` | The activities a fragnet proposed, with the engine's start, finish, total float and whether each is critical on the copy; `[]` when no change added any. They are not in the file and are never listed in `changed` |
 | `changed` | Every activity whose start, finish or total float moved (or whose criticality changed), with before/after values and deltas; capped at 500, `truncated` says so |
 | `changed_count`, `newly_critical`, `left_critical` | Counts and the activity codes that entered or left the critical set |
 | `self_check` | The rebuild check that ran before the edits |

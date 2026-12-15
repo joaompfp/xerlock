@@ -35,6 +35,7 @@
                 <option value="set_duration">Change remaining duration</option>
                 <option value="add_link">Add relationship</option>
                 <option value="remove_link">Remove relationship</option>
+                <option value="add_fragnet">Add a fragnet</option>
               </select>
             </td>
             <td class="wi-fields">
@@ -45,6 +46,7 @@
                   <input type="number" min="0" step="0.5" v-model.number="row.days" class="wi-num" />
                 </label>
               </template>
+              <WhatIfFragnet v-else-if="row.op === 'add_fragnet'" :draft="row.fragnet" :list-id="listId" />
               <template v-else>
                 <label>Predecessor <input :list="listId" v-model="row.pred" placeholder="Activity ID" class="wi-code" /></label>
                 <label>Successor <input :list="listId" v-model="row.succ" placeholder="Activity ID" class="wi-code" /></label>
@@ -97,6 +99,27 @@
             <span class="wi-label">No longer critical</span>
             <span class="wi-chip ok">{{ result.left_critical.join(', ') }}</span>
           </div>
+        </div>
+
+        <div v-if="result.added.length" class="wi-added">
+          <h3>Proposed activities <span class="wi-sub">as the engine schedules them on the copy; none is in the file</span></h3>
+          <table class="wi-table">
+            <thead>
+              <tr><th>Activity</th><th class="num">Start</th><th class="num">Finish</th><th class="num">Float</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in result.added" :key="c.task_id">
+                <td><span class="code">{{ c.task_code }}</span><span class="tname">{{ c.task_name }}</span>
+                  <span class="tag tag-prop">proposed</span>
+                  <span v-if="c.critical" class="tag tag-crit">critical</span>
+                </td>
+                <td class="num-cell">{{ formatDate(c.es) }}</td>
+                <td class="num-cell">{{ formatDate(c.ef) }}</td>
+                <td class="num-cell">{{ addedFloat(c.tf) }}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         <div class="wi-table-head">
@@ -154,23 +177,27 @@ import { formatDate } from '../utils/format'
 import { activityByCode, runWhatIf, scenarioSupport, type WhatIfOp, type WhatIfResult } from '../utils/scenario'
 import { exportWhatIfComparison } from '../utils/export'
 import RecalcNote from './RecalcNote.vue'
+import WhatIfFragnet from './WhatIfFragnet.vue'
+import { emptyFragnet, fragnetOperation, fragnetProblem, isEmptyFragnet, type FragnetDraft } from '../utils/fragnetDraft'
 import DeltaBar from './ui/DeltaBar.vue'
 import type { Activity, Schedule } from '../types/schedule'
 
 type Op = WhatIfOp['op']
-interface Row { op: Op; code: string; days: number | null; pred: string; succ: string; type: string; lag: number | null }
+interface Row { op: Op; code: string; days: number | null; pred: string; succ: string; type: string; lag: number | null; fragnet: FragnetDraft }
+
+const newRow = (): Row => ({ op: 'remove_constraint', code: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0, fragnet: emptyFragnet() })
 
 let rowSeq = 0
 
 export default defineComponent({
   name: 'WhatIfView',
-  components: { JumpButton, RecalcNote, DeltaBar },
+  components: { JumpButton, RecalcNote, DeltaBar, WhatIfFragnet },
   props: { data: { type: Object as PropType<Schedule>, required: true } },
   emits: ['jump'],
   data() {
     return {
       listId: `wi-activities-${++rowSeq}`,
-      rows: [{ op: 'remove_constraint', code: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0 }] as Row[],
+      rows: [newRow()] as Row[],
       running: false,
       stage: '',
       error: null as string | null,
@@ -193,21 +220,23 @@ export default defineComponent({
     'data.project.proj_short_name'() {
       this.result = null
       this.error = null
-      this.rows = [{ op: 'remove_constraint', code: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0 }]
+      this.rows = [newRow()]
     },
   },
   methods: {
     formatDate,
     addRow() {
-      this.rows.push({ op: 'remove_constraint', code: '', days: null, pred: '', succ: '', type: 'PR_FS', lag: 0 })
+      this.rows.push(newRow())
     },
     /** True while the row has no input at all: an empty row is not yet a change. */
     isEmptyRow(row: Row): boolean {
+      if (row.op === 'add_fragnet') return isEmptyFragnet(row.fragnet)
       return !row.code.trim() && !row.pred.trim() && !row.succ.trim() && row.days == null
     },
     /** The row's own problem, or null. Shown inline and used to block the run. */
     rowProblem(row: Row): string | null {
       if (this.isEmptyRow(row)) return null
+      if (row.op === 'add_fragnet') return fragnetProblem(row.fragnet, this.data)
       const act = (code: string): Activity | null => activityByCode(this.data, code)
       if (row.op === 'remove_constraint' || row.op === 'set_duration') {
         if (!row.code.trim()) return 'Pick an activity.'
@@ -233,7 +262,9 @@ export default defineComponent({
         if (this.isEmptyRow(row)) continue
         const problem = this.rowProblem(row)
         if (problem) return `Change ${i + 1}: ${problem}`
-        if (row.op === 'remove_constraint' || row.op === 'set_duration') {
+        if (row.op === 'add_fragnet') {
+          ops.push(fragnetOperation(row.fragnet, this.data))
+        } else if (row.op === 'remove_constraint' || row.op === 'set_duration') {
           const a = activityByCode(this.data, row.code)!
           ops.push(row.op === 'set_duration'
             ? { op: 'set_duration', task_id: a.task_id, days: Number(row.days) }
@@ -278,6 +309,12 @@ export default defineComponent({
       const per = this.data.activities.find(a => a.task_id === taskId)?.calendar_hrs_per_day || 8
       return this.signed(tf / per) + ' d'
     },
+    /** A proposed activity's float, in the project's default-calendar days (it takes that calendar). */
+    addedFloat(tf: number | null): string {
+      if (tf == null) return '—'
+      const per = this.data.calendars.find(c => c.default_flag)?.day_hr_cnt || 8
+      return this.signed(tf / per) + ' d'
+    },
     deltaTone(hrs: number | null): string {
       if (hrs == null || Math.abs(hrs) < 0.5) return ''
       return hrs > 0 ? 'late' : 'early'
@@ -317,6 +354,10 @@ export default defineComponent({
 .wi-remove { width: 28px; }
 .wi-remove button { border: none; background: none; color: var(--ink-3); font-size: 18px; line-height: 1; cursor: pointer; }
 .wi-remove button:hover { color: var(--crit); }
+.wi-added { margin-top: var(--space-4); }
+.wi-added h3 { font: var(--text-small); font-weight: 600; margin: 0 0 var(--space-2); }
+.wi-sub { font: var(--text-micro); font-weight: 400; color: var(--ink-3); }
+.tag-prop { border: 1px dashed var(--ink-3); color: var(--ink-2); background: none; }
 .wi-empty { color: var(--ink-3); font: var(--text-small); padding: var(--space-4); }
 .wi-running { display: flex; align-items: center; gap: var(--space-2); font: var(--text-small); color: var(--ink-2); padding: var(--space-3) 0; }
 .spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }

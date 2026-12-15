@@ -149,6 +149,9 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
 - Propose edits - drop an imposed date, change a remaining duration, add or remove a
   relationship - and see the finish before and after, every activity that moves, and which
   activities enter or leave the critical path
+- **Fragnets**: propose a few new activities and the relationships that tie them into the network, to price a
+  variation or a recovery sequence before anyone builds it. The proposed activities are marked *proposed*, take the
+  project's default calendar and carry no constraint or progress; the result says so
 - Each edit is validated (unknown activity, duplicate link, a change that creates a logic
   loop is refused with the loop), the copy is rescheduled from the file's own network, and
   the comparison exports as an .xlsx

@@ -86,6 +86,17 @@ export interface ChangedActivity {
   left_critical: boolean
 }
 
+/** An activity a fragnet proposes, as the copy schedules it. Not in the file; every figure is the engine's. */
+export interface AddedActivity {
+  task_id: number
+  task_code: string
+  task_name: string
+  es: string | null
+  ef: string | null
+  tf: number | null
+  critical: boolean
+}
+
 export interface WhatIfResult {
   schema: 'xerlock.whatif/1'
   supported: boolean
@@ -94,6 +105,8 @@ export interface WhatIfResult {
   /** 'file': the baseline reproduces the file's own dates. 'recalculated': it is XERlock's recalculation of a stale file. */
   basis?: 'file' | 'recalculated'
   applied: AppliedChange[]
+  /** The activities a fragnet proposed, scheduled on the copy; empty when no change added any. */
+  added: AddedActivity[]
   baseline: ScenarioSummary
   scenario: ScenarioSummary
   finish_delta_hrs: number | null
@@ -106,14 +119,18 @@ export interface WhatIfResult {
 }
 
 /** One proposed edit, as the sandbox's rows build it (backend/whatif.py validates each). */
+export interface FragnetLinkOp { pred: number | string; succ: number | string; type?: string; lag_days?: number }
 export interface WhatIfOp {
-  op: 'remove_constraint' | 'set_duration' | 'add_link' | 'remove_link'
+  op: 'remove_constraint' | 'set_duration' | 'add_link' | 'remove_link' | 'add_fragnet'
   task_id?: number
   days?: number
   pred?: number
   succ?: number
   type?: string
   lag_days?: number
+  /** add_fragnet: the proposed activities (`ref` is their ID) and the relationships tying them in (an end is a `ref` or an activity number of the file). */
+  activities?: { ref: string; name?: string; days: number }[]
+  links?: FragnetLinkOp[]
 }
 
 export interface QsraOptions {
