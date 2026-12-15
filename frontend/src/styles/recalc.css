@@ -28,3 +28,8 @@
 
 .wc-also { display: flex; gap: var(--space-2); align-items: baseline; margin: var(--space-3) 0; font: var(--text-small); color: var(--ink-soft); }
 .wc-date { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 8px; background: var(--panel); color: var(--ink); font: var(--text-small); }
+
+/* A figure from the risk simulation (not the file's, not the recalculation's): a dashed underline and an S,
+   so it is never read as a date or a float. Its basis is in the hover and on the column header. */
+.sim-val { border-bottom: 1px dashed var(--ink-3); cursor: help; }
+.sim-val::after { content: "S"; content: "S" / "simulated, under stated assumptions"; display: inline-block; margin-left: 3px; padding: 0 3px; border: 1px solid var(--ink-3); border-radius: 3px; color: var(--ink-3); font: 600 9px/12px var(--font-mono); vertical-align: 1px; font-style: normal; }

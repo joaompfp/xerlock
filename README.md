@@ -132,7 +132,8 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   band per activity (this table states its own iterations, seed and factors, separate from the run above),
   and critical path drag for the largest activities on the longest path. Drag is theoretical: the remaining
   duration set to zero with unlimited resources, in days of the project's default calendar, not a saving
-  that can be realised
+  that can be realised. Once computed they also appear as columns in the Activity table (Critical %,
+  Sensitivity, Finish P10/P90, Drag; sortable, with a criticality filter), each marked S and with its basis
 - **Float paths**: in Recalculate mode the Activity table gains a Path column (1 is the longest path), numbered
   by XERlock's engine; the numbering is not verified against a P6 export that stores `float_path`, and a file
   that does store them says so in the cell's hover
