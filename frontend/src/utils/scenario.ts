@@ -276,3 +276,25 @@ export async function runHalfStep(later: Schedule, earlier: Schedule, onStage?: 
   const { runScenarioLocally } = await import('./localParser')
   return await runScenarioLocally('halfstep', slim(later), { earlier: slim(earlier) } as unknown as Record<string, unknown>, onStage) as HalfStepResult
 }
+
+/** backend/halfstepseq.py's answer: the half-step split of each consecutive pair of updates, and their sum. */
+export interface HalfStepSequenceResult {
+  schema: 'xerlock.halfstepseq/1'
+  steps: {
+    earlier_data_date: string | null; later_data_date: string | null
+    earlier_finish: string; intermediate_finish: string; later_finish: string
+    progress_days: number; replanning_days: number; total_days: number
+    /** Activities whose stored dates differ from the engine's recalculation, per file of the step. */
+    stale: { earlier: number; later: number }
+  }[]
+  /** The steps added up; not the split of the first file against the last (see `basis`). */
+  totals: { progress_days: number; replanning_days: number; total_days: number }
+  /** The method, the order of its steps and what the totals are; shown with the figures. */
+  basis: string
+}
+
+/** `earlier` are the updates before `latest`, oldest first; the caller orders them. */
+export async function runHalfStepSequence(latest: Schedule, earlier: Schedule[], onStage?: (s: string) => void): Promise<HalfStepSequenceResult> {
+  const { runScenarioLocally } = await import('./localParser')
+  return await runScenarioLocally('halfstepseq', slim(latest), { updates: earlier.map(slim) } as unknown as Record<string, unknown>, onStage) as HalfStepSequenceResult
+}

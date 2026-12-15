@@ -128,12 +128,14 @@ describe('standalone parser (Pyodide)', () => {
       + "r = analyse('recalculate', d, {})\n"
       + "q = analyse('redundantlogic', d, {})\n"
       + "h = analyse('halfstep', d, {'earlier': d})\n"
-      + "json.dumps({'half': h['total_days'], 'redundant': q['links_checked'], 'rows': len(s['activities']), 'drag': s['drag_basis'], 'paths': r['float_paths']['paths'][0]['number']})",
+      + "hs = analyse('halfstepseq', d, {'updates': [d]})\n"
+      + "json.dumps({'half': h['total_days'], 'seq': hs['totals']['total_days'], 'redundant': q['links_checked'], 'rows': len(s['activities']), 'drag': s['drag_basis'], 'paths': r['float_paths']['paths'][0]['number']})",
     ) as string
     const out = JSON.parse(json)
     expect(out.rows).toBeGreaterThan(0)
     expect(out.redundant).toBeGreaterThan(0)
     expect(out.half).toBe(0)
+    expect(out.seq).toBe(0)
     expect(out.drag).toContain('not a saving that can be realised')
     expect(out.paths).toBe(1)
   }, 120_000)

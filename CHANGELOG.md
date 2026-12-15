@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.52.0] - 2026-12-15
+
+### Added
+- **Progress or replanning, across updates** (Compare). The half-step split now runs along the saved updates of the
+  programme, oldest first by data date: for each consecutive pair, how many days of the finish's movement are progress and how
+  many are replanning, and the same split added over the whole run. Every figure is the engine's rescheduling of the two
+  files of that step (a step marks "engine's dates" where a file's stored dates differ from it). The page and the result say
+  what the totals are: the sum of each step's own split, progress applied first, which is not the split of the first file
+  against the last and can differ when progress and replanning interact. A step the engine cannot reschedule is named with
+  its two data dates; a sequence is limited to 13 updates. Browser only, like the two-file split.
+
+### Changed
+- Health over time and the half-step across updates read the programme's saved updates through one function
+  (`snapshotSeries`), so a series means the same thing in both. No change to the history's figures.
+
 ## [1.51.0] - 2026-12-15
 
 ### Added

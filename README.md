@@ -200,6 +200,9 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   movers - tables below for drill-down
 - Date slips, duration edits, float erosion, critical-path churn (with a stability score),
   logic changes, added/removed activities
+- **Progress or replanning**: the finish's movement split by the half-step method, between the two files and, in
+  a second section, along every saved update of the programme, pair by pair, with the sum said to be a sum of splits
+  and not the split of the first file against the last
 - **Forensic checks**: actual dates that moved or vanished between updates (as-built history
   should not change), and constraints added, removed or re-dated
 - **Snapshot register**: save the current parse in the browser (IndexedDB) and diff
