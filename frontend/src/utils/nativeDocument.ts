@@ -32,6 +32,8 @@ export interface DocDiff {
   project: Array<{ field: string; was: string | null; now: string | null }>
   empty: boolean
 }
+/** What opening an MS Project file as a document is not: shown beside the document. */
+export interface DocLoss { dropped_tables: Record<string, number>; notes: string[] }
 export interface DocMspdi { mspdi: string; loss: { dropped_tables: Record<string, number>; notes: string[] } }
 export interface DocCsv { activities: string; relationships: string; loss: { dropped_tables: Record<string, number>; notes: string[] } }
 

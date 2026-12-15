@@ -24,7 +24,7 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 app = FastAPI(
     title="XERlock",
-    version="1.48.0",
+    version="1.49.0",
     description="Parses Primavera P6 .xer exports and Microsoft Project files (XML, .mpp) in "
     "memory and returns the full schedule (activities, WBS tree, project stats, longest-path "
     "trace) as JSON. Nothing is persisted.",
@@ -348,6 +348,20 @@ async def native_document_csv_in(req: DocumentCsv):
     try:
         return await run_in_threadpool(nativedoc.csv_open, req.activities, req.relationships, req.data_date,
                                        req.hours_per_day, req.name)
+    except nativedoc.OpError as e:
+        raise HTTPException(422, str(e))
+
+
+class DocumentMspdi(BaseModel):
+    xml: str
+    data_date: Optional[str] = None
+
+
+@app.post("/api/document/mspdi-in")
+async def native_document_mspdi_in(req: DocumentMspdi):
+    """An MS Project XML file (MSPDI) as a document, with what the document is not. The data date is the file's status date."""
+    try:
+        return await run_in_threadpool(nativedoc.mspdi_open, req.xml, req.data_date)
     except nativedoc.OpError as e:
         raise HTTPException(422, str(e))
 

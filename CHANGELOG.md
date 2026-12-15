@@ -4,6 +4,22 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.49.0] - 2026-12-15
+
+### Added
+- **Open MS Project XML in the Document view** (openCPM 0.12.0). A Project file saved as XML opens as a document: calendars
+  (a derived calendar inherits its base's days and exceptions), the outline as WBS, durations, remaining work, actual dates,
+  constraints and links. The document says, beside itself, what it is not: it schedules under the rules the library models
+  for Primavera P6 and **not Microsoft Project's own**, so a date calculated from it can differ from the one Project
+  calculated; the file carries none of P6's scheduling options (the engine names the ones it assumes); Project's calculated
+  dates and slack are not read; every milestone is read as a start milestone; inactive tasks are left out with their links.
+  What the reader cannot take it refuses by name (a project scheduled from its finish, elapsed or percent units, a recurring
+  calendar exception, a summary task with logic, a file with no status date and none given). A .mpp is not read here.
+  `POST /api/document/mspdi-in` exposes the same for integrations.
+- A test holds the library's reader and the app's own MSPDI reader (`backend/mspdi.py`) to the same answer on the sample
+  file (the same activities, remaining durations and links), so the two cannot drift; it already found one disagreement,
+  inactive tasks, which the library now leaves out as the app does.
+
 ## [1.48.0] - 2026-12-15
 
 ### Added
