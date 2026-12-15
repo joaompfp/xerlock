@@ -121,6 +121,9 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   as one versioned JSON file to reuse across submissions and share with a team. Importing a
   profile replaces every setting at once, and is validated before anything changes
 - Every finding is one click away from the activity in the Gantt
+- **Health over time**: the same checks on this file and the snapshots saved in this browser, oldest first,
+  with the score trend, the checks that changed between updates, and a float ledger that follows one activity
+  by its code through them; every row is re-run under the configuration set now, and says so
 
 **Risk simulation** - Monte Carlo on the engine that reproduces the file
 - Samples each incomplete activity's remaining duration from a triangular distribution,

@@ -4,6 +4,20 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.50.0] - 2026-12-15
+
+### Added
+- **Health over time** (Health check). The same checks run on this file and on the snapshots of the same programme saved
+  in this browser, oldest first: the score, how many checks pass, a small chart, and which checks changed between
+  consecutive updates and in which direction. The basis is said beside it: every row is re-run under the targets, weights
+  and thresholds configured now, on the values each file stored, so the rows are comparable with each other and are not
+  the scores anyone saw at the time if the configuration has changed. It is XERlock's roll-up, not a DCMA figure.
+- **Float ledger.** One activity (milestones first) followed through the same updates by its code: the finish and total
+  float each file stored, in days of the activity's calendar, and how far the float moved since the previous update that
+  had it. An update without that code says "not in this update", never zero.
+- Open MS Project XML decodes the file by its own byte order mark or declared encoding (UTF-8, UTF-16, windows-1252 and
+  the like); an encoding the browser does not know is refused by name. (Shipped in 1.49.0's review.)
+
 ## [1.49.0] - 2026-12-15
 
 ### Added
