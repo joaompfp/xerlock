@@ -73,6 +73,8 @@ describe('telling the update on screen from another submission', () => {
     expect(fingerprint(sample)).toBe(fingerprint(JSON.parse(JSON.stringify(sample))))
     expect(fingerprint(revised)).not.toBe(fingerprint(sample))
     expect(fingerprint({ ...sample, project: { ...sample.project, data_date: '2020-01-01 08:00' } })).not.toBe(fingerprint(sample))      // the same content on another data date is another update
+    const cstr: ScheduleCore = { ...sample, activities: sample.activities.map((a, i) => i === 0 ? { ...a, cstr_type: 'CS_MANDSTART' } : a) }
+    expect(fingerprint(cstr)).not.toBe(fingerprint(sample))      // a field the health checks read, outside the float and dates
     expect(revised.activities.length).toBe(sample.activities.length)
   })
 })
