@@ -135,12 +135,14 @@ def apply(schedule: dict, tasks: list, links: list, op: dict, where: str, taken_
         if ltype not in LINK_TYPES:
             raise NotSupported(f"{here}: unknown relationship type '{ltype}'")
         lag_days = _days(r.get("lag_days") or 0.0, here, "'lag_days'")
+        # A lag is measured in the successor's days, as add_link does; a proposed successor has the default calendar's.
+        succ_per_day = per_day if snew else float(in_file[sid].get("calendar_hrs_per_day") or 8.0)
         if (pid, sid) in seen:
             raise NotSupported(f"{here}: {pcode} already links to {scode} in this fragnet")
         seen.add((pid, sid))
         has_succ.add(pid)
         has_pred.add(sid)
-        new_links.append(cpm.Link(pid, sid, ltype, lag_days * per_day))
+        new_links.append(cpm.Link(pid, sid, ltype, lag_days * succ_per_day))
     if not tie_ins:
         raise NotSupported(f"{where}: no relationship ties the fragnet to an activity of the file, "
                            "so it would change nothing")

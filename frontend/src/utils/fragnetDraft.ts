@@ -42,7 +42,8 @@ export function fragnetProblem(f: FragnetDraft, data: Schedule): string | null {
     if (activityByCode(data, code)) return `${at}: ${code} is already an activity of this file.`
     if (own.has(code.toLowerCase())) return `${at}: ${code} is used twice in this fragnet.`
     own.add(code.toLowerCase())
-    if (a.days == null || Number.isNaN(a.days)) return `${at}: enter its duration in working days.`
+    // A cleared number input holds '', not null (v-model.number): it is a missing duration, not a zero.
+    if (typeof a.days !== 'number' || Number.isNaN(a.days)) return `${at}: enter its duration in working days.`
     if (a.days < 0) return `${at}: a duration cannot be negative.`
   }
   if (!f.activities.length) return 'Add at least one activity.'

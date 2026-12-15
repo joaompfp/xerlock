@@ -33,6 +33,7 @@ describe('the fragnet draft', () => {
     ['an ID that is an activity of the file', draft({ activities: [{ code: 'cx-010', name: '', days: 1 }] }), 'already an activity'],
     ['digits only', draft({ activities: [{ code: '77', name: '', days: 1 }] }), 'digits only'],
     ['a missing duration', draft({ activities: [{ code: 'VO-1', name: '', days: null }] }), 'duration'],
+    ['a cleared duration (an empty input holds "", not null)', draft({ activities: [{ code: 'VO-1', name: '', days: '' as unknown as number }] }), 'duration'],
     ['a negative duration', draft({ activities: [{ code: 'VO-1', name: '', days: -2 }] }), 'negative'],
     ['the same ID twice', draft({ activities: [{ code: 'A-1', name: '', days: 1 }, { code: 'a-1', name: '', days: 1 }] }), 'twice'],
     ['a relationship between two file activities', draft({ links: [{ pred: 'FIT-030', succ: 'CX-010', type: 'PR_FS', lag: 0 }] }), 'both ends are in the file'],

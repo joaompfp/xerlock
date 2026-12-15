@@ -138,3 +138,19 @@ def test_a_fragnet_and_the_other_edits_run_together(served):
 def test_a_run_without_a_fragnet_adds_nothing(served):
     result = whatif.run(served, [{"op": "set_duration", "task_id": MEP_060, "days": 5}])
     assert result["added"] == []
+
+
+def test_a_lag_is_measured_in_the_successors_days_as_add_link_does(served):
+    """A 2-day lag into an activity whose calendar has 10-hour days is 20 hours, not the default calendar's 16."""
+    from backend import fragnet, scenario
+
+    s = copy.deepcopy(served)
+    cx = next(a for a in s["activities"] if a["task_id"] == CX_010)
+    cx["calendar_hrs_per_day"] = 10.0
+    tasks, links, *_ = scenario.rebuild(s)
+    op = {"op": "add_fragnet", "activities": [{"ref": "VO-1", "days": 1}],
+          "links": [{"pred": FIT_030, "succ": "VO-1", "lag_days": 3}, {"pred": "VO-1", "succ": CX_010, "lag_days": 2}]}
+    _, new_links, _, _ = fragnet.apply(s, tasks, links, op, "change 1", set())
+    into_proposed, into_file = new_links[-2:]
+    assert into_file.lag_hrs == 20.0                      # the file activity's 10-hour days
+    assert into_proposed.lag_hrs == 3 * 8.0               # the proposed activity's default-calendar days
