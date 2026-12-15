@@ -148,7 +148,7 @@ ok('the note flag in the label column opens it too', (await p.locator('.g-callou
 await p.locator('.g-label .annotation-hit').first().click(); await p.waitForTimeout(250)
 
 // Gantt keyboard: arrows walk the activities, Escape lets go, / jumps to the filter, +/- zoom, arrows pan
-await p.mouse.click(1250, 120); await p.waitForTimeout(150)   // focus the page body, not a field
+await p.evaluate(() => document.activeElement?.blur?.()); await p.waitForTimeout(150)   // focus the page body, not a field
 await p.keyboard.press('ArrowDown'); await p.waitForTimeout(300)
 const first = await p.locator('.g-label.selected .g-act-code').first().innerText().catch(() => '')
 await p.keyboard.press('ArrowDown'); await p.waitForTimeout(300)
@@ -160,7 +160,7 @@ await p.keyboard.press('Escape'); await p.waitForTimeout(200)
 ok('Escape lets go of the selection', (await p.locator('.g-label.selected').count()) === 0)
 await p.keyboard.press('/'); await p.waitForTimeout(150)
 ok('/ focuses the filter', await p.evaluate(() => document.activeElement && document.activeElement.className.includes('fb-search')))
-await p.keyboard.press('Escape'); await p.locator('.gantt-scroll').click({ position: { x: 600, y: 10 } }).catch(() => {}); await p.mouse.click(1250, 120)
+await p.keyboard.press('Escape'); await p.locator('.gantt-scroll').click({ position: { x: 600, y: 10 } }).catch(() => {}); await p.evaluate(() => document.activeElement?.blur?.())
 const widthOf = () => p.evaluate(() => parseFloat(document.querySelector('.gantt-grid').style.width))
 const w0 = await widthOf(); await p.keyboard.press('+'); await p.waitForTimeout(300); const w1 = await widthOf()
 ok('+ zooms in', w1 > w0)
@@ -176,7 +176,7 @@ await p.keyboard.press('-'); await p.keyboard.press('-'); await p.waitForTimeout
 
 // Saved views: keep the chart as it is, change it, keep that, then step and pick between them
 const scaleOf = () => p.locator('.seg[aria-label="Scale"] button.active').first().innerText().catch(() => '')
-const saveView = async name => { await p.locator('.vw-open').click(); await p.locator('.vw-panel .vw-row form, .vw-panel form').locator('.vw-name').fill(name); await p.locator('.vw-panel form button[type=submit]').click(); await p.waitForTimeout(250); await p.mouse.click(1250, 300); await p.waitForTimeout(150) }
+const saveView = async name => { await p.locator('.vw-open').click(); await p.locator('.vw-panel .vw-row form, .vw-panel form').locator('.vw-name').fill(name); await p.locator('.vw-panel form button[type=submit]').click(); await p.waitForTimeout(250); await p.mouse.click(1250, 790); await p.waitForTimeout(150) }
 await p.locator('.seg[aria-label="Scale"] button', { hasText: /^Q$/ }).click(); await p.waitForTimeout(350)
 await saveView('Quarter view')
 await p.locator('.seg[aria-label="Scale"] button', { hasText: /^D$/ }).click(); await p.waitForTimeout(350)
@@ -190,7 +190,7 @@ await p.getByRole('button', { name: 'Previous view' }).click(); await p.waitForT
 ok('the previous arrow steps back', (await scaleOf()) === 'Q')
 await p.locator('.vw-open').click(); await p.locator('.vw-panel .vw-row').nth(1).locator('.vw-name').fill('Quarters'); await p.keyboard.press('Tab'); await p.waitForTimeout(250)
 ok('a view can be renamed', (await p.locator('.vw-select option', { hasText: 'Quarters' }).count()) === 1)
-await p.locator('.vw-panel .vw-x').nth(1).click(); await p.waitForTimeout(250); await p.mouse.click(1250, 300); await p.waitForTimeout(150)
+await p.locator('.vw-panel .vw-x').nth(1).click(); await p.waitForTimeout(250); await p.mouse.click(1250, 790); await p.waitForTimeout(150)
 ok('a view can be removed', (await p.locator('.vw-select option').count()) === 2)
 await p.locator('.seg[aria-label="Scale"] button', { hasText: /^M$/ }).click(); await p.waitForTimeout(300)
 
