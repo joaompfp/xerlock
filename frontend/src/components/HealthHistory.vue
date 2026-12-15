@@ -127,13 +127,13 @@ export default defineComponent({
         const base = this.stored ?? this.data
         const here = base.project
         const mine = fingerprint(base)
-        const inputs = [{ label: NOW, dataDate: here.data_date, data: base }]
+        const inputs: HistoryInput[] = [{ label: NOW, dataDate: here.data_date, data: base, order: Number.MAX_SAFE_INTEGER }]      // on screen: the newest submission of its date
         for (const m of await listSnapshots()) {
           if (m.proj !== here.proj_short_name) continue
           const d = await getSnapshotData(m.id)
           if (!d) continue
           if (fingerprint(d) === mine) continue      // the update on screen, saved: the same parse, not another submission
-          inputs.push({ label: m.filename, dataDate: m.dataDate, data: d })
+          inputs.push({ label: m.filename, dataDate: m.dataDate, data: d, order: m.savedAt })
         }
         this.inputs = inputs
         this.points = healthHistory(inputs, this.cfg)

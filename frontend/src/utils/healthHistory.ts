@@ -14,6 +14,9 @@ export interface HistoryInput {
   /** The file's data date (ISO), or null when it states none. */
   dataDate: string | null
   data: ScheduleCore
+  /** When two files share a data date (or have none), the one with the lower order is the earlier submission: a snapshot's
+   *  saved-at time, and the file on screen last. Absent, the order given. */
+  order?: number
 }
 
 export interface HistoryPoint {
@@ -36,6 +39,18 @@ export interface HistoryChange {
   direction: 'worse' | 'better'
 }
 
+/** Oldest first by data date; files with no data date last; ties by submission order, then as given. */
+function chronological<T>(items: T[], key: (t: T) => { dataDate: string | null; order?: number }): T[] {
+  return items.map((t, i) => ({ t, i, k: key(t) })).sort((a, b) => {
+    const da = a.k.dataDate, db = b.k.dataDate
+    if (da && !db) return -1
+    if (!da && db) return 1
+    if (da && db && da !== db) return da < db ? -1 : 1
+    const oa = a.k.order ?? a.i, ob = b.k.order ?? b.i
+    return oa !== ob ? oa - ob : a.i - b.i
+  }).map(x => x.t)
+}
+
 /** Points oldest first by data date; a file with no data date goes last, in the order given. */
 export function healthHistory(inputs: HistoryInput[], cfg: HealthConfig): HistoryPoint[] {
   const points = inputs.map((x, i) => {
@@ -52,14 +67,7 @@ export function healthHistory(inputs: HistoryInput[], cfg: HealthConfig): Histor
     }
     return { i, point: { label: x.label, dataDate: x.dataDate, score: weightedScore(results, cfg), passed, included, checks } as HistoryPoint }
   })
-  points.sort((a, b) => {
-    const da = a.point.dataDate, db = b.point.dataDate
-    if (da && db) return da < db ? -1 : da > db ? 1 : a.i - b.i
-    if (da) return -1
-    if (db) return 1
-    return a.i - b.i
-  })
-  return points.map(p => p.point)
+  return chronological(points, p => ({ dataDate: p.point.dataDate, order: inputs[p.i].order })).map(p => p.point)
 }
 
 /** The checks whose pass/fail flipped between two consecutive points. A check not included at either end is not a change. */
@@ -98,12 +106,7 @@ export function floatLedger(inputs: HistoryInput[], code: string): LedgerRow[] {
       } as LedgerRow,
     }
   })
-  rows.sort((a, b) => {
-    const da = a.row.dataDate, db = b.row.dataDate
-    if (da && db) return da < db ? -1 : da > db ? 1 : a.i - b.i
-    return da ? -1 : db ? 1 : a.i - b.i
-  })
-  return rows.map(r => r.row)
+  return chronological(rows, r => ({ dataDate: r.row.dataDate, order: inputs[r.i].order })).map(r => r.row)
 }
 
 /** What makes two parses the same update: the data date and every activity's identity, status, remaining duration, dates, float and

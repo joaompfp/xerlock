@@ -76,3 +76,19 @@ describe('telling the update on screen from another submission', () => {
     expect(revised.activities.length).toBe(sample.activities.length)
   })
 })
+
+
+describe('two submissions of the same data date', () => {
+  const first: ScheduleCore = { ...sample, activities: sample.activities.map((a, i) => i === 0 ? { ...a, total_float_hrs: 80 } : a) }
+  const second: ScheduleCore = { ...sample, activities: sample.activities.map((a, i) => i === 0 ? { ...a, total_float_hrs: 8 } : a) }
+  const code = sample.activities[0].task_code
+
+  it('go in the order they were submitted, whatever order they are handed over in', async () => {
+    const { floatLedger } = await import('./healthHistory')
+    const day = '2026-03-02 08:00'
+    // the file on screen is the newest (order last) and is handed over first, as the component does
+    const inputs = [{ label: 'now', dataDate: day, data: second, order: Number.MAX_SAFE_INTEGER }, { label: 'saved', dataDate: day, data: first, order: 1000 }]
+    expect(healthHistory(inputs, cfg).map(p => p.label)).toEqual(['saved', 'now'])
+    expect(floatLedger(inputs, code).map(r => [r.label, r.floatHrs])).toEqual([['saved', 80], ['now', 8]])
+  })
+})
