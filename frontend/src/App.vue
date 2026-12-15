@@ -170,6 +170,7 @@
         <ActivityTable
           :data="dataFor('table')"
           :annotations="annotations"
+          @jump="jumpToActivity"
           @export-view="(list: Activity[]) => doExport(() => exportActivitiesCsv(dataFor('table')!, list, slugName() + '-filtered.csv'))"
         />
 </div>
@@ -947,3 +948,4 @@ export default defineComponent({
 <style src="./styles/app-shell.css"></style>
 <style src="./styles/app-buttons.css"></style>
 <style src="./styles/app-drawer.css"></style>
+<style src="./styles/app-dock.css"></style>

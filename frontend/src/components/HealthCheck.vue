@@ -408,9 +408,9 @@
       </table>
     </CollapsibleSection>
 
-    <!-- Shared drawer: audit an activity without leaving this tab; the ↗ controls
-         (row icon or drawer button) are the intentional jump to the Gantt. -->
-    <ActivityDetailDrawer
+    <!-- Shared panel: audit an activity without leaving this tab; the ↗ controls
+         (row icon or panel button) are the intentional jump to the Gantt. -->
+    <ActivityDetailDock
       :activity="selectedActivity"
       :lookup="activitiesById"
       :annotations="annotations"
@@ -434,7 +434,7 @@ import { CHECK_DEFS, defaultConfig, fmtPoints, runChecks, weightedScore, loadHea
 import type { CheckDef, CheckKey, CheckResult, Checks, ScorecardItem, SectionKey } from '../utils/healthChecks'
 import { normaliseCriteria, type CriteriaProfileMeta, type CriterionEntry, } from '../utils/criteria'
 import { } from '../utils/export'
-import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
+import ActivityDetailDock from './ActivityDetailDock.vue'
 import RecalcNote from './RecalcNote.vue'
 import HealthHistory from './HealthHistory.vue'
 import CollapsibleSection from './CollapsibleSection.vue'
@@ -459,7 +459,7 @@ import type { Annotations } from '../utils/annotations'
 export default defineComponent({
   name: 'HealthCheck',
   mixins: [rowLimitMixin],
-  components: { HealthHistory, FloatBar, OpenEndsGlyph, Icon, JumpButton, RecalcNote, ActivityDetailDrawer, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthRedundantLogic, HealthSettings, HealthCriticalPathTest },
+  components: { HealthHistory, FloatBar, OpenEndsGlyph, Icon, JumpButton, RecalcNote, ActivityDetailDock, CollapsibleSection, HealthScorecard, ActivityListTable, HealthConfigPanel, HealthRelationships, HealthRecalculation, HealthRedundantLogic, HealthSettings, HealthCriticalPathTest },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
@@ -757,7 +757,7 @@ export default defineComponent({
 </script>
 
 <style scoped>
-.health-wrap { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden; }
+.health-wrap { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: clip; /* clip, not hidden: a sticky child (the activity panel) pins to the window only when no ancestor is a scroll container */ }
 .strip-score { display: flex; align-items: center; gap: var(--space-3); }
 .score-num { font-family: var(--font-mono); font-size: 27px; font-weight: 800; }
 .score-good { color: var(--ok); }

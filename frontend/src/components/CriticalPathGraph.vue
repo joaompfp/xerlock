@@ -1,7 +1,7 @@
 <template>
   <div
     class="graph-wrap"
-    :class="{ 'is-fullscreen': isFullscreen }"
+    :class="{ 'is-fullscreen': isFullscreen, 'has-dock': selected }"
     :style="{ '--print-w': printTargetSize.w + 'px', '--print-h': printTargetSize.h + 'px' }"
     ref="wrapEl"
   >
@@ -16,7 +16,7 @@
       <button class="ctrl-btn ctrl-btn-accent" @click="toggleFullscreen">{{ isFullscreen ? 'Exit fullscreen' : 'Fullscreen' }}</button>
     </div>
 
-    <div class="graph-toolbar" :class="{ 'drawer-open': selected }">
+    <div class="graph-toolbar">
       <div class="legend">
         <span class="legend-item"><i class="dot dot-critical"></i>Critical (TF&le;0)</span>
         <span class="legend-item"><i class="dot dot-near"></i>Near-critical (&le;10d float)</span>
@@ -104,7 +104,8 @@
       </svg>
     </div>
 
-    <ActivityDetailDrawer
+    </div>
+    <ActivityDetailDock
       :activity="selected"
       :lookup="actLookup"
       :annotations="annotations"
@@ -123,8 +124,7 @@
           <span v-else class="trace-hint">Tracing — click a predecessor or successor below to add it and walk the chain.</span>
         </div>
       </template>
-    </ActivityDetailDrawer>
-    </div>
+    </ActivityDetailDock>
   </div>
 </template>
 
@@ -133,7 +133,7 @@ import { defineComponent, type PropType } from 'vue'
 import { layerNetwork } from '../utils/networkLayout'
 import CriticalPathNode from './CriticalPathNode.vue'
 import { layoutGraph, type GraphLayout, type GraphNode, type GraphEdge, type EdgeMeta, type Point, type RankedNode } from '../utils/graphLayout'
-import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
+import ActivityDetailDock from './ActivityDetailDock.vue'
 import Icon from './Icon.vue'
 import { gestureHintVisits } from '../utils/startHere'
 import { formatDate, formatHours, formatLag, statusLabel, formatFloat, } from '../utils/format'
@@ -184,7 +184,7 @@ export default defineComponent({
     projectName: { type: String, default: '' },
   },
   emits: ['annotate', 'unannotate'],
-  components: { CriticalPathNode, ActivityDetailDrawer, Icon },
+  components: { CriticalPathNode, ActivityDetailDock, Icon },
   data() {
     return {
       /** The gesture icons show for the first few visits to the graph, then get out of the way. */
@@ -678,10 +678,11 @@ export default defineComponent({
 .graph-wrap.is-fullscreen { border-radius: 0; display: flex; flex-direction: column; height: 100vh; }
 .graph-wrap.is-fullscreen .graph-body { flex: 1; min-height: 0; display: flex; }
 .graph-wrap.is-fullscreen .graph-canvas { flex: 1; height: auto; }
+/* The activity panel docked under the canvas takes its height from the canvas, so it is on screen, not below the fold. */
+.graph-wrap.has-dock:not(.is-fullscreen) .graph-canvas { height: calc(100dvh - 212px - var(--dock-h)); }
 
 
 .graph-toolbar { display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--gray-300); background: var(--gray-100); flex-wrap: wrap; gap: var(--space-2); }
-.graph-toolbar.drawer-open { padding-right: 440px; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; }
 .legend-item { display: flex; align-items: center; gap: 5px; font: var(--text-small); color: var(--gray-700); }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }

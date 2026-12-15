@@ -194,6 +194,10 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
 - Critical count, activity count, span and progress for every branch, aggregated from its
   descendants, so a branch's shape reads without expanding it
 
+**Activity panel** - select an activity in the Gantt, Critical path, Health check or Activity table
+- Docked under the view like P6's Activity Details: its figures on one line, then Predecessors (left) and Successors
+  (right) with relationship type, lag, dates, float and the driving link marked; click a row to walk the programme
+
 **Compare** - diff two `.xer` snapshots
 - Leads with the verdict: project finish baseline → current with the day delta, then milestone
   dumbbell chart (baseline ● - ● current per milestone) and a slip tornado of the biggest

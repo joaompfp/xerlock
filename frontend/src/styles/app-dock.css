@@ -1,0 +1,57 @@
+/* ── The activity panel: docked under the view, P6-style ──────────────────────────────────────────────────────
+   Figures on one line, then Predecessors (left) and Successors (right). Sticky to the bottom of its view so it
+   stays in reach while the programme above scrolls; under 900px the two tables stack. */
+:root { --dock-h: min(40vh, 330px); }
+.detail-dock { position: sticky; bottom: 0; z-index: 15; background: var(--white); border-top: 2px solid var(--accent); box-shadow: 0 -6px 18px rgba(28,25,23,0.12); height: var(--dock-h); overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-2) var(--space-4) var(--space-3); gap: var(--space-2); }
+.dock-slide-enter-active, .dock-slide-leave-active { transition: transform 0.18s ease, opacity 0.18s ease; }
+.dock-slide-enter-from, .dock-slide-leave-to { transform: translateY(16px); opacity: 0; }
+
+.dock-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; flex: none; padding-right: 30px; position: relative; }
+.dock-code { font-family: var(--font-mono); font-weight: 700; font-size: 14px; color: var(--accent); }
+.dock-name { font-size: 15px; font-weight: 700; color: var(--ink); margin: 0; }
+.dock-wbs { font: var(--text-micro); font-family: var(--font-mono); color: var(--gray-700); max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-close { position: absolute; top: -2px; right: 0; width: 26px; height: 26px; border: none; background: var(--gray-100); color: var(--gray-700); border-radius: 50%; font-size: 19px; line-height: 1; cursor: pointer; }
+.dock-close:hover { background: var(--gray-150); color: var(--ink); }
+
+.dock-figures { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font: var(--text-small); flex: none; }
+.dock-fig { display: inline-flex; align-items: baseline; gap: 5px; font-family: var(--font-mono); color: var(--ink); }
+.dock-fig em { font-style: normal; font-family: var(--font-body, inherit); font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); }
+.dock-fig.dock-crit { color: var(--crit); font-weight: 700; }
+.dock-fig.dock-neg { color: var(--crit); font-weight: 700; }
+.dock-fig.dock-near { color: var(--near); font-weight: 600; }
+.dock-flag { background: var(--near-soft); border-radius: 3px; padding: 0 6px; }
+.dock-recalc { margin: 0; flex: none; }
+
+.dock-tabs { display: flex; gap: 2px; flex: none; border-bottom: 1px solid var(--line); }
+.dock-tabs button { border: none; background: none; padding: 4px 12px; font: var(--text-small); color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.dock-tabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.dock-tabs em { font-style: normal; color: var(--accent); }
+
+.dock-logic { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); min-height: 0; flex: 1; }
+.dock-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.dock-side-title { font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); margin: 0 0 var(--space-1); flex: none; }
+.dock-side-title em { font-style: normal; font-family: var(--font-mono); }
+.dock-scroll { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); min-height: 0; }
+.dock-rel { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dock-rel th { position: sticky; top: 0; background: var(--panel-2, var(--gray-100)); text-align: left; font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); padding: 3px 6px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.dock-rel td { padding: 3px 6px; border-bottom: 1px solid var(--line-soft, var(--gray-150)); white-space: nowrap; }
+.dock-rel .num { text-align: right; font-family: var(--font-mono); }
+.dock-rel .dock-nm { max-width: 20ch; overflow: hidden; text-overflow: ellipsis; }
+.dock-rel .dock-id { font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+.dock-rel .dock-type { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+.dock-rel .dock-drv { color: var(--crit); width: 1.6em; text-align: center; }
+.dock-rel .fl-crit { color: var(--crit); font-weight: 700; }
+.dock-rel .fl-near { color: var(--near); font-weight: 600; }
+.dock-row { cursor: pointer; }
+.dock-row:hover, .dock-row:focus-visible { background: var(--accent-soft); outline: none; }
+.dock-fig .stat-status.status-TK_Complete { color: var(--ok); }
+.dock-fig .stat-status.status-TK_Active { color: var(--active); }
+.dock-fig .stat-status.status-TK_NotStart { color: var(--gray-700); }
+.detail-dock .dock-head .detail-actions { margin-top: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.dock-none { color: var(--ink-3); font-style: italic; }
+
+@media (max-width: 900px) {
+  .detail-dock { height: auto; max-height: 60vh; overflow-y: auto; }
+  .dock-logic { grid-template-columns: 1fr; }
+}
+@media print { .detail-dock { display: none; } }

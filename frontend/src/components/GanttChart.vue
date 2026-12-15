@@ -239,7 +239,8 @@
       <GanttPrintNotes v-if="printing" :notes="printNotes" />
     </div>
 
-    <ActivityDetailDrawer
+    </div>
+    <ActivityDetailDock
       :activity="selectedActivity"
       :lookup="actLookup"
       :annotations="annotations"
@@ -262,8 +263,7 @@
           </select>
         </div>
       </template>
-    </ActivityDetailDrawer>
-    </div>
+    </ActivityDetailDock>
   </div>
 </template>
 
@@ -330,12 +330,13 @@ import {
   PRINT_BUFFER_PX, PRINT_TITLE_HEIGHT, loadSavedView, 
   type LinksScope, type GridPage,
 } from '../utils/ganttLayout'
-import ActivityDetailDrawer from './ActivityDetailDrawer.vue'
+import ActivityDetailDock from './ActivityDetailDock.vue'
+import { fitHeight } from '../utils/viewportFit'
 
 export default defineComponent({
   name: 'GanttChart',
   mixins: [fullscreenMixin, viewsMixin, zoomPanMixin, selectionMixin, calloutsMixin, printMixin, markupMixin],
-  components: { IconChevron, ActivityDetailDrawer, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes, GanttRowLabel, GanttRowBar, GanttBackLayer, GanttFrontLayer, GanttMarkerLines, GanttPrintNotes },
+  components: { IconChevron, ActivityDetailDock, GanttToolbar, GanttLegend, GanttViewBar, GanttFilterBar, GanttHeader, GanttTextBoxes, GanttRowLabel, GanttRowBar, GanttBackLayer, GanttFrontLayer, GanttMarkerLines, GanttPrintNotes },
   directives: { focus: vFocus },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
@@ -418,8 +419,7 @@ export default defineComponent({
     // calc(), so it stays right however tall the toolbar/filter rows or shell are.
     const fill = () => {
       if (this.isFullscreen || scrollEl.offsetParent === null) { scrollEl.style.height = ''; return }
-      const top = scrollEl.getBoundingClientRect().top + window.scrollY
-      const h = Math.max(320, Math.round(window.innerHeight - top - 18))
+      const h = fitHeight(scrollEl, this.$el)
       if (scrollEl.style.height !== h + 'px') scrollEl.style.height = h + 'px'
     }
     drag(this)._fillViewport = fill
@@ -462,6 +462,8 @@ export default defineComponent({
     drag(this)._resizeObserver?.disconnect()
   },
   watch: {
+    // The panel under the chart takes its height from the chart while it is open.
+    selectedTaskId() { this.$nextTick(() => drag(this)._fillViewport?.()) },
     // The component survives file swaps (tabs use v-show), so reseed the per-category
     // filter keys for the new file — an undefined v-model renders the select blank.
     data() {
