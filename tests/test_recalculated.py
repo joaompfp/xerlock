@@ -190,3 +190,27 @@ def test_the_recalculated_result_numbers_the_float_paths_and_says_what_the_numbe
 def test_the_result_says_whether_the_file_carries_float_paths_of_its_own(served):
     from backend import recalculated
     assert recalculated.run(served)["float_paths"]["stored_in_file"] is False
+
+
+def test_a_file_that_stores_float_paths_is_said_to_on_the_real_upload_path(tmp_path):
+    """The flag comes from the file as read, through the served structure and the rebuild; the Path
+    tooltip must not claim the file stores none when it does."""
+    from pathlib import Path
+    from backend import recalculated
+    from backend.schedule import parse_schedule
+    text = (Path(__file__).resolve().parent.parent / "examples" / "sample-schedule.xer").read_text(encoding="cp1252")
+    out, table = [], ""
+    for line in text.split("\n"):
+        p = line.rstrip("\r").split("\t")
+        if p[0] == "%T":
+            table = p[1]
+        if table == "TASK" and p[0] == "%F":
+            p.append("float_path")
+        elif table == "TASK" and p[0] == "%R":
+            p.append("1")
+        out.append("\t".join(p))
+    f = tmp_path / "paths.xer"
+    f.write_text("\n".join(out), encoding="cp1252")
+    served = parse_schedule(str(f))
+    assert served["project"]["schedule_options"]["float_path_stored"] is True
+    assert recalculated.run(served)["float_paths"]["stored_in_file"] is True

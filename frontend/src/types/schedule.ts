@@ -123,6 +123,8 @@ export interface ActivityRecalc {
 
 export interface ScheduleOptions {
   present: boolean
+  /** The file carries float path numbers of its own, which XERlock does not read. */
+  float_path_stored?: boolean
   retained_logic: boolean | null
   progress_override: boolean | null
   float_type: string
