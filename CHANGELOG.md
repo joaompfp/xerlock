@@ -4,6 +4,21 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.53.0] - 2026-12-15
+
+### Changed
+- **The activity panel is now docked under the view, P6-style, in every view that lists activities** (Gantt, Critical path,
+  Health check, and now the Activity table). The side drawer is gone. The activity's figures sit on one line (duration, float,
+  start, finish, status, percent complete, and an imposed constraint, a deadline or manual scheduling when it has one), and under
+  them are two tables: **Predecessors on the left, Successors on the right**, each with the driving relationship marked, the
+  other activity's ID and name, the relationship type and lag, its dates and float (and the link's own free float where the file
+  has it). A row is a link in the network: click it, or press Enter on it, to move to that activity and keep walking the
+  programme; in the Gantt and Critical path the chart follows, and the chain trace keeps working. A Notes tab (where the host
+  keeps annotations) holds the note editor; the Activity table has none, so nothing typed there could be lost. The panel has a
+  fixed height, and the Gantt and the graph give that much up while it is open instead of being pushed off screen. Under 900 px the
+  two tables stack. The "driving chain" strip is replaced by the marked column. In the Activity table the inline two-column
+  list under the row is replaced by the same panel, and a row followed from it scrolls into view.
+
 ## [1.52.0] - 2026-12-15
 
 ### Added

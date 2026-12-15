@@ -106,34 +106,12 @@
           </template>
         </tr>
         <tr v-if="padBottom" class="vt-pad" aria-hidden="true"><td :colspan="colCount" :style="{ height: padBottom + 'px' }"></td></tr>
-        <tr v-if="selectedAct" class="rel-row">
-          <td :colspan="colCount">
-            <div class="rel-wbs-path" v-if="selectedAct.wbs_path">{{ selectedAct.wbs_path }}</div>
-            <div class="rel-panel">
-              <div class="rel-col">
-                <h4>Predecessors ({{ selectedAct.predecessors.length }})</h4>
-                <div v-if="selectedAct.predecessors.length === 0" class="rel-empty">None</div>
-                <div v-for="p in selectedAct.predecessors" :key="p.task_id" class="rel-item">
-                  <span class="rel-code">{{ getActCode(p.task_id) }}</span>
-                  <span class="rel-type">{{ p.type }}</span>
-                  <span v-if="p.lag_hrs" class="rel-lag">{{ p.lag_hrs }}h</span>
-                </div>
-              </div>
-              <div class="rel-col">
-                <h4>Successors ({{ selectedAct.successors.length }})</h4>
-                <div v-if="selectedAct.successors.length === 0" class="rel-empty">None</div>
-                <div v-for="s in selectedAct.successors" :key="s.task_id" class="rel-item">
-                  <span class="rel-code">{{ getActCode(s.task_id) }}</span>
-                  <span class="rel-type">{{ s.type }}</span>
-                  <span v-if="s.lag_hrs" class="rel-lag">{{ s.lag_hrs }}h</span>
-                </div>
-              </div>
-            </div>
-          </td>
-        </tr>
       </tbody>
     </table>
   </div>
+  <!-- The activity's Predecessors and Successors under the list; a row there moves to that activity. -->
+  <ActivityDetailDock :activity="selectedAct" :lookup="byId" :with-notes="false" show-jump
+    @close="selectedAct = null" @select="goTo" @jump="id => $emit('jump', id)" />
 </template>
 
 <script lang="ts">
@@ -146,6 +124,7 @@ import { displayStart, displayEnd } from '../utils/p6'
 import { visibleRowRange } from '../utils/virtual'
 import { markClass, markTitle } from '../utils/recalcMode'
 import { activityStatsFor } from '../utils/activityStatsStore'
+import ActivityDetailDock from './ActivityDetailDock.vue'
 
 // Kept off the component's reactive state.
 const resizeObservers = new WeakMap<object, ResizeObserver>()
@@ -156,11 +135,12 @@ type SortField = 'crit' | 'sens' | 'p10' | 'p90' | 'drag' | 'task_code' | 'task_
 // with an activity's links shown when it is clicked.
 export default defineComponent({
   name: 'ActivityTable',
+  components: { ActivityDetailDock },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
   },
-  emits: ['export-view'],
+  emits: ['export-view', 'jump'],
   mounted() {
     const wrap = this.$refs.wrap as HTMLElement
     this.viewH = wrap.clientHeight || this.viewH
@@ -195,6 +175,7 @@ export default defineComponent({
     }
   },
   computed: {
+    byId(): Map<number, Activity> { return new Map(this.data.activities.map(a => [a.task_id, a])) },
     hasRecalc(): boolean { return this.data.activities.some(a => !!a.recalc) },
     /** The "As stored" columns are drawn only while the schedule is recalculated: with the mode off there is nothing stored beside it. */
     storedShown(): boolean { return this.hasRecalc && this.showStored },
@@ -261,9 +242,6 @@ export default defineComponent({
     padBottom(): number {
       return (this.filteredActivities.length - this.rowWindow.to) * this.rowH
     },
-    codeById(): Map<number, string> {
-      return new Map(this.data.activities.map(a => [a.task_id, a.task_code]))
-    },
     codeTypesAvailable(): string[] {
       return this.data.project.has_activity_codes ? this.data.project.activity_code_types : []
     },
@@ -307,8 +285,14 @@ export default defineComponent({
       if (f <= 80) return 'float-near'
       return ''
     },
-    getActCode(tid: number) {
-      return this.codeById.get(tid) ?? '?' + tid
+    /** Follow a relationship to the activity at its other end, and bring its row into view when the list shows it. */
+    goTo(taskId: number) {
+      const act = this.byId.get(taskId)
+      if (!act) return
+      this.selectedAct = act
+      const at = this.filteredActivities.findIndex(a => a.task_id === taskId)
+      const wrap = this.$refs.wrap as HTMLElement | undefined
+      if (at >= 0 && wrap) wrap.scrollTop = Math.max(0, at * this.rowH - wrap.clientHeight / 2)
     },
     onScroll(e: Event) {
       this.scrollTop = (e.target as HTMLElement).scrollTop

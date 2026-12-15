@@ -15,10 +15,10 @@ is why it has its own `--nav*` scale.
 | Token | Light | Dark | Used by |
 |---|---|---|---|
 | `--bg` | `#F1F3F5` | `#0C0F13` | App |
-| `--panel` | `#FFFFFF` | `#14181E` | ActivityDetailDrawer, App, CalendarView +5 |
+| `--panel` | `#FFFFFF` | `#14181E` | ActivityDetailDock, App, CalendarView +5 |
 | `--panel-2` | `#F7F8FA` | `#191F26` | App, CalendarView, CriticalPathGraph +2 |
 | `--chip` | `#EDF0F3` | `#222A33` | App, CalendarView, GanttChart +1 |
-| `--line` | `#DEE2E7` | `#262E38` | ActivityDetailDrawer, App, CalendarView +5 |
+| `--line` | `#DEE2E7` | `#262E38` | ActivityDetailDock, App, CalendarView +5 |
 | `--line-soft` | `#EBEEF1` | `#1D242B` | CalendarView, GanttChart |
 | `--weekend` | `#F2F4F6` | `#10151A` | _via alias_ |
 
@@ -26,25 +26,25 @@ is why it has its own `--nav*` scale.
 
 | Token | Light | Dark | Used by |
 |---|---|---|---|
-| `--ink` | `#14181D` | `#E9EDF2` | ActivityDetailDrawer, App, CalendarView +7 |
-| `--ink-2` | `#454E58` | `#AEB8C4` | ActivityDetailDrawer, App, CalendarView +4 |
-| `--ink-3` | `#616B76` | `#8B96A2` | ActivityDetailDrawer, App, CalendarView +5 |
+| `--ink` | `#14181D` | `#E9EDF2` | ActivityDetailDock, App, CalendarView +7 |
+| `--ink-2` | `#454E58` | `#AEB8C4` | ActivityDetailDock, App, CalendarView +4 |
+| `--ink-3` | `#616B76` | `#8B96A2` | ActivityDetailDock, App, CalendarView +5 |
 
 ## Interactive
 
 | Token | Light | Dark | Used by |
 |---|---|---|---|
-| `--accent` | `#2456E6` | `#7BA2FF` | ActivityDetailDrawer, App, CalendarView +6 |
-| `--accent-soft` | `#E8EDFD` | `#1A2740` | ActivityDetailDrawer, App, CalendarView +7 |
+| `--accent` | `#2456E6` | `#7BA2FF` | ActivityDetailDock, App, CalendarView +6 |
+| `--accent-soft` | `#E8EDFD` | `#1A2740` | ActivityDetailDock, App, CalendarView +7 |
 
 ## Semantic state
 
 | Token | Light | Dark | Used by |
 |---|---|---|---|
-| `--crit` | `#B4291B` | `#FF8272` | ActivityDetailDrawer, AnnotationEditor, App +7 |
-| `--crit-soft` | `#FBE7E3` | `#331A19` | ActivityDetailDrawer, App, CalendarView +2 |
-| `--near` | `#8A5F00` | `#E3B341` | ActivityDetailDrawer, AnnotationEditor, App +6 |
-| `--near-soft` | `#FAF1DA` | `#2E2413` | ActivityDetailDrawer, App |
+| `--crit` | `#B4291B` | `#FF8272` | ActivityDetailDock, AnnotationEditor, App +7 |
+| `--crit-soft` | `#FBE7E3` | `#331A19` | ActivityDetailDock, App, CalendarView +2 |
+| `--near` | `#8A5F00` | `#E3B341` | ActivityDetailDock, AnnotationEditor, App +6 |
+| `--near-soft` | `#FAF1DA` | `#2E2413` | ActivityDetailDock, App |
 | `--ok` | `#2F6B4A` | `#7FC49A` | AnnotationEditor, App, CompareView +4 |
 | `--ok-soft` | `#E5EFE8` | `#16261D` | App |
 | `--ms` | `#6A3E9E` | `#B98BFF` | App, GanttChart |
@@ -97,26 +97,26 @@ is why it has its own `--nav*` scale.
 | Token | Light | Dark | Used by |
 |---|---|---|---|
 | `--font-ui` | `"IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif` | `—` | AnnotationEditor, App, CompareView +3 |
-| `--font-mono` | `"IBM Plex Mono", "SF Mono", "Fira Code", ui-monospace, monospace` | `—` | ActivityDetailDrawer, App, CalendarView +7 |
+| `--font-mono` | `"IBM Plex Mono", "SF Mono", "Fira Code", ui-monospace, monospace` | `—` | ActivityDetailDock, App, CalendarView +7 |
 | `--text-h1` | `700 23px/1.3 var(--font-ui)` | `—` | App |
 | `--text-h2` | `700 17px/1.3 var(--font-ui)` | `—` | App |
 | `--text-h3` | `700 15px/1.35 var(--font-ui)` | `—` | App, CalendarView, GanttChart |
 | `--text-body` | `400 14px/1.5 var(--font-ui)` | `—` | App, CalendarView, WBSNode |
-| `--text-small` | `500 13px/1.4 var(--font-ui)` | `—` | ActivityDetailDrawer, AnnotationEditor, App +7 |
-| `--text-micro` | `600 11px/1.3 var(--font-ui)` | `—` | ActivityDetailDrawer, AnnotationEditor, App +8 |
+| `--text-small` | `500 13px/1.4 var(--font-ui)` | `—` | ActivityDetailDock, AnnotationEditor, App +7 |
+| `--text-micro` | `600 11px/1.3 var(--font-ui)` | `—` | ActivityDetailDock, AnnotationEditor, App +8 |
 
 ## Spacing & radius
 
 | Token | Light | Dark | Used by |
 |---|---|---|---|
 | `--space-1` | `4px` | `—` | App, HealthCheck |
-| `--space-2` | `8px` | `—` | ActivityDetailDrawer, AnnotationEditor, App +7 |
+| `--space-2` | `8px` | `—` | ActivityDetailDock, AnnotationEditor, App +7 |
 | `--space-3` | `12px` | `—` | AnnotationEditor, App, CalendarView +6 |
 | `--space-4` | `16px` | `—` | AnnotationEditor, App, CalendarView +6 |
 | `--space-5` | `20px` | `—` | App, CalendarView, ProgressView |
 | `--space-6` | `24px` | `—` | App, CriticalPathGraph, GanttChart +1 |
 | `--space-8` | `32px` | `—` | App |
-| `--radius-sm` | `4px` | `—` | ActivityDetailDrawer, AnnotationEditor, App +8 |
+| `--radius-sm` | `4px` | `—` | ActivityDetailDock, AnnotationEditor, App +8 |
 | `--radius-md` | `8px` | `—` | App, CalendarView, CompareView +5 |
 
 ## Rules
