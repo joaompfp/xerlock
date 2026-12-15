@@ -28,6 +28,17 @@ MAX_ITERATIONS = 300
 DRAG_TOP = 25
 
 
+def _drag_basis(drags: dict, day_hrs: float) -> Optional[str]:
+    """One sentence true of every row. The library's own basis names one activity's hours, so it is
+    stated here without them; each row carries its own remaining duration."""
+    if not drags:
+        return None
+    return ("theoretical CPM drag: each activity's remaining duration set to zero, one at a time, with unlimited "
+            "resources; not a saving that can be realised. Days are the project default calendar's "
+            f"({day_hrs:g} h per day). 0 d means the finish does not move because a parallel path of equal length "
+            "holds it; a blank cell was not computed")
+
+
 def run(schedule: dict, options: Optional[dict] = None) -> dict:
     o = options or {}
     try:
@@ -86,6 +97,7 @@ def run(schedule: dict, options: Optional[dict] = None) -> dict:
             "sensitivity": None if s.sensitivity is None else round(s.sensitivity, 3),
             "finish_p10": _iso(s.finish_p10), "finish_p90": _iso(s.finish_p90),
             "drag_days": None if d is None else round(d.hours / day_hrs, 2),
+            "drag_from_hrs": None if d is None else d.from_hrs,
         })
     rows.sort(key=lambda r: (-r["criticality"], -(r["sensitivity"] or 0), r["task_code"] or ""))
     return {
@@ -94,7 +106,7 @@ def run(schedule: dict, options: Optional[dict] = None) -> dict:
         "iterations": iterations, "seed": seed,
         "factors": {"low": low, "mode": mode, "high": high},
         "simulation_basis": sim.basis,
-        "drag_basis": next(iter(drags.values())).basis if drags else None,
+        "drag_basis": _drag_basis(drags, day_hrs),
         "drag_screen": f"the {len(candidates)} largest activities on the baseline longest path",
         "activities": rows,
         "elapsed_ms": round((time.perf_counter() - started) * 1000),

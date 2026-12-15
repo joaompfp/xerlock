@@ -42,8 +42,9 @@
         <div class="risk-kpis">
           <div class="rk">
             <span class="rk-label">Deterministic finish</span>
-            <b class="rk-value">{{ formatDate(result.baseline.finish) }}</b>
+            <b class="rk-value" :class="{ 'recalc-val': result.basis === 'recalculated' }" :title="result.basis === 'recalculated' ? 'XERlock\'s recalculation, not the file\'s stored finish' : undefined">{{ formatDate(result.baseline.finish) }}</b>
             <span class="rk-sub">{{ result.baseline.finish_activity || '—' }}</span>
+            <span class="rk-sub rk-basis">{{ result.basis === 'recalculated' ? "XERlock's recalculation" : "the file's, reproduced by the engine" }}</span>
           </div>
           <div class="rk">
             <span class="rk-label">P50</span>

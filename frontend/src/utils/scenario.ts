@@ -217,6 +217,8 @@ export interface ActivityStatsResult {
     criticality: number; sensitivity: number | null
     finish_p10: string; finish_p90: string
     drag_days: number | null
+    /** The remaining duration (hours) the drag test removed; null when drag was not computed for this row. */
+    drag_from_hrs: number | null
   }[]
   elapsed_ms: number
 }

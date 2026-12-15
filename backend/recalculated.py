@@ -114,6 +114,9 @@ def run(schedule: dict, options: dict | None = None) -> dict:
         # the numbering rests on: shown beside the number, never without it.
         "float_paths": {
             "basis": paths.basis,
+            # Whether the file carries float path numbers of its own. XERlock does not read them, so where it
+            # does they are not compared with ours; the page says so instead of claiming the file has none.
+            "stored_in_file": bool((schedule["project"].get("schedule_options") or {}).get("float_path_stored")),
             "unassigned": paths.unassigned,
             "paths": [{"number": fp.number, "ends_at": fp.ends_at, "activities": len(fp.activities),
                        "total_float_hrs": fp.total_float} for fp in paths.paths],

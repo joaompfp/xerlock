@@ -128,6 +128,14 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   the histogram, and the probability of meeting the project's target date
 - **Tornado**: the largest activities on the baseline Longest Path, one at a time at the
   optimistic and pessimistic factor, with the finish movement in working days
+- **Per-activity statistics and drag**, on demand: criticality index, sensitivity and a P10 to P90 finish
+  band per activity (this table states its own iterations, seed and factors, separate from the run above),
+  and critical path drag for the largest activities on the longest path. Drag is theoretical: the remaining
+  duration set to zero with unlimited resources, in days of the project's default calendar, not a saving
+  that can be realised
+- **Float paths**: in Recalculate mode the Activity table gains a Path column (1 is the longest path), numbered
+  by XERlock's engine; the numbering is not verified against a P6 export that stores `float_path`, and a file
+  that does store them says so in the cell's hover
 - Seeded and reproducible; runs on this computer, in the same Pyodide worker that parses
   the file. It is XERlock's simulation, not P6's QSRA: durations are independent, and the
   view says so. Runs on a P6 file the recalculation engine reproduces exactly, or, since 1.33.0, on
@@ -265,7 +273,7 @@ evidence for each decision.
 - **Scenario analyses** (`backend/scenario.py`, `backend/qsra.py`, `backend/whatif.py`):
   rebuild the engine's input from the parsed structure, check it against the file's stored
   dates, then reschedule for the risk simulation or the what-if sandbox. The app runs them in
-  the browser; `POST /api/scenario` exposes the same two analyses to integrations
+  the browser; `POST /api/scenario` exposes the same analyses (`qsra`, `whatif`, `recalculate`, `activitystats`, `redundantlogic`, `halfstep`) to integrations
   ([docs/SCENARIOS.md](docs/SCENARIOS.md)). Nothing is written back.
 - **Working copies** (`backend/xerwrite.py`): the one writer. It edits the `.xer`'s own lines,
   cell by cell, keeping every row as the bytes it arrived as, and emits a manifest with the two

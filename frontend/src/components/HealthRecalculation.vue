@@ -17,6 +17,7 @@
       <p v-for="a in recalculation.log?.applied || []" :key="a.rule" class="section-note recalc-log">
         Rule applied to {{ a.count }} {{ a.meaning }}.
       </p>
+      <p v-if="isProjectFile" class="section-note">No rule log: it is kept for Primavera P6 files only, so a Microsoft Project file says nothing here about rules beyond the plain logic.</p>
       <p v-if="recalculation.uncovered?.length" class="section-note">
         This file rests on rules the oracle corpus has not validated: {{ recalculation.uncovered.join(', ') }}.
         The comparison below still holds for this file; the Critical Path Test, which applies those rules to a schedule the file never stored, is withheld.

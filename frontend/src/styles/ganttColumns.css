@@ -17,3 +17,11 @@
 @media (max-width: 700px) {
   .g-col-dur, .g-col-date, .g-col-float, .g-col-slip, .g-wbs-count { display: none; }
 }
+
+/* A recalculated value in a label column keeps its R, but as a small corner mark that takes no width:
+   the columns are fixed and shared with the frozen header. */
+.g-col-date.recalc-val, .g-col-float.recalc-val, .g-col-slip.recalc-val { position: relative; }
+.g-col-date.recalc-val::after, .g-col-float.recalc-val::after, .g-col-slip.recalc-val::after {
+  position: absolute; top: -2px; right: -3px; margin: 0; padding: 0 1px; font-size: 7px; line-height: 9px;
+}
+.g-col-date.recalc-val:not(.differs)::after, .g-col-float.recalc-val:not(.differs)::after, .g-col-slip.recalc-val:not(.differs)::after { background: var(--panel); }

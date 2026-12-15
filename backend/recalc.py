@@ -100,7 +100,9 @@ def schedule_log(log) -> dict:
     return {
         "engine": log.engine,
         "applied": [{"rule": k, "meaning": LOG_RULES.get(k, k), "count": n,
-                     "task_ids": [a.task_id for a in log.applied if a.kind == k][:MAX_LOGGED_ACTIVITIES]}
+                     "task_ids": [a.task_id for a in log.applied if a.kind == k][:MAX_LOGGED_ACTIVITIES],
+                     # The ids are capped; the count above is not. A reader must not take the list for the whole.
+                     "task_ids_truncated": n > MAX_LOGGED_ACTIVITIES}
                     for k, n in sorted(counts.items())],
     }
 

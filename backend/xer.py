@@ -200,6 +200,10 @@ def schedule_options_for(raw_tables: dict, proj_id) -> dict:
         # The scenario tools rebuild the engine's options from this dict; this flag
         # decides whether an SS lag counts from the actual start (backend/recalc.py).
         "ss_lag_from_actual_start": opts.get("sched_lag_early_start_flag") == "N",
+        # Whether the file carries float path numbers of its own (on activities or relationships). XERlock
+        # does not read them; the page says so rather than claiming the file has none.
+        "float_path_stored": any(r.get("float_path", "").strip()
+                                 for t in ("TASK", "TASKPRED") for r in table_records(raw_tables, t) if r.get("proj_id") == pid),
     }
 
 

@@ -4,6 +4,34 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.47.1] - 2026-12-15
+
+Fixes from the independent verification of 1.36.0 to 1.39.0 (issue #144): the provenance defects and the per-value marks.
+
+### Fixed
+- **The drag basis was one activity's, shown above every row.** The table said e.g. "480 h to 0 h" for all of them. It now
+  states what is true of every row (remaining duration set to zero, unlimited resources, not a saving that can be
+  realised, in days of the project's default calendar) and each drag cell's hover gives that row's own hours. A drag of
+  0 d is explained beside the table (a parallel path of equal length holds the finish), and a blank cell says it was not
+  computed.
+- **The per-activity table's simulation parameters were invisible.** It now states its own iterations, seed and duration
+  factors, and that the finish distribution above is a separate run.
+- **The Path column claimed "the file stores no such number" for every file.** A file that stores `float_path` now says
+  so, and that XERlock does not read those numbers, so ours is not compared with them. An empty Path cell says why it can be empty.
+- **The Gantt marked recalculated values at view level only.** Start, finish and float in its label column now carry the
+  R mark per cell, with the file's stored value on hover; WBS spans and SLIP say they are measured from recalculated dates.
+- **The Risk simulation's Deterministic finish** says whose finish it is (XERlock's recalculation, or the file's, reproduced
+  by the engine) and marks it when recalculated.
+- The Health check says in plain words that its counts and percentages are marked at view level, not value by value, and
+  that a Microsoft Project file has no rule log. The rule log's id list says when it is capped (200 ids, the count is not).
+- **The 1.39.0 entry overstated export provenance.** The CSV export carries no provenance statement and the Review Report
+  leaves out the float path line. No path numbers are exported, so nothing was mislabelled, but the sentence was wrong.
+- The README now describes float paths, drag and the per-activity statistics and lists all six analyses the API exposes.
+
+### Added
+- Tests: the Path column and its hover, the Gantt's per-cell marks, the risk card's basis and the Health note are checked
+  in the browser; the drag basis and the capped log are checked in the backend.
+
 ## [1.47.0] - 2026-12-14
 
 ### Added
