@@ -28,6 +28,7 @@
 .dock-tabs em { font-style: normal; color: var(--accent); }
 
 .dock-logic { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); min-height: 0; flex: 1; }
+.dock-notes { flex: 1; min-height: 0; overflow: auto; }
 .dock-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .dock-side-title { font: var(--text-micro); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); margin: 0 0 var(--space-1); flex: none; }
 .dock-side-title em { font-style: normal; font-family: var(--font-mono); }

@@ -59,6 +59,11 @@ await p.locator('.detail-dock .dock-rel').nth(1).locator('tbody tr').first().cli
 ok('a row selects that activity in the chart too', (await code()).trim() === 'MEP-080' && (await p.locator('.g-label.selected', { hasText: 'MEP-080' }).count()) === 1)
 await p.locator('.dock-tabs button', { hasText: 'Notes' }).click()
 ok('Notes shows the note editor', (await p.locator('.detail-dock textarea').count()) >= 1)
+await p.locator('.detail-dock textarea').first().fill('draft note')
+await p.locator('.dock-tabs button', { hasText: 'Relationships' }).click()
+await p.locator('.dock-tabs button', { hasText: 'Notes' }).click()
+ok('a note being typed survives a look at the relationships', (await p.locator('.detail-dock textarea').first().inputValue()) === 'draft note')
+ok('the notes area scrolls inside the fixed-height panel', await p.evaluate(() => getComputedStyle(document.querySelector('.dock-notes')).overflowY === 'auto'))
 await p.locator('.dock-tabs button', { hasText: 'Relationships' }).click()
 ok('and Relationships brings the tables back', (await p.locator('.detail-dock .dock-rel').count()) === 2)
 

@@ -39,7 +39,7 @@
         <button role="tab" :aria-selected="tab === 'notes' ? 'true' : 'false'" :class="{ on: tab === 'notes' }" @click="tab = 'notes'">Notes<em v-if="annotations[activity.task_id]"> ●</em></button>
       </div>
 
-      <div v-if="tab === 'logic' || !withNotes" class="dock-logic">
+      <div v-show="tab === 'logic' || !withNotes" class="dock-logic">
         <div v-for="side in sides" :key="side.key" class="dock-side">
           <h4 class="dock-side-title">{{ side.title }} <em>{{ side.items.length }}</em></h4>
           <div class="dock-scroll">
@@ -73,15 +73,18 @@
         </div>
       </div>
 
-      <AnnotationEditor
-        v-if="withNotes && tab === 'notes'"
-        :key="activity.task_id"
-        :annotation="annotations[activity.task_id] || null"
-        :activity="activity"
-        :project-name="projectName"
-        @save="patch => $emit('annotate', activity!.task_id, patch)"
-        @remove="$emit('unannotate', activity.task_id)"
-      />
+      <!-- Kept mounted (hidden, not removed) while the tables are shown, so a draft survives a look at the logic; it scrolls
+           inside the fixed-height panel so its Save and Remove controls are always reachable. -->
+      <div v-if="withNotes" v-show="tab === 'notes'" class="dock-notes">
+        <AnnotationEditor
+          :key="activity.task_id"
+          :annotation="annotations[activity.task_id] || null"
+          :activity="activity"
+          :project-name="projectName"
+          @save="patch => $emit('annotate', activity!.task_id, patch)"
+          @remove="$emit('unannotate', activity.task_id)"
+        />
+      </div>
     </section>
   </Transition>
 </template>
