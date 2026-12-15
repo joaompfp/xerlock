@@ -679,7 +679,7 @@ export default defineComponent({
 .graph-wrap.is-fullscreen .graph-body { flex: 1; min-height: 0; display: flex; }
 .graph-wrap.is-fullscreen .graph-canvas { flex: 1; height: auto; }
 /* The activity panel docked under the canvas takes its height from the canvas, so it is on screen, not below the fold. */
-.graph-wrap.has-dock:not(.is-fullscreen) .graph-canvas { height: calc(100dvh - 212px - var(--dock-h)); }
+@media screen { .graph-wrap.has-dock:not(.is-fullscreen) .graph-canvas { height: calc(100dvh - 212px - var(--dock-h)); } }
 
 
 .graph-toolbar { display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--gray-300); background: var(--gray-100); flex-wrap: wrap; gap: var(--space-2); }
