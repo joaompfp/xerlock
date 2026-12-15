@@ -185,3 +185,8 @@ def test_the_recalculated_result_numbers_the_float_paths_and_says_what_the_numbe
     assert "not verified" in fp["basis"]
     numbered = [a["float_path"] for a in r["activities"].values() if "float_path" in a]
     assert numbered and min(numbered) == 1
+
+
+def test_the_result_says_whether_the_file_carries_float_paths_of_its_own(served):
+    from backend import recalculated
+    assert recalculated.run(served)["float_paths"]["stored_in_file"] is False

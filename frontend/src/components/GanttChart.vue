@@ -177,6 +177,7 @@
             :hl="hlClass(row)"
             :expanded="row.type === 'wbs' && (isFilterActive ? !filterCollapsed.has(row.wbsId) : expandedWbs.has(row.wbsId))"
             :show-slip="showSlip"
+            :recalculated-view="!!data.project.recalculated_by"
             :slip="row.type === 'wbs' ? wbsSlipCell(row) : slipCell(row.activity)"
             :print-number="!pg.screen && row.type === 'activity' ? (noteNumbers.get(row.activity.task_id) ?? null) : null"
             :note="row.type === 'activity' ? (shownNotes[row.activity.task_id] ?? null) : null"

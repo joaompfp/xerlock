@@ -42,3 +42,11 @@ def test_bad_settings_are_named(served, opts, message):
 
 def test_it_is_reachable_through_the_one_dispatch(served):
     assert scenario.analyse("activitystats", served, {"iterations": 30})["schema"] == "xerlock.activitystats/1"
+
+
+def test_the_drag_basis_is_true_of_every_row_not_one_activitys(served):
+    r = activitystats.run(served, {"iterations": 30})
+    assert " h to " not in r["drag_basis"], "a basis naming one activity's hours would sit above every row"
+    assert "default calendar" in r["drag_basis"] and "0 d means" in r["drag_basis"]
+    for a in r["activities"]:
+        assert (a["drag_days"] is None) == (a["drag_from_hrs"] is None)

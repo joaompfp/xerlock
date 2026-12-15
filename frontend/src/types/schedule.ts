@@ -101,6 +101,8 @@ export interface RecalculatedBy {
   warnings: string[]
   /** What the float path numbering rests on; shown wherever the numbers are. */
   float_path_basis?: string
+  /** The file carries float path numbers of its own, which XERlock does not read: ours are not compared with them. */
+  float_path_stored_in_file?: boolean
 }
 
 /** What the file stored for an activity whose values were replaced by the recalculation. */
@@ -184,7 +186,7 @@ export interface Recalculation {
    *  what the links alone give says why here. */
   /** The settings the dates were computed under, one row each (backend/calcsettings.py). */
   settings?: SettingRow[]
-  log?: { engine: string; applied: { rule: string; meaning: string; count: number; task_ids: number[] }[] }
+  log?: { engine: string; applied: { rule: string; meaning: string; count: number; task_ids: number[]; task_ids_truncated?: boolean }[] }
   /** Project files only: rules the file rests on that the oracle corpus has not
    *  validated (named for the reviewer). The CPT is withheld while any is present. */
   uncovered?: string[]

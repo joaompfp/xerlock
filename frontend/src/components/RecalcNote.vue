@@ -3,7 +3,7 @@
   <div v-if="lines.length" class="recalc-note" role="note">
     <strong>{{ lines[0] }}</strong>
     <span v-for="l in lines.slice(1)" :key="l" class="rn-line">{{ ' ' + l }}</span>
-    <span v-if="health" class="rn-line">{{ ' ' }}Checks that read dates, float or critical flags ran on these values; the Recalculation and Critical Path Test sections describe the file as exported.</span>
+    <span v-if="health" class="rn-line">{{ ' ' }}Checks that read dates, float or critical flags ran on these values; the Recalculation and Critical Path Test sections describe the file as exported. These counts and percentages are marked at view level, here, not value by value.</span>
   </div>
 </template>
 

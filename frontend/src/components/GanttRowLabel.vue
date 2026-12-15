@@ -10,10 +10,10 @@
       <span class="g-wbs-name">{{ row.name }}</span>
       <span class="g-wbs-count" :title="row.count + (row.count === 1 ? ' activity' : ' activities') + ' under this WBS'">{{ row.count }} act.</span>
       <span class="g-col-dur"></span>
-      <span class="g-col-date">{{ row.start ? formatDateShort(row.start) : '' }}</span>
-      <span class="g-col-date">{{ row.finish ? formatDateShort(row.finish) : '' }}</span>
+      <span class="g-col-date" :class="rollupClass" :title="rollupTitle">{{ row.start ? formatDateShort(row.start) : '' }}</span>
+      <span class="g-col-date" :class="rollupClass" :title="rollupTitle">{{ row.finish ? formatDateShort(row.finish) : '' }}</span>
       <span class="g-col-float"></span>
-      <span v-if="showSlip" class="g-col-slip" :class="slip.cls" :title="slip.title">{{ slip.text }}</span>
+      <span v-if="showSlip" class="g-col-slip" :class="[slip.cls, slip.text ? rollupClass : '']" :title="slip.title + (slip.text && recalculatedView ? ' ' + rollupTitle : '')">{{ slip.text }}</span>
     </template>
     <template v-else>
       <span v-if="printNumber !== null" class="g-note-num">{{ printNumber }}</span>
@@ -21,10 +21,10 @@
       <span class="g-act-code">{{ row.activity.task_code }}</span>
       <span class="g-act-name">{{ row.activity.task_name }}</span>
       <span class="g-col-dur">{{ formatHours(row.activity.duration_hrs, row.activity.calendar_hrs_per_day) }}</span>
-      <span class="g-col-date">{{ formatDateShort(displayStart(row.activity)) }}</span>
-      <span class="g-col-date">{{ formatDateShort(displayEnd(row.activity)) }}</span>
-      <span class="g-col-float" :class="floatClass(row.activity)">{{ formatFloat(row.activity.total_float_hrs, row.activity.calendar_hrs_per_day) }}</span>
-      <span v-if="showSlip" class="g-col-slip" :class="slip.cls" :title="slip.title">{{ slip.text }}</span>
+      <span class="g-col-date" :class="markClass(row.activity, 'es')" :title="markTitle(row.activity, 'es')">{{ formatDateShort(displayStart(row.activity)) }}</span>
+      <span class="g-col-date" :class="markClass(row.activity, 'ef')" :title="markTitle(row.activity, 'ef')">{{ formatDateShort(displayEnd(row.activity)) }}</span>
+      <span class="g-col-float" :class="[floatClass(row.activity), markClass(row.activity, 'tf')]" :title="markTitle(row.activity, 'tf')">{{ formatFloat(row.activity.total_float_hrs, row.activity.calendar_hrs_per_day) }}</span>
+      <span v-if="showSlip" class="g-col-slip" :class="[slip.cls, slip.text && row.activity.recalc ? 'recalc-val' : '']" :title="slip.title + (slip.text && row.activity.recalc ? ' Measured from XERlock\'s recalculated dates, not the file\'s.' : '')">{{ slip.text }}</span>
     </template>
   </div>
 </template>
@@ -34,6 +34,7 @@ import { defineComponent, type PropType } from 'vue'
 import IconChevron from './IconChevron.vue'
 import { formatDateShort, formatFloat, formatHours } from '../utils/format'
 import { displayEnd, displayStart } from '../utils/p6'
+import { markClass, markTitle } from '../utils/recalcMode'
 import { floatClass, type Row } from '../utils/ganttRows'
 import { noteClass, type Annotation } from '../utils/annotations'
 import type { SlipCell } from '../utils/ganttSlip'
@@ -56,6 +57,8 @@ export default defineComponent({
     /** A WBS row's branch is open. */
     expanded: { type: Boolean, default: false },
     showSlip: { type: Boolean, default: false },
+    /** The chart shows XERlock's recalculation, so a WBS span (built from recalculated dates) is XERlock's too. */
+    recalculatedView: { type: Boolean, default: false },
     slip: { type: Object as PropType<SlipCell>, required: true },
     /** The note's number in the printed list; null on screen and for an activity without one. */
     printNumber: { type: Number as PropType<number | null>, default: null },
@@ -66,6 +69,10 @@ export default defineComponent({
     select: (_a: Activity) => true,
     'toggle-callout': (_taskId: number) => true,
   },
-  methods: { formatDateShort, formatFloat, formatHours, displayEnd, displayStart, floatClass, noteClass },
+  computed: {
+    rollupClass(): string { return this.recalculatedView ? 'recalc-val' : '' },
+    rollupTitle(): string | undefined { return this.recalculatedView ? 'The span of this branch\'s activities, from XERlock\'s recalculated dates, not the file\'s.' : undefined },
+  },
+  methods: { markClass, markTitle, formatDateShort, formatFloat, formatHours, displayEnd, displayStart, floatClass, noteClass },
 })
 </script>

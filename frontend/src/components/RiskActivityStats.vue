@@ -9,7 +9,10 @@
     <button class="run-btn" :disabled="running" @click="run">{{ running ? 'Working…' : result ? 'Run again' : 'Compute' }}</button>
     <p v-if="error" class="risk-error">{{ error }}</p>
     <template v-if="result">
-      <p class="risk-method"><b>Statistics:</b> {{ result.simulation_basis }}.</p>
+      <p class="risk-method"><b>Statistics:</b> {{ result.simulation_basis }}.
+        Run here with {{ result.iterations }} iterations, seed {{ result.seed }}, duration factors
+        {{ result.factors.low }} / {{ result.factors.mode }} / {{ result.factors.high }} (optimistic / most likely / pessimistic).
+        These are this table's own parameters; the finish distribution above is a separate run.</p>
       <p v-if="result.drag_basis" class="risk-method"><b>Drag</b> ({{ result.drag_screen }}): {{ result.drag_basis }}.</p>
       <table class="risk-table">
         <thead>
@@ -28,7 +31,7 @@
             <td class="num-cell">{{ a.sensitivity === null ? '—' : a.sensitivity.toFixed(2) }}</td>
             <td class="num-cell">{{ formatDate(a.finish_p10) }}</td>
             <td class="num-cell">{{ formatDate(a.finish_p90) }}</td>
-            <td class="num-cell">{{ a.drag_days === null ? '' : a.drag_days + ' d' }}</td>
+            <td class="num-cell" :title="a.drag_from_hrs === null ? 'Drag not computed for this activity' : `Remaining duration tested: ${a.drag_from_hrs} h to 0 h`">{{ a.drag_days === null ? '' : a.drag_days + ' d' }}</td>
           </tr>
         </tbody>
       </table>

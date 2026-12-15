@@ -28,7 +28,7 @@ export interface RecalculatedResult {
   options: { progress_mode: string; float_type: string; lag_calendar: string; critical_basis: string; data_date: string | null }
   activities: Record<string, RecalculatedActivity>
   /** Driving chains numbered by proximity to critical, and what the numbering rests on. */
-  float_paths?: { basis: string; unassigned: number; paths: { number: number; ends_at: number; activities: number; total_float_hrs: number }[] }
+  float_paths?: { basis: string; stored_in_file?: boolean; unassigned: number; paths: { number: number; ends_at: number; activities: number; total_float_hrs: number }[] }
   /** The project figures the parser derives from the activities, recomputed from the recalculated ones. */
   project: Pick<Schedule['project'], 'earliest_start' | 'latest_end' | 'total_critical' | 'total_longest_path' | 'total_negative_float' | 'cpli'>
   differing: number
@@ -114,6 +114,7 @@ export function applyRecalculated(data: Schedule, result: RecalculatedResult, en
   const recalculated_by: RecalculatedBy = {
     engine_version: engineVersion, options: result.options, differing: result.differing, warnings: result.warnings,
     float_path_basis: result.float_paths?.basis,
+    float_path_stored_in_file: result.float_paths?.stored_in_file,
   }
   // The project's own figures are derived from the activities: left as the file has them they would
   // contradict the activities beside them, and a chart drawn on the file's range would clip moved dates.

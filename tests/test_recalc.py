@@ -186,7 +186,16 @@ def test_the_report_names_the_rules_the_engine_applied():
     log = core.ScheduleLog("p6", {}, None, (), (core.Applied("held_to_planned_start", 7), core.Applied("held_to_planned_start", 9)))
     out = recalc.schedule_log(log)
     assert out["applied"] == [{"rule": "held_to_planned_start", "meaning": recalc.LOG_RULES["held_to_planned_start"],
-                               "count": 2, "task_ids": [7, 9]}]
+                               "count": 2, "task_ids": [7, 9], "task_ids_truncated": False}]
+
+
+def test_a_capped_id_list_says_it_is_capped():
+    from backend import recalc
+    from opencpm import core
+    n = recalc.MAX_LOGGED_ACTIVITIES + 5
+    log = core.ScheduleLog("p6", {}, None, (), tuple(core.Applied("held_to_planned_start", i) for i in range(n)))
+    row = recalc.schedule_log(log)["applied"][0]
+    assert row["count"] == n and len(row["task_ids"]) == recalc.MAX_LOGGED_ACTIVITIES and row["task_ids_truncated"] is True
 
 
 def test_a_file_that_does_not_state_its_lag_calendar_says_so_on_the_real_upload_path(tmp_path):
