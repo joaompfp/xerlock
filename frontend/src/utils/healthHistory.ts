@@ -118,3 +118,11 @@ export function floatLedger(inputs: HistoryInput[], code: string): LedgerRow[] {
 export function fingerprint(data: ScheduleCore): string {
   return JSON.stringify([data.project.data_date, data.activities])
 }
+
+/** How far an activity's float moved between two ledger rows, in days: each row's float is converted with its own
+ *  calendar before they are subtracted, so a change of calendar cannot hide or invent movement. Null when either side has none. */
+export function floatMovedDays(before: LedgerRow, now: LedgerRow): number | null {
+  if (!before.found || !now.found || before.floatHrs == null || now.floatHrs == null) return null
+  const days = (r: LedgerRow) => (r.floatHrs as number) / (r.hrsPerDay || 8)
+  return Math.round((days(now) - days(before)) * 10) / 10
+}

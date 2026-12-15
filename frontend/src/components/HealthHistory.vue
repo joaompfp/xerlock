@@ -59,7 +59,7 @@
 import { defineComponent, type PropType } from 'vue'
 import type { Schedule } from '../types/schedule'
 import type { HealthConfig } from '../utils/healthChecks'
-import { fingerprint, floatLedger, healthHistory, historyChanges, type HistoryChange, type HistoryInput, type HistoryPoint, type LedgerRow } from '../utils/healthHistory'
+import { fingerprint, floatLedger, floatMovedDays, healthHistory, historyChanges, type HistoryChange, type HistoryInput, type HistoryPoint, type LedgerRow } from '../utils/healthHistory'
 import { getSnapshotData, listSnapshots } from '../utils/snapshots'
 import { formatDate, formatFloat } from '../utils/format'
 import CollapsibleSection from './CollapsibleSection.vue'
@@ -111,9 +111,8 @@ export default defineComponent({
       const now = rows[i]
       if (!now?.found || now.floatHrs == null) return ''
       const before = rows.slice(0, i).reverse().find(r => r.found && r.floatHrs != null)
-      if (!before || before.floatHrs == null) return ''
-      const d = Math.round(((now.floatHrs - before.floatHrs) / (now.hrsPerDay || 8)) * 10) / 10
-      return d === 0 ? '0d' : (d > 0 ? '+' : '') + d + 'd'
+      const d = before ? floatMovedDays(before, now) : null
+      return d === null ? '' : d === 0 ? '0d' : (d > 0 ? '+' : '') + d + 'd'
     },
     when(p: HistoryPoint): string { return p.dataDate ? p.dataDate.slice(0, 10) : p.label },
     x(i: number): number { const n = Math.max(1, (this.points?.length || 1) - 1); return this.PAD + (i * (this.W - 2 * this.PAD)) / n },

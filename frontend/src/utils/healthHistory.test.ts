@@ -94,3 +94,13 @@ describe('two submissions of the same data date', () => {
     expect(floatLedger(inputs, code).map(r => [r.label, r.floatHrs])).toEqual([['saved', 80], ['now', 8]])
   })
 })
+
+describe('float movement between updates', () => {
+  const row = (floatHrs: number, hrsPerDay: number) => ({ label: 'x', dataDate: null, found: true, finish: null, floatHrs, hrsPerDay })
+  it('converts each update\'s float with its own calendar before subtracting', async () => {
+    const { floatMovedDays } = await import('./healthHistory')
+    expect(floatMovedDays(row(80, 8), row(80, 10))).toBe(-2)      // 10d then 8d: it moved, though the hours did not
+    expect(floatMovedDays(row(80, 8), row(96, 8))).toBe(2)
+    expect(floatMovedDays(row(80, 8), { ...row(0, 8), found: false })).toBeNull()
+  })
+})
