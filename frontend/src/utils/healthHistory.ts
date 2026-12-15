@@ -51,6 +51,11 @@ function chronological<T>(items: T[], key: (t: T) => { dataDate: string | null; 
   }).map(x => x.t)
 }
 
+/** The inputs oldest first, in the order the history and the ledger use. */
+export function inOrder<T extends HistoryInput>(inputs: T[]): T[] {
+  return chronological(inputs, x => x)
+}
+
 /** Points oldest first by data date; a file with no data date goes last, in the order given. */
 export function healthHistory(inputs: HistoryInput[], cfg: HealthConfig): HistoryPoint[] {
   const points = inputs.map((x, i) => {

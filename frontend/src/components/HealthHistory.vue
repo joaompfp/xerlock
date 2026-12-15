@@ -59,8 +59,8 @@
 import { defineComponent, type PropType } from 'vue'
 import type { Schedule } from '../types/schedule'
 import type { HealthConfig } from '../utils/healthChecks'
-import { fingerprint, floatLedger, floatMovedDays, healthHistory, historyChanges, type HistoryChange, type HistoryInput, type HistoryPoint, type LedgerRow } from '../utils/healthHistory'
-import { getSnapshotData, listSnapshots } from '../utils/snapshots'
+import { floatLedger, floatMovedDays, healthHistory, historyChanges, type HistoryChange, type HistoryInput, type HistoryPoint, type LedgerRow } from '../utils/healthHistory'
+import { programmeUpdates } from '../utils/snapshotSeries'
 import { formatDate, formatFloat } from '../utils/format'
 import CollapsibleSection from './CollapsibleSection.vue'
 
@@ -123,17 +123,7 @@ export default defineComponent({
       try {
         // The values the file stored: Recalculate mode shows the engine's, but a snapshot holds the file's own, so the
         // update on screen is taken from the stored schedule to keep every row on one basis.
-        const base = this.stored ?? this.data
-        const here = base.project
-        const mine = fingerprint(base)
-        const inputs: HistoryInput[] = [{ label: NOW, dataDate: here.data_date, data: base, order: Number.MAX_SAFE_INTEGER }]      // on screen: the newest submission of its date
-        for (const m of await listSnapshots()) {
-          if (m.proj !== here.proj_short_name) continue
-          const d = await getSnapshotData(m.id)
-          if (!d) continue
-          if (fingerprint(d) === mine) continue      // the update on screen, saved: the same parse, not another submission
-          inputs.push({ label: m.filename, dataDate: m.dataDate, data: d, order: m.savedAt })
-        }
+        const inputs: HistoryInput[] = await programmeUpdates(this.stored ?? this.data, NOW)
         this.inputs = inputs
         this.points = healthHistory(inputs, this.cfg)
         if (!this.followable.some(a => a.task_code === this.ledgerCode)) this.ledgerCode = this.followable[0]?.task_code ?? ''
