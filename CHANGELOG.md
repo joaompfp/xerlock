@@ -4,6 +4,20 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.51.0] - 2026-12-15
+
+### Added
+- **Fragnets in the What-if.** A new change, "Add a fragnet": a few proposed activities (ID, name, duration in working days)
+  and the relationships that tie them into the network, rescheduled with the same engine as the other proposals. The result
+  gives the finish before and after as usual, plus a "Proposed activities" table with the engine's start, finish and float
+  for each, marked *proposed* and *critical* where it is. The proposed activities exist only in the copy: they take the
+  project's default calendar and carry no constraint, resource or progress, and the result says so, names an activity nothing
+  follows (it moves the finish only if it ends after everything else) and one with no predecessor (it starts at the data date).
+  Refused by name: an ID that an activity of the file already has or that is all digits, a fragnet with no relationship to
+  the file, a relationship between two activities of the file, an unknown relationship type, a negative or non-finite
+  duration, and a loop through the file's logic. The comparison workbook gets a "Proposed activities" sheet.
+  API: operation `add_fragnet` and the `added` field of the what-if response (docs/SCENARIOS.md).
+
 ## [1.50.0] - 2026-12-15
 
 ### Added

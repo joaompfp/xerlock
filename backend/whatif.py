@@ -15,7 +15,7 @@ from dataclasses import replace
 from typing import Optional
 
 from opencpm import p6 as cpm
-from backend import scenario
+from backend import fragnet, scenario
 from backend.scenario import NotSupported, _dt, _iso
 from opencpm.worktime import ALL_HOURS
 
@@ -44,11 +44,12 @@ def _task(tasks, tid):
 
 
 def _apply(schedule, tasks, links, operations):
-    """(tasks, links, applied) with each operation validated. Raises NotSupported naming
-    the operation that cannot be applied, so the message points at the proposal."""
-    by_id = {t.id: t for t in tasks}
+    """(tasks, links, applied, added) with each operation validated; `added` are the
+    activities a fragnet proposes, in the served shape. Raises NotSupported naming the
+    operation that cannot be applied, so the message points at the proposal."""
     tasks, links = list(tasks), list(links)
-    applied = []
+    applied, added = [], []
+    taken = {str(a.get("task_code") or "").lower() for a in schedule["activities"]}
     for n, op in enumerate(operations, 1):
         if not isinstance(op, dict):
             raise NotSupported(f"change {n}: expected an object with an 'op'")
@@ -118,10 +119,14 @@ def _apply(schedule, tasks, links, operations):
             links = keep
             applied.append({"op": kind, "task_id": sid, "task_code": succ.get("task_code"),
                             "detail": f"removed {pred.get('task_code')} -> {succ.get('task_code')}"})
+        elif kind == "add_fragnet":
+            tasks, links, new_acts, entry = fragnet.apply(schedule, tasks, links, op, where, taken)
+            added += new_acts
+            applied.append(entry)
         else:
             raise NotSupported(f"{where}: unknown operation; expected remove_constraint, "
-                               "set_duration, add_link or remove_link")
-    return tasks, links, applied
+                               "set_duration, add_link, remove_link or add_fragnet")
+    return tasks, links, applied, added
 
 
 def _delta_hrs(cal, before: Optional[str], after: Optional[str]) -> Optional[float]:
@@ -162,13 +167,16 @@ def run(schedule: dict, operations: list, basis: str = "file") -> dict:
     base = scenario.activity_summary(schedule, base_dates, tasks, links)
     base_crit, _ = scenario.critical_ids(schedule, base_dates, tasks, links)
 
-    changed_tasks, changed_links, applied = _apply(schedule, tasks, links, operations)
+    changed_tasks, changed_links, applied, new_acts = _apply(schedule, tasks, links, operations)
     try:
         scen_dates = cpm.schedule(changed_tasks, changed_links, cals, default_cal, opts)
     except cpm.LogicLoop as e:
         raise NotSupported(f"the proposed changes create a logic loop: {e}")
-    scen = scenario.activity_summary(schedule, scen_dates, changed_tasks, changed_links)
-    scen_crit, basis = scenario.critical_ids(schedule, scen_dates, changed_tasks, changed_links)
+    # The copy's own schedule: the file's activities plus the proposed ones, so a finish
+    # activity or a critical one that is proposed is named like any other.
+    scen_schedule = {**schedule, "activities": schedule["activities"] + new_acts}
+    scen = scenario.activity_summary(scen_schedule, scen_dates, changed_tasks, changed_links)
+    scen_crit, basis = scenario.critical_ids(scen_schedule, scen_dates, changed_tasks, changed_links)
 
     default_per_day = 8.0
     for c in schedule.get("calendars") or []:
@@ -181,6 +189,7 @@ def run(schedule: dict, operations: list, basis: str = "file") -> dict:
 
     tasks_by_id = {t.id: t for t in changed_tasks}
     codes = {int(a["task_id"]): a for a in schedule["activities"]}
+    proposed = {int(a["task_id"]): a for a in new_acts}
     changed = []
     for tid, a in codes.items():
         b, s = base_dates.get(tid), scen_dates.get(tid)
@@ -207,6 +216,15 @@ def run(schedule: dict, operations: list, basis: str = "file") -> dict:
             "es_delta_hrs": es_delta, "ef_delta_hrs": ef_delta, "tf_delta_hrs": tf_delta,
             "newly_critical": newly, "left_critical": left,
         })
+    added = []
+    for tid, a in proposed.items():
+        s = scen_dates.get(tid)
+        if s is None:
+            continue
+        added.append({
+            "task_id": tid, "task_code": a["task_code"], "task_name": a["task_name"],
+            "es": _iso(s.es), "ef": _iso(s.ef), "tf": s.tf, "critical": tid in scen_crit,
+        })
     changed.sort(key=lambda c: (-(abs(c["es_delta_hrs"] or 0)), -(abs(c["tf_delta_hrs"] or 0)), c["task_code"] or ""))
     newly_critical = [c["task_code"] for c in changed if c["newly_critical"]]
     left_critical = [c["task_code"] for c in changed if c["left_critical"]]
@@ -222,6 +240,7 @@ def run(schedule: dict, operations: list, basis: str = "file") -> dict:
         "scenario": {**scen, "critical_basis": basis},
         "finish_delta_hrs": finish_delta,
         "finish_delta_days": round(finish_delta / default_per_day, 2) if finish_delta is not None else None,
+        "added": added,
         "changed_count": len(changed),
         "changed": changed[:500],
         "truncated": len(changed) > 500,

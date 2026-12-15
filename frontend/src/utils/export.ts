@@ -525,5 +525,28 @@ export async function exportWhatIfComparison(data: Schedule, result: WhatIfResul
   }
   styleHeaderRow(cs)
 
+  if (result.added?.length) {
+    // The proposed activities are not in the file: their own sheet, so no row of "Changed activities" can be mistaken for one.
+    const defaultPerDay = data.calendars.find(c => c.default_flag)?.day_hr_cnt || 8
+    const ps = wb.addWorksheet('Proposed activities')
+    ps.columns = [
+      { header: 'Activity ID', key: 'task_code', width: 14 },
+      { header: 'Activity Name', key: 'task_name', width: 42 },
+      { header: 'Start', key: 'es', width: 12, style: { numFmt: 'dd-mmm-yy' } },
+      { header: 'Finish', key: 'ef', width: 12, style: { numFmt: 'dd-mmm-yy' } },
+      { header: 'Float (d)', key: 'tf', width: 11 },
+      { header: 'Critical', key: 'critical', width: 10 },
+      { header: 'Basis', key: 'basis', width: 70, style: { alignment: { wrapText: true, vertical: 'top' } } },
+    ]
+    for (const a of result.added) {
+      ps.addRow({
+        task_code: a.task_code, task_name: a.task_name, es: toDate(a.es), ef: toDate(a.ef),
+        tf: floatDays(a.tf, defaultPerDay), critical: a.critical ? 'yes' : '',
+        basis: 'Proposed: not in the file. Scheduled by the engine on the project default calendar, with no constraint, resource or progress.',
+      })
+    }
+    styleHeaderRow(ps)
+  }
+
   await downloadWorkbook(wb, `${slug(data.project.proj_short_name)}-what-if.xlsx`)
 }
