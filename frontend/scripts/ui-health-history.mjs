@@ -27,6 +27,22 @@ function earlier() {
   }).join('\n'))
 }
 
+// A revised submission with the SAME data date and the same number of activities: one activity's float differs.
+function revised() {
+  let fields = [], table = '', done = false
+  return Buffer.from(readFileSync(SAMPLE, 'utf8').split('\n').map(l => {
+    const p = l.split('\t')
+    if (p[0] === '%T') table = p[1]
+    if (p[0] === '%F') fields = p.slice(1)
+    if (p[0] === '%R' && table === 'TASK' && !done) {
+      const i = 1 + fields.indexOf('total_float_hr_cnt')
+      const st = 1 + fields.indexOf('status_code')
+      if (i > 0 && p[i] && p[i] !== '0' && p[st] !== 'TK_Complete') { p[i] = String(Number(p[i]) + 80); done = true }
+    }
+    return p.join('\t')
+  }).join('\n'))
+}
+
 const b = await chromium.launch()
 const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } })
 const errors = []
@@ -46,6 +62,11 @@ await nav(old, 'Compare')
 await old.getByRole('button', { name: /Save current file as snapshot/ }).click()
 await old.waitForSelector('.snap-save:has-text("Saved")', { timeout: 30000 })
 await old.close()
+const rev = await open(revised(), 'update-1b.xer')
+await nav(rev, 'Compare')
+await rev.getByRole('button', { name: /Save current file as snapshot/ }).click()
+await rev.waitForSelector('.snap-save:has-text("Saved")', { timeout: 30000 })
+await rev.close()
 
 const p = await open(readFileSync(SAMPLE), 'update-2.xer')
 await nav(p, 'Health check')
@@ -54,11 +75,14 @@ const section = p.locator('.health-section', { hasText: 'Health over time' })
 await section.locator('.cs-head, button, [role=button]').first().click().catch(() => {})
 await p.getByRole('button', { name: 'Show the history' }).click()
 await p.waitForSelector('.hh-table', { timeout: 60000 })
-ok('the saved snapshot and this file are listed, oldest first', (await p.locator('.hh-table tbody tr').count()) === 2 && /2026-02-02/.test(await p.locator('.hh-table tbody tr').first().innerText()))
+ok('the saved snapshots and this file are listed, oldest first', (await p.locator('.hh-table tbody tr').count()) === 3 && /2026-02-02/.test(await p.locator('.hh-table tbody tr').first().innerText()))
 ok('this file is marked as the one on screen', /on screen/.test(await p.locator('.hh-now').innerText()))
-ok('the score is drawn as well as listed', (await p.locator('.hh-spark circle').count()) === 2)
+ok('the score is drawn as well as listed', (await p.locator('.hh-spark circle').count()) === 3)
 ok('the basis is said beside the numbers', /configured now/.test(await p.locator('.health-section', { hasText: 'Health over time' }).innerText()))
-ok('a float ledger follows one activity through the updates', (await p.locator('.hh-ledger tbody tr').count()) === 2)
+ok('a revision with the same data date and size is another update, not the one on screen', (await p.locator('.hh-table tbody tr').count()) === 3)
+const headline = (await p.locator('.score-num').first().innerText()).trim()
+ok('this file\'s row carries the same score as the headline', (await p.locator('.hh-now .num-cell').first().innerText()).trim() === headline)
+ok('a float ledger follows one activity through the updates', (await p.locator('.hh-ledger tbody tr').count()) === 3)
 ok('and shows the finish and float each update stored', /\d+(\.\d+)?d|--|—/.test(await p.locator('.hh-ledger tbody tr').last().innerText()))
 await b.close()
 ok('no page errors', errors.length === 0)

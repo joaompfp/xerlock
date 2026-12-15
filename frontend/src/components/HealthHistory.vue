@@ -59,7 +59,7 @@
 import { defineComponent, type PropType } from 'vue'
 import type { Schedule } from '../types/schedule'
 import type { HealthConfig } from '../utils/healthChecks'
-import { floatLedger, healthHistory, historyChanges, type HistoryChange, type HistoryInput, type HistoryPoint, type LedgerRow } from '../utils/healthHistory'
+import { fingerprint, floatLedger, healthHistory, historyChanges, type HistoryChange, type HistoryInput, type HistoryPoint, type LedgerRow } from '../utils/healthHistory'
 import { getSnapshotData, listSnapshots } from '../utils/snapshots'
 import { formatDate, formatFloat } from '../utils/format'
 import CollapsibleSection from './CollapsibleSection.vue'
@@ -72,6 +72,8 @@ export default defineComponent({
   components: { CollapsibleSection },
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
+    /** The schedule as the file stored it, when `data` shows the recalculation. */
+    stored: { type: Object as PropType<Schedule | null>, default: null },
     cfg: { type: Object as PropType<HealthConfig>, required: true },
   },
   data() {
@@ -94,7 +96,12 @@ export default defineComponent({
       return p.slice(1).map((b, i) => ({ from: this.when(p[i]), to: this.when(b), changes: historyChanges(p[i], b) }))
     },
   },
-  watch: { data() { this.points = null } },
+  watch: {
+    data() { this.points = null; this.inputs = [] },
+    stored() { this.points = null; this.inputs = [] },
+    // The headline score follows the configuration, so the history does too: re-run from the files already read.
+    cfg: { deep: true, handler() { if (this.inputs.length) this.points = healthHistory(this.inputs, this.cfg) } },
+  },
   methods: {
     formatDate,
     formatFloat,
@@ -115,13 +122,18 @@ export default defineComponent({
       this.loading = true
       this.error = ''
       try {
-        const here = this.data.project
-        const inputs = [{ label: NOW, dataDate: here.data_date, data: this.data }]
+        // The values the file stored: Recalculate mode shows the engine's, but a snapshot holds the file's own, so the
+        // update on screen is taken from the stored schedule to keep every row on one basis.
+        const base = this.stored ?? this.data
+        const here = base.project
+        const mine = fingerprint(base)
+        const inputs = [{ label: NOW, dataDate: here.data_date, data: base }]
         for (const m of await listSnapshots()) {
           if (m.proj !== here.proj_short_name) continue
-          if (m.dataDate === here.data_date && m.activities === here.total_activities) continue      // the update on screen, saved
           const d = await getSnapshotData(m.id)
-          if (d) inputs.push({ label: m.filename, dataDate: m.dataDate, data: d })
+          if (!d) continue
+          if (fingerprint(d) === mine) continue      // the update on screen, saved: the same parse, not another submission
+          inputs.push({ label: m.filename, dataDate: m.dataDate, data: d })
         }
         this.inputs = inputs
         this.points = healthHistory(inputs, this.cfg)

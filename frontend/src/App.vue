@@ -205,6 +205,7 @@
       <div v-if="opened.includes('health')" v-show="tab === 'health'" class="section section-full">
         <HealthCheck
           :data="dataFor('health')"
+          :stored-data="data"
           :annotations="annotations"
           @score="liveHealthScore = $event"
           @jump="jumpToActivity"

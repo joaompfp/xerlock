@@ -65,3 +65,14 @@ describe('the float ledger of one activity across updates', () => {
     expect(rows[1]).toMatchObject({ found: false, finish: null, floatHrs: null })
   })
 })
+
+describe('telling the update on screen from another submission', () => {
+  it('gives the same fingerprint to the same parse and another to a revision with the same date and size', async () => {
+    const { fingerprint } = await import('./healthHistory')
+    const revised: ScheduleCore = { ...sample, activities: sample.activities.map((a, i) => i === 0 ? { ...a, total_float_hrs: (a.total_float_hrs ?? 0) + 8 } : a) }
+    expect(fingerprint(sample)).toBe(fingerprint(JSON.parse(JSON.stringify(sample))))
+    expect(fingerprint(revised)).not.toBe(fingerprint(sample))
+    expect(fingerprint({ ...sample, project: { ...sample.project, data_date: '2020-01-01 08:00' } })).not.toBe(fingerprint(sample))      // the same content on another data date is another update
+    expect(revised.activities.length).toBe(sample.activities.length)
+  })
+})

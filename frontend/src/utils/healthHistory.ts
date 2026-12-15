@@ -105,3 +105,13 @@ export function floatLedger(inputs: HistoryInput[], code: string): LedgerRow[] {
   })
   return rows.map(r => r.row)
 }
+
+/** What makes two parses the same update: the data date and every activity's identity, status, remaining duration, dates, float and
+ *  logic. A snapshot with the same fingerprint as the file on screen is that file saved, and is not listed twice; one that
+ *  merely shares a data date and an activity count is a different submission and stays. */
+export function fingerprint(data: ScheduleCore): string {
+  return String(data.project.data_date) + '\n' + data.activities.map(a => [
+    a.task_id, a.task_code, a.status, a.remain_duration_hrs, a.act_start, a.act_end, a.early_start, a.early_end, a.late_start, a.late_end,
+    a.total_float_hrs, (a.predecessors || []).map(r => `${r.task_id}${r.type}${r.lag_hrs}`).join(','),
+  ].join('|')).join('\n')
+}

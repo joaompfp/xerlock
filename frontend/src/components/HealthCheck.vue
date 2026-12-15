@@ -355,7 +355,7 @@
 
     <HealthSettings v-if="recalculation?.settings" class="health-section" :rows="recalculation.settings" :open="expanded.settings" @toggle="toggle('settings')" />
 
-    <HealthHistory class="health-section" :data="data" :cfg="cfg" />
+    <HealthHistory class="health-section" :data="data" :stored="storedData" :cfg="cfg" />
 
     <HealthRedundantLogic class="health-section" :data="data" :open="expanded.redundant" @toggle="toggle('redundant')" @jump="id => $emit('jump', id)" />
 
@@ -463,6 +463,8 @@ export default defineComponent({
   props: {
     data: { type: Object as PropType<Schedule>, required: true },
     annotations: { type: Object as PropType<Annotations>, default: () => ({}) },
+    /** The schedule as the file stored it, when `data` shows the recalculation (the history compares stored values). */
+    storedData: { type: Object as PropType<Schedule | null>, default: null },
   },
   emits: ['jump', 'annotate', 'unannotate', 'score'],
   data() {
