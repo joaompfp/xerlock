@@ -4,6 +4,19 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.48.0] - 2026-12-15
+
+### Added
+- **Risk statistics as columns in the Activity table.** Once the Risk view has computed the per-activity statistics, a
+  "Risk statistics" button on the table adds Critical %, Sensitivity, Finish P10, Finish P90 and Drag, sortable, with a
+  criticality filter. Each value carries an S mark (simulated, not the file's and not the recalculation's) and every
+  header and hover states the basis: the simulation's assumptions, iterations, seed and duration factors, and that drag is
+  theoretical. The columns are off until asked for, and are shown only while they describe the file and basis on screen:
+  a result computed for another file, or on the other side of Recalculate mode, is not shown.
+- **"Calculated under" on the Activity table, the Gantt and the Critical path.** The progress mode, float type and lag
+  calendar the dates were computed under, with anything the file did not state marked as assumed, as the Review, the
+  Health check, the What-if and the Risk views already had.
+
 ## [1.47.1] - 2026-12-15
 
 Fixes from the independent verification of 1.36.0 to 1.39.0 (issue #144): the provenance defects and the per-value marks.

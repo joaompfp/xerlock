@@ -24,6 +24,15 @@
       </select>
     </span>
     <button v-if="hasRecalc" class="btn-outline stored-toggle" :class="{ active: showStored }" :aria-pressed="showStored ? 'true' : 'false'" title="Add what the file stored for start, end and float beside the recalculated values" @click="showStored = !showStored">As stored</button>
+    <template v-if="stats">
+      <button class="btn-outline stored-toggle" :class="{ active: showStats }" :aria-pressed="showStats ? 'true' : 'false'" :title="statsBasis" @click="showStats = !showStats">Risk statistics</button>
+      <select v-if="showStats" v-model.number="minCriticality" class="filter-select" aria-label="Criticality filter" title="Keep the activities that were critical in at least this share of the simulation's iterations">
+        <option :value="0">Any criticality</option>
+        <option :value="0.1">Critical in 10% or more</option>
+        <option :value="0.5">Critical in 50% or more</option>
+        <option :value="0.9">Critical in 90% or more</option>
+      </select>
+    </template>
     <button class="btn-outline btn-export-view" @click="$emit('export-view', filteredActivities)">
       Export view (.csv)
     </button>
@@ -42,6 +51,13 @@
           <th @click="sortBy('total_float_hrs')" class="sortable num">Float {{ sortIcon('total_float_hrs') }}</th>
           <template v-if="storedShown"><th class="num stored-col">File's start</th><th class="num stored-col">File's end</th><th class="num stored-col">File's float</th></template>
           <th v-if="hasRecalc" class="num" :title="'Float path, numbered by XERlock\'s engine (1 = the longest path). Present only because the schedule is recalculated' + (data.project.recalculated_by?.float_path_stored_in_file ? '; this file stores float path numbers of its own, which XERlock does not read. ' : '; the file stores none. ') + (data.project.recalculated_by?.float_path_basis || '')">Path</th>
+          <template v-if="statsShown">
+            <th @click="sortBy('crit')" class="sortable num sim-head" :title="statsBasis">Critical % {{ sortIcon('crit') }}</th>
+            <th @click="sortBy('sens')" class="sortable num sim-head" :title="statsBasis">Sens. {{ sortIcon('sens') }}</th>
+            <th @click="sortBy('p10')" class="sortable num sim-head" :title="statsBasis">Finish P10 {{ sortIcon('p10') }}</th>
+            <th @click="sortBy('p90')" class="sortable num sim-head" :title="statsBasis">Finish P90 {{ sortIcon('p90') }}</th>
+            <th @click="sortBy('drag')" class="sortable num sim-head" :title="statsBasis">Drag (theor.) {{ sortIcon('drag') }}</th>
+          </template>
         </tr>
       </thead>
       <tbody>
@@ -81,6 +97,13 @@
             <td class="num-cell stored-col">{{ act.recalc ? formatFloat(act.recalc.stored.total_float_hrs, act.calendar_hrs_per_day) : '' }}</td>
           </template>
           <td v-if="hasRecalc" class="num-cell" :title="act.recalc?.float_path ? 'Float path ' + act.recalc.float_path + ', numbered by XERlock\'s engine; ' + (data.project.recalculated_by?.float_path_stored_in_file ? 'this file stores float path numbers of its own, which XERlock does not read, so this one is not compared with them. ' : 'the file stores no such number. ') + (data.project.recalculated_by?.float_path_basis || '') : 'No path number: the activity is completed, or lies beyond the paths numbered, or could not be placed on one'"><span v-if="act.recalc?.float_path" class="recalc-val">{{ act.recalc.float_path }}</span></td>
+          <template v-if="statsShown">
+            <td class="num-cell"><span v-if="statRow(act)" class="sim-val" :title="statsBasis">{{ Math.round(statRow(act)!.criticality * 100) }}%</span></td>
+            <td class="num-cell"><span v-if="statRow(act)?.sensitivity != null" class="sim-val" :title="statsBasis">{{ statRow(act)!.sensitivity!.toFixed(2) }}</span></td>
+            <td class="num-cell"><span v-if="statRow(act)" class="sim-val" :title="statsBasis">{{ formatDate(statRow(act)!.finish_p10) }}</span></td>
+            <td class="num-cell"><span v-if="statRow(act)" class="sim-val" :title="statsBasis">{{ formatDate(statRow(act)!.finish_p90) }}</span></td>
+            <td class="num-cell"><span v-if="statRow(act)?.drag_days != null" class="sim-val" :title="statsBasis + ' Remaining duration tested: ' + statRow(act)!.drag_from_hrs + ' h to 0 h.'">{{ statRow(act)!.drag_days }} d</span></td>
+          </template>
         </tr>
         <tr v-if="padBottom" class="vt-pad" aria-hidden="true"><td :colspan="colCount" :style="{ height: padBottom + 'px' }"></td></tr>
         <tr v-if="selectedAct" class="rel-row">
@@ -122,11 +145,12 @@ import { formatDate, formatHours, formatFloat, statusLabel, isMilestone } from '
 import { displayStart, displayEnd } from '../utils/p6'
 import { visibleRowRange } from '../utils/virtual'
 import { markClass, markTitle } from '../utils/recalcMode'
+import { activityStatsFor } from '../utils/activityStatsStore'
 
 // Kept off the component's reactive state.
 const resizeObservers = new WeakMap<object, ResizeObserver>()
 
-type SortField = 'task_code' | 'task_name' | 'status' | 'pct_complete' | 'duration_hrs' | 'early_start' | 'early_end' | 'total_float_hrs'
+type SortField = 'crit' | 'sens' | 'p10' | 'p90' | 'drag' | 'task_code' | 'task_name' | 'status' | 'pct_complete' | 'duration_hrs' | 'early_start' | 'early_end' | 'total_float_hrs'
 
 // The activity list: every activity of the file, searchable, filterable and sortable,
 // with an activity's links shown when it is clicked.
@@ -155,6 +179,9 @@ export default defineComponent({
       search: '',
       /** Recalculate mode: show what the file stored beside each recalculated value (off by default). */
       showStored: false,
+      /** Per-activity risk statistics as columns, once the Risk view has computed them (off until asked for). */
+      showStats: false,
+      minCriticality: 0,
       statusFilter: '',
       showCriticalOnly: false,
       sortField: 'total_float_hrs' as SortField,
@@ -171,7 +198,19 @@ export default defineComponent({
     hasRecalc(): boolean { return this.data.activities.some(a => !!a.recalc) },
     /** The "As stored" columns are drawn only while the schedule is recalculated: with the mode off there is nothing stored beside it. */
     storedShown(): boolean { return this.hasRecalc && this.showStored },
-    colCount(): number { return (this.storedShown ? 11 : 8) + (this.hasRecalc ? 1 : 0) },
+    colCount(): number { return (this.storedShown ? 11 : 8) + (this.hasRecalc ? 1 : 0) + (this.statsShown ? 5 : 0) },
+    /** The Risk view's latest per-activity statistics, when they describe this file on this basis. */
+    stats() { return activityStatsFor(this.data) },
+    statsShown(): boolean { return !!this.stats && this.showStats },
+    statsById(): Map<number, NonNullable<ReturnType<typeof activityStatsFor>>['activities'][number]> {
+      return new Map((this.stats?.activities || []).map(r => [r.task_id, r]))
+    },
+    /** What the statistics rest on, said on every header and cell: assumptions are inputs, not measurements. */
+    statsBasis(): string {
+      const r = this.stats
+      if (!r) return ''
+      return `Simulation, not the file: ${r.simulation_basis}. ${r.iterations} iterations, seed ${r.seed}, duration factors ${r.factors.low} / ${r.factors.mode} / ${r.factors.high}. Drag: ${r.drag_basis ?? 'not computed'}.`
+    },
     filteredActivities(): Activity[] {
       let acts = [...this.data.activities]
       if (this.search) {
@@ -188,6 +227,9 @@ export default defineComponent({
       if (this.showCriticalOnly) {
         acts = acts.filter(a => a.is_critical)
       }
+      if (this.statsShown && this.minCriticality > 0) {
+        acts = acts.filter(a => (this.statsById.get(a.task_id)?.criticality ?? 0) >= this.minCriticality)
+      }
       const activeCodeFilters = Object.entries(this.codeFilters).filter(([, v]) => v)
       if (activeCodeFilters.length) {
         acts = acts.filter(a =>
@@ -198,7 +240,12 @@ export default defineComponent({
       // last rather than being treated as zero — see utils/sort.js.
       acts.sort(compareBy((x: Activity) =>
         this.sortField === 'early_start' ? displayStart(x) :
-        this.sortField === 'early_end' ? displayEnd(x) : x[this.sortField],
+        this.sortField === 'early_end' ? displayEnd(x) :
+        this.sortField === 'crit' ? this.statsById.get(x.task_id)?.criticality :
+        this.sortField === 'sens' ? this.statsById.get(x.task_id)?.sensitivity :
+        this.sortField === 'p10' ? this.statsById.get(x.task_id)?.finish_p10 :
+        this.sortField === 'p90' ? this.statsById.get(x.task_id)?.finish_p90 :
+        this.sortField === 'drag' ? this.statsById.get(x.task_id)?.drag_days : x[this.sortField],
       this.sortDir))
       return acts
     },
@@ -234,6 +281,7 @@ export default defineComponent({
     },
   },
   methods: {
+    statRow(a: Activity) { return this.statsById.get(a.task_id) },
     markClass,
     markTitle,
     noteClass,
@@ -287,6 +335,7 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.sim-head { background: var(--panel-2); }
 .stored-col { color: var(--ink-3); background: var(--panel-2); }
 .stored-toggle.active { background: var(--chip); color: var(--ink); }
 .vt-pad td { padding: 0; border: 0; }

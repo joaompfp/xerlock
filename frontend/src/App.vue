@@ -104,6 +104,9 @@
         @off="setRecalculated(false)"
       />
 
+      <!-- The settings every date on these three views was computed under; the other views carry the line in their own content. -->
+      <CalcSettingsLine v-if="calcLineTabs.includes(tab)" :project="dataFor(tab).project" class="calc-line-view" />
+
       <div v-if="visibleWarnings.length" class="parse-warnings">
         <div v-for="(w, i) in visibleWarnings" :key="i" class="parse-warning">
           <span>{{ w }}</span>
@@ -349,6 +352,7 @@ import HealthCheck from './components/HealthCheck.vue'
 import CalendarView from './components/CalendarView.vue'
 import ActivityTable from './components/ActivityTable.vue'
 import RecalcBanner from './components/RecalcBanner.vue'
+import CalcSettingsLine from './components/CalcSettingsLine.vue'
 import NearCriticalWatchlist from './components/NearCriticalWatchlist.vue'
 import Icon from './components/Icon.vue'
 import StartHere from './components/StartHere.vue'
@@ -421,10 +425,12 @@ function applyTheme(theme: Theme): void {
 export default defineComponent({
   name: 'App',
   mixins: [recalcMode],
-  components: { Icon, StartHere, RecalcBanner, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView, DocumentView },
+  components: { Icon, StartHere, RecalcBanner, CalcSettingsLine, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView, DocumentView },
   provide() { return { explain: this.explain } },
   data() {
     return {
+      /** The views whose own content does not carry the 'Calculated under' line. */
+      calcLineTabs: ['table', 'gantt', 'story'],
       /** The Explain layer (utils/explain.ts): provided to every section and InfoTip. */
       explain: { on: readExplain(localStorage) },
       /** The "Start here" row, after the sample is opened for the first time (utils/startHere.ts). */

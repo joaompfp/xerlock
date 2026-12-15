@@ -3,7 +3,7 @@
     <h3>Per-activity statistics and drag</h3>
     <p class="card-sub">
       How often each activity was critical, how closely the finish follows it, the spread of its own finish, and
-      its critical path drag. Run on demand: it reschedules the network once per iteration, and once more for each
+      its critical path drag. Once computed, the figures also appear as columns in the Activity table. Run on demand: it reschedules the network once per iteration, and once more for each
       of the largest activities on the longest path.
     </p>
     <button class="run-btn" :disabled="running" @click="run">{{ running ? 'Working…' : result ? 'Run again' : 'Compute' }}</button>
@@ -45,6 +45,7 @@ import { defineComponent, type PropType } from 'vue'
 import type { Schedule } from '../types/schedule'
 import { runActivityStats, type ActivityStatsResult } from '../utils/scenario'
 import { formatDate } from '../utils/format'
+import { setActivityStats } from '../utils/activityStatsStore'
 
 /** The per-activity numbers behind the risk view's finish distribution, each with the basis it rests on. */
 export default defineComponent({
@@ -81,7 +82,7 @@ export default defineComponent({
       this.error = ''
       try {
         const r = await runActivityStats(this.data, { ...this.settings, iterations: 100 })
-        if (id === this.runId) this.result = r
+        if (id === this.runId) { this.result = r; setActivityStats(this.data, r) }
       } catch (e) {
         if (id === this.runId) this.error = e instanceof Error ? e.message : String(e)
       } finally {
