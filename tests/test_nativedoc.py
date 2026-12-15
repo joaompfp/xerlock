@@ -188,3 +188,58 @@ def test_the_mspdi_written_from_a_document_reads_back_in_the_mspdi_reader():
              for x in read["activities"] for s in x["successors"]]
     assert len(links) == len(o["summary"]["relationships"]) + 1
     assert (pred["code"], "PR_SS", 8.0, succ["code"]) in links
+
+
+MSPDI_SAMPLE = SAMPLE_XER.parent / "sample-schedule.xml"
+
+
+def _without_summary_links(xml: str) -> tuple:
+    """The sample with the predecessor links of summary tasks taken out (a summary is a WBS element in the document and
+    holds no logic), and how many were taken out."""
+    import re
+    taken = 0
+
+    def strip(m):
+        nonlocal taken
+        t = m.group(0)
+        if "<Summary>1</Summary>" not in t:
+            return t
+        taken += t.count("<PredecessorLink>")
+        return re.sub(r"<PredecessorLink>.*?</PredecessorLink>\s*", "", t, flags=re.S)
+
+    return re.sub(r"<Task>.*?</Task>", strip, xml, flags=re.S), taken
+
+
+def test_a_summary_task_with_logic_is_refused_by_name_not_unlinked_in_silence():
+    r = client.post("/api/document/mspdi-in", json={"xml": MSPDI_SAMPLE.read_text(encoding="utf-8")})
+    assert r.status_code == 422 and "summary task 103 has predecessor links" in r.json()["detail"]
+
+
+def test_a_ms_project_file_opens_as_a_document_and_agrees_with_the_app_s_own_reader():
+    """Two readers of the same format must not drift: the library's (this route) and the app's (backend/mspdi.py)
+    agree on what the file holds, and the document says whose rules it schedules under."""
+    from backend import mspdi
+    xml, taken = _without_summary_links(MSPDI_SAMPLE.read_text(encoding="utf-8"))
+    assert taken == 1
+    from backend import nativedoc
+    assert client.post("/api/document/mspdi-in", json={"xml": xml}).status_code == 200
+    out = nativedoc.run({"op": "mspdi_open", "xml": xml})       # what the Document view asks: the document with its summary and loss
+    ref = mspdi.parse_mspdi(xml.encode())
+    mine = out["summary"]["activities"]
+    assert len(mine) == len(ref["activities"])
+    by_name = {a["name"]: a for a in mine}
+    for a in ref["activities"]:
+        got = by_name[a["task_name"]]
+        assert float(got["hrs"]) == a["remain_duration_hrs"] or a["status"] == "TK_Complete", a["task_name"]
+    assert len(out["summary"]["relationships"]) == sum(len(a["successors"]) for a in ref["activities"])
+    assert out["summary"]["project"]["name"]
+    assert any("Primavera P6" in n for n in out["loss"]["notes"])
+
+
+def test_what_the_mspdi_reader_cannot_read_is_refused_as_a_422():
+    assert client.post("/api/document/mspdi-in", json={"xml": "<nope/>"}).status_code == 422
+    xml = _without_summary_links(MSPDI_SAMPLE.read_text(encoding="utf-8"))[0].replace("<StatusDate>", "<X>").replace("</StatusDate>", "</X>")
+    r = client.post("/api/document/mspdi-in", json={"xml": xml})
+    assert r.status_code == 422 and "status date" in r.json()["detail"]
+    ok = client.post("/api/document/mspdi-in", json={"xml": xml, "data_date": "2026-03-02 08:00"})
+    assert ok.status_code == 200

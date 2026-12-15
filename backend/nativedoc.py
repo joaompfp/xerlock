@@ -9,7 +9,7 @@ the bytes the readers of this app already know how to decode and shapes the answ
 import copy
 from typing import Optional
 
-from opencpm import lineage, library, model, ops, p6, store, translate, translate_csv, translate_mspdi
+from opencpm import lineage, library, model, ops, p6, store, translate, translate_csv, translate_mspdi, translate_mspdi_in
 from opencpm.ops import OpError
 
 from backend.xerdoc import _is_utf8
@@ -70,6 +70,13 @@ def csv_open(activities: str, relationships: str, data_date: str, hours_per_day:
     except (TypeError, ValueError) as e:
         raise OpError(str(e)) from None
     return {"document": store.dumps(doc)}
+
+
+def mspdi_open(xml: str, data_date: Optional[str] = None) -> dict:
+    """An MS Project XML file as a document, with what the document is not (its Loss). The data date is the file's
+    status date; a file without one needs the caller's."""
+    doc, loss = translate_mspdi_in.from_mspdi(xml, data_date or None)
+    return {"document": store.dumps(doc), "loss": {"dropped_tables": loss.dropped_tables, "notes": loss.notes}}
 
 
 def csv_of(document: str, hours_per_day: float = 8.0) -> dict:
@@ -179,6 +186,10 @@ def run(req: dict, raw: Optional[bytes] = None) -> dict:
         elif kind == "csv_open":
             text = csv_open(req.get("activities") or "", req.get("relationships") or "", req.get("data_date") or "",
                             req.get("hours_per_day") or 8.0, req.get("name") or "CSV import")["document"]
+        elif kind == "mspdi_open":
+            opened = mspdi_open(req.get("xml") or "", req.get("data_date") or None)
+            doc = store.loads(opened["document"])
+            return {"document": opened["document"], "summary": summary(doc), "loss": opened["loss"]}
         elif kind == "csv":
             return csv_of(req.get("document") or "", req.get("hours_per_day") or 8.0)
         elif kind == "mspdi":

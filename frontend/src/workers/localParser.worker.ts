@@ -35,7 +35,7 @@ export interface WorkingCopyRequest {
 export interface DocumentRequest {
   id: number
   action: 'document'
-  op: 'open' | 'view' | 'apply' | 'xer' | 'diff' | 'csv_open' | 'csv' | 'mspdi' | 'library'
+  op: 'open' | 'view' | 'apply' | 'xer' | 'diff' | 'csv_open' | 'mspdi_open' | 'csv' | 'mspdi' | 'library'
   bytes?: ArrayBuffer
   document?: string
   operations?: unknown[]
@@ -48,6 +48,8 @@ export interface DocumentRequest {
   data_date?: string
   hours_per_day?: number
   name?: string
+  /** mspdi_open: the XML text, and the data date to use when the file has no status date. */
+  xml?: string
   /** library: the calendars of the document published under this id and version. */
   library_id?: string
   version?: number

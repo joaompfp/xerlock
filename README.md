@@ -151,6 +151,16 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
   the comparison exports as an .xlsx
 - **Nothing is written back**: there is no modified schedule to mistake for the programme
 
+**Document** - the programme as an editable document (openCPM's native model)
+- Open the loaded `.xer`, a saved document, two CSV tables, or an MS Project XML file; every activity,
+  relationship, calendar and WBS element has an identity of its own, whatever the file called it
+- Edit with logged operations that are checked whole before anything changes (logic, durations, data date,
+  actual dates, percent complete, constraints, WBS, calendar holidays, shared calendar libraries); a refusal
+  names the rule and changes nothing; "Changes since opened" compares by identity, so a rename is one change
+- Dates shown are XERlock's engine under a stated basis, never the file's; write the result as a `.xer`, CSV
+  or MS Project XML, each saying what it does not carry. A Project file opens under P6's rules, not
+  Project's own, and says so. Nothing leaves your computer
+
 **Progress** - status-date-anchored monitoring
 ![Progress view](docs/screenshots/progress.png)
 - Milestone tracker with target-vs-forecast variance

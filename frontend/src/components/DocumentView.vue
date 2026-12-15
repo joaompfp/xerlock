@@ -12,6 +12,7 @@
         <button v-if="!state && file" class="doc-run" :disabled="busy" @click="openFile">Open this file as a document</button>
         <button class="doc-btn" :disabled="busy" @click="($refs.picker as HTMLInputElement).click()">Open a saved document…</button>
         <button class="doc-btn" :disabled="busy" :aria-pressed="panel === 'csv'" @click="toggle('csv')">Open CSV…</button>
+        <button class="doc-btn" :disabled="busy" :aria-pressed="panel === 'mspdi'" @click="toggle('mspdi')">Open MS Project XML…</button>
         <button v-if="state" class="doc-btn" :disabled="busy" :aria-pressed="panel === 'changes'" @click="toggleChanges">Changes since opened</button>
         <button v-if="state" class="doc-btn" :disabled="busy" :aria-pressed="panel === 'library'" @click="toggle('library')">Calendar library…</button>
         <button v-if="state" class="doc-btn" :disabled="busy" @click="save">Save the document (.json)</button>
@@ -26,6 +27,7 @@
     <div v-if="error" class="doc-error" role="alert">{{ error }}</div>
 
     <DocumentCsv v-if="panel === 'csv'" :busy="busy" @open="openCsv" />
+    <DocumentMspdiIn v-if="panel === 'mspdi'" :busy="busy" @open="openMspdi" />
     <DocumentLibrary v-if="state && panel === 'library'" :busy="busy" :libraries="state.summary.libraries" @publish="publishLibrary" @adopt="adoptLibrary" />
     <DocumentChanges v-if="state && panel === 'changes' && changes" :diff="changes" />
 
@@ -46,6 +48,10 @@
         <span v-else class="doc-h-sub doc-warn">No dates: {{ state.summary.calc.reason }}</span>
       </div>
       <p class="doc-basis">{{ state.summary.calc.basis }} Dates marked <i>calc</i> are XERlock's, not the file's.</p>
+      <div v-if="openNotes" class="doc-loss">
+        <b>Opened from MS Project XML.</b> What this document is not:
+        <ul><li v-for="n in openNotes" :key="n">{{ n }}</li></ul>
+      </div>
       <p v-if="droppedText" class="doc-dropped"><b>Not in this document:</b> {{ droppedText }}.</p>
 
       <DocumentEditor :summary="state.summary" :busy="busy" @apply="apply" />
@@ -86,18 +92,19 @@ import InfoTip from './ui/InfoTip.vue'
 import DocumentEditor from './DocumentEditor.vue'
 import DocumentChanges from './DocumentChanges.vue'
 import DocumentCsv, { type CsvRequest } from './DocumentCsv.vue'
+import DocumentMspdiIn, { type MspdiRequest } from './DocumentMspdiIn.vue'
 import DocumentLibrary from './DocumentLibrary.vue'
 import { downloadBytes } from '../utils/workingCopy'
 import {
   describeOperation,
-  type DocActivity, type DocCsv, type DocDiff, type DocMspdi, type DocOperation, type DocState, type DocXer,
+  type DocActivity, type DocCsv, type DocDiff, type DocLoss, type DocMspdi, type DocOperation, type DocState, type DocXer,
 } from '../utils/nativeDocument'
 
 const SHOWN = 300
 
 export default defineComponent({
   name: 'DocumentView',
-  components: { InfoTip, DocumentEditor, DocumentChanges, DocumentCsv, DocumentLibrary },
+  components: { InfoTip, DocumentEditor, DocumentChanges, DocumentCsv, DocumentMspdiIn, DocumentLibrary },
   props: {
     /** The File the schedule was parsed from; null when it came back from the browser's cache. */
     file: { type: Object as PropType<File | null>, default: null },
@@ -110,11 +117,13 @@ export default defineComponent({
       state: null as DocState | null,
       /** The document as it was opened, so "changes since opened" has a state of the same lineage to compare with. */
       base: '',
-      panel: null as 'csv' | 'changes' | 'library' | null,
+      panel: null as 'csv' | 'mspdi' | 'changes' | 'library' | null,
       changes: null as DocDiff | null,
       busy: false, stage: '', error: null as string | null,
       query: '',
       xerNotes: null as string[] | null,
+      /** What a document opened from another format is not (its Loss), shown beside it. */
+      openNotes: null as string[] | null,
     }
   },
   computed: {
@@ -159,13 +168,13 @@ export default defineComponent({
       if (out) this.adopt0(out)
     },
     /** A document just opened is the base every later change is compared with. */
-    adopt0(out: DocState) { this.state = out; this.base = out.document; this.changes = null; this.xerNotes = null; if (this.panel === 'csv') this.panel = null },
+    adopt0(out: DocState) { this.state = out; this.base = out.document; this.changes = null; this.xerNotes = null; this.openNotes = null; if (this.panel === 'csv' || this.panel === 'mspdi') this.panel = null },
     async apply(operations: DocOperation[]) {
       if (!this.state) return
       const out = await this.call<DocState>({ op: 'apply', document: this.state.document, operations })
       if (out) { this.state = out; this.xerNotes = null; if (this.panel === 'changes') await this.refreshChanges() }
     },
-    toggle(p: 'csv' | 'changes' | 'library') { this.panel = this.panel === p ? null : p },
+    toggle(p: 'csv' | 'mspdi' | 'changes' | 'library') { this.panel = this.panel === p ? null : p },
     async toggleChanges() {
       if (this.panel === 'changes') this.panel = null
       else await this.refreshChanges()
@@ -178,6 +187,13 @@ export default defineComponent({
     async openCsv(r: CsvRequest) {
       const out = await this.call<DocState>({ op: 'csv_open', ...r, name: 'CSV import' })
       if (out) this.adopt0(out)
+    },
+    async openMspdi(r: MspdiRequest) {
+      const out = await this.call<DocState & { loss: DocLoss }>({ op: 'mspdi_open', ...r })
+      if (!out) return
+      this.adopt0(out)
+      const dropped = Object.entries(out.loss.dropped_tables).map(([t, n]) => `${t}: ${n} rows of the source are not in this document`)
+      this.openNotes = [...dropped, ...out.loss.notes]
     },
     async writeCsv() {
       if (!this.state) return

@@ -110,6 +110,20 @@ const mspdiText = readFileSync(await xml.path(), 'utf8')
 ok('the document writes as MS Project XML with its tasks and links', /<Project xmlns="http:\/\/schemas.microsoft.com\/project">/.test(mspdiText) && (mspdiText.match(/<PredecessorLink>/g) || []).length === 1)
 ok('and says no calculated dates were written', /calculates them when it opens the file/.test(await p.locator('.doc-loss').innerText()))
 
+// the file just written reads back in through Open MS Project XML, and the document says whose rules it schedules under
+await p.getByRole('button', { name: 'Open MS Project XML…' }).click()
+await p.locator('.doc-csv input[type=file]').setInputFiles({ name: 'back.xml', mimeType: 'application/xml', buffer: Buffer.from(mspdiText, 'utf8') })
+await p.getByRole('button', { name: 'Open as a document' }).click()
+await p.waitForSelector('.doc-loss:has-text("Opened from MS Project XML")', { timeout: 60000 })
+ok('an MS Project file opens as a document with its three activities', /3\s*activities/.test(await p.locator('.doc-headline').innerText()))
+ok('and says it schedules under P6\'s rules, not Project\'s', /Primavera P6/.test(await p.locator('.doc-loss').innerText()))
+// a file the reader cannot take is refused by name
+await p.getByRole('button', { name: 'Open MS Project XML…' }).click()
+await p.locator('.doc-csv input[type=file]').setInputFiles({ name: 'bad.xml', mimeType: 'application/xml', buffer: Buffer.from(mspdiText.replace('<ScheduleFromStart>1', '<ScheduleFromStart>0'), 'utf8') })
+await p.getByRole('button', { name: 'Open as a document' }).click()
+await p.waitForSelector('.doc-error', { timeout: 60000 })
+ok('a project scheduled from its finish is refused by name', /scheduled from its finish/.test(await p.locator('.doc-error').innerText()))
+
 await b.close()
 ok('no page errors', errors.length === 0)
 if (failures.length) { console.log(`\n${failures.length} check(s) failed`); process.exit(1) }
