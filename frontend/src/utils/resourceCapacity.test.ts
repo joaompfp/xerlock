@@ -27,7 +27,7 @@ describe('capacity screening', () => {
   it('integrates effective rates through a day and honours resource-calendar closures and shorter shifts', () => {
     const result = evaluateCapacity(daily, resources, limits, calendars, new Map(), 'week').get(monday)!
     expect(result.daysOver).toBe(2)
-    expect(result.worst).toMatchObject({ day: monday + 1, demand: 16, capacity: 0, excess: 16, source: 'XER' })
+    expect(result.worst).toMatchObject({ day: monday + 1, demand: 16, capacity: 0, excess: 16, zeroCause: 'calendar', source: 'XER' })
     expect(result.breaches).toHaveLength(2)
     expect(result.breaches.find(b => b.day === monday)).toMatchObject({ demand: 36, capacity: 32, excess: 4 })
     expect(result.unknown.map(r => r.id)).toEqual(['b', 'c'])
@@ -49,7 +49,7 @@ describe('capacity screening', () => {
       windows: { planned: [null, null], actual: [null, null], remaining: ['2026-04-06 08:00', '2026-04-08 12:00'] },
     }
     const day = dailyRemainingDemand(phaseResourceLoading([forecast], calendars, dataDate))!
-    // Half of Monday's shift remains for this pool and closes the window on it.
+    // Only 15:00-17:00 of Monday's shift remains; the window closes on Wednesday morning.
     expect(day.get(monday)?.get('a')).toBe(6)
     expect(day.has(monday + 1)).toBe(false)
     const datedLimits = new Map([['a', { calendarId: 'res', limits: [
@@ -67,9 +67,32 @@ describe('capacity screening', () => {
 
   it('uses the override rate on the resource calendar and keeps an explicit zero limit', () => {
     const overridden = evaluateCapacity(daily, resources, limits, calendars, new Map([['a', 0], ['b', 2]]), 'week').get(monday)!
-    expect(overridden.worst).toMatchObject({ day: monday, demand: 36, capacity: 0, excess: 36, source: 'Manual' })
+    expect(overridden.worst).toMatchObject({ day: monday, demand: 36, capacity: 0, excess: 36, zeroCause: 'limit', source: 'Manual' })
     expect(overridden.daysOver).toBe(3)
     expect(overridden.unknown.map(r => r.id)).toEqual(['c'])
+  })
+
+  it('names why a breached day has zero capacity: calendar closure or a zero limit', () => {
+    const holiday: CalendarInfo = { ...calendars[0], clndr_id: 'hol', clndr_name: 'Holiday pool',
+      exceptions: [{ date: '2026-04-06', periods: [] }] }
+    const closed = evaluateCapacity(new Map([[monday, new Map([['a', 6]])]]), resources,
+      new Map([['a', { calendarId: 'hol', limits: [{ effective: '2026-01-01', maximum: 3 }] }]]), [holiday], new Map(), 'week').get(monday)!
+    expect(closed.worst).toMatchObject({ day: monday, demand: 6, capacity: 0, excess: 6, zeroCause: 'calendar' })
+    const nothingAllowed = evaluateCapacity(new Map([[monday, new Map([['a', 6]])]]), resources,
+      new Map([['a', { calendarId: 'res', limits: [{ effective: '2026-01-01', maximum: 0 }] }]]), calendars, new Map(), 'week').get(monday)!
+    expect(nothingAllowed.worst).toMatchObject({ day: monday, demand: 6, capacity: 0, excess: 6, zeroCause: 'limit' })
+    const ordinary = evaluateCapacity(new Map([[monday, new Map([['a', 40]])]]), resources, limits, calendars, new Map(), 'week').get(monday)!
+    expect(ordinary.worst).toMatchObject({ day: monday, demand: 40, capacity: 32, excess: 8 })
+    expect(ordinary.worst?.zeroCause).toBeUndefined()
+  })
+
+  it('treats a weekday with unreadable shift times as unknown, not as a closed day', () => {
+    const broken: CalendarInfo = { ...calendars[0], clndr_id: 'broken', clndr_name: 'Unreadable shifts',
+      weekdays: { '2': [{ start: '8am', finish: '12:00' }] }, exceptions: [] }
+    const result = evaluateCapacity(new Map([[monday, new Map([['a', 5]])]]), resources,
+      new Map([['a', { calendarId: 'broken', limits: [{ effective: '2026-01-01', maximum: 3 }] }]]), [broken], new Map(), 'week').get(monday)!
+    expect(result).toMatchObject({ daysOver: 0, assessedDays: 0 })
+    expect(result.unknown.map(r => r.id)).toEqual(['a'])
   })
 
   it('leaves load unassessed before the first dated limit or when the resource calendar is missing', () => {

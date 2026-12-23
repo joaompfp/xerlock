@@ -488,7 +488,10 @@ without a usable working window, are not treated as load.
     can still be inspected in Hours.
   - **Daily capacity:** sums remaining demand on each activity's calendar and compares it with
     the resource calendar's working hours at the effective `RSRCRATE.max_qty_per_hr` rate.
-    On the data-date day it uses working time after the data-date time. A day with work booked on an exported resource holiday can breach zero capacity. Unknown
+    On the data-date day it uses working time after the data-date time. A day with work booked
+    on an exported resource holiday can breach zero capacity; the view names the cause of a
+    zero-capacity breach (no working time on the resource calendar that day, or a zero limit)
+    and suggests rescheduling the work or adjusting the calendar. Unknown
     limits or calendars stay unassessed. A manual Max Units / Time override uses the same
     resource calendar. The check reads every hourly resource in the file, not the chart
     selection, so the People filter cannot hide an equipment flag. Flags stay in hours when

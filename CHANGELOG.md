@@ -12,9 +12,11 @@ snapshots rely on, is a major version.
   crew. The S-curve remains cumulative and shows person-days. Hours per person per day are
   editable in this view and default to 8. The file and its assignment quantities stay unchanged.
 - **Daily capacity checks.** Periods flag demand above a resource's effective P6 limit and
-  calendar availability. Inspect dates, excess hours and unknown capacities. A manual limit
-  overrides the file rate for this review. The check covers the whole resource catalogue and is
-  unaffected by display units, the shift length or the People filter.
+  calendar availability. Inspect dates, excess hours and unknown capacities; a legend states how
+  each day is judged, and a zero-capacity day says why (no working hours on the resource
+  calendar, or a zero limit) and what to do about it. A manual limit overrides the file rate
+  for this review. The check covers the whole resource catalogue and is unaffected by display
+  units, the shift length or the People filter.
 
 ## [1.54.0] - 2026-12-23
 

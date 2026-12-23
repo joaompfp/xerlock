@@ -19,14 +19,17 @@
       <tfoot v-if="composition.length"><tr><th scope="row">Total</th><td class="qty">{{ amount(remainingTotal(period)) }}</td></tr></tfoot>
     </table>
     <div v-if="capacity" class="resource-capacity-readout" role="region" aria-label="Daily capacity for inspected period">
+      <p class="resource-caption">Each day, remaining demand is compared with the working hours on the resource's own calendar and the Max Units/Time rate in force. A period counts the days when any resource is over; the largest excess comes first. Units and the hours-per-person setting do not change this check.</p>
       <template v-if="capacity.worst">
         <p class="resource-breach"><strong>{{ capacity.daysOver }} {{ capacity.daysOver === 1 ? 'day' : 'days' }} over capacity</strong><br>
           {{ capacity.worst.resource.code }} · {{ date(capacity.worst.day) }}: {{ fmt(capacity.worst.excess) }} h above capacity<br>
           {{ fmt(capacity.worst.demand) }} h demand / {{ fmt(capacity.worst.capacity) }} h capacity ({{ capacity.worst.source }})</p>
+        <p v-if="capacity.worst.zeroCause === 'calendar'" class="resource-warning">{{ capacity.worst.resource.code }} is scheduled on {{ date(capacity.worst.day) }}, a day its resource calendar has no working hours. Reschedule the work to a working day, or adjust that calendar.</p>
+        <p v-else-if="capacity.worst.zeroCause === 'limit'" class="resource-warning">{{ capacity.worst.resource.code }} has a Max Units/Time limit of 0 on {{ date(capacity.worst.day) }}. Raise the limit or move the work.</p>
         <details v-if="capacity.breaches.length > 1" class="resource-breach-list">
           <summary>Overloads by day and resource</summary>
           <ul>
-            <li v-for="b in capacity.breaches.slice(0, 30)" :key="`${b.day}:${b.resource.id}`">{{ date(b.day) }} · {{ b.resource.code }}: +{{ fmt(b.excess) }} h ({{ fmt(b.capacity) }} h capacity)</li>
+            <li v-for="b in capacity.breaches.slice(0, 30)" :key="`${b.day}:${b.resource.id}`">{{ date(b.day) }} · {{ b.resource.code }}: +{{ fmt(b.excess) }} h ({{ fmt(b.capacity) }} h capacity{{ zeroLabel(b) }})</li>
           </ul>
           <p v-if="capacity.breaches.length > 30" class="resource-caption">Largest 30 shown. Inspect a week or resource to narrow the results.</p>
         </details>
@@ -40,7 +43,7 @@
 <script setup lang="ts">
 import { formatDate } from '../utils/format'
 import { workDayLabel } from '../utils/resourceCalendar'
-import type { PeriodCapacity } from '../utils/resourceCapacity'
+import type { CapacityBreach, PeriodCapacity } from '../utils/resourceCapacity'
 import { periodLabel, remainingTotal } from '../utils/resourceChart'
 import type { Grain, ResourcePeriod } from '../utils/resourceLoading'
 import { formatQuantity as fmt, type Resource } from '../utils/resources'
@@ -61,5 +64,6 @@ const props = defineProps<{
 const emit = defineEmits<{ inspect: [day: number] }>()
 const date = (day: number) => formatDate(workDayLabel(day))
 const amount = (quantity: number) => `${fmt(quantity)} ${props.unit}`
+const zeroLabel = (b: CapacityBreach) => b.zeroCause === 'calendar' ? ', no working time' : b.zeroCause === 'limit' ? ', zero limit' : ''
 function choosePeriod(event: Event) { emit('inspect', Number((event.target as HTMLSelectElement).value)) }
 </script>

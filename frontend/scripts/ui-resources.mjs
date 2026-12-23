@@ -67,6 +67,8 @@ try {
   const selector = main.getByRole('combobox', { name: 'Resource', exact: true })
   assert.deepEqual(await selector.getByRole('option').allTextContents(), ['All labour resources', 'CIVIL: Civil crew', 'ELEC: Electrical crew', 'SPARE: Back-up crew'])
   assert.match(await capacityReadout.innerText(), /03-Apr-26.*14 h above capacity/s)
+  assert.match(await capacityReadout.innerText(), /working hours on the resource's own calendar and the Max Units\/Time rate in force/)
+  assert.match(await capacityReadout.innerText(), /ELEC is scheduled on 03-Apr-26, a day its resource calendar has no working hours\. Reschedule the work to a working day, or adjust that calendar\./)
   assert.match(await capacityReadout.innerText(), /Capacity unknown on one or more days: CIVIL/)
   assert.ok(await main.locator('svg .load-breach').count() > 0)
   const shift = main.getByRole('spinbutton', { name: 'Hours per person per day', exact: true })

@@ -3,13 +3,17 @@ import { DAY_MINUTES, workDay, wallMinute, workingCalendar, type WorkingCalendar
 import { periodStart, type Grain } from './resourceLoading'
 import type { Resource, ResourceCapacityDefinition, ResourceLimit } from './resources'
 
+/** Why a breached day has zero capacity: no working time on the resource calendar, or a zero limit. */
+export type ZeroCapacityCause = 'calendar' | 'limit'
+
 export interface CapacityBreach {
   day: number
   resource: Resource
   demand: number
   capacity: number
   excess: number
-  window: { from: number; to: number }
+  /** Present when capacity is 0: the calendar gives no working time that day, or the limit in force is 0. */
+  zeroCause?: ZeroCapacityCause
   source: 'XER' | 'Manual'
 }
 
@@ -45,11 +49,13 @@ function limitIndex(limits: Limit[], minute: number): number {
   return low - 1
 }
 
-function capacityHours(day: number, calendar: WorkingCalendar, limits: Limit[], override: number | undefined, earliestMinute: number): number | null {
+interface Capacity { hours: number; minutes: number }
+function capacityHours(day: number, calendar: WorkingCalendar, limits: Limit[], override: number | undefined, earliestMinute: number): Capacity | null {
   if (!calendar.hasWorkingTime || (override == null && !limits.length)) return null
   const shifts = calendar.shifts(day)
   if (!shifts) return null
-  if (override != null) return shifts.reduce((sum, [from, to]) => sum + Math.max(0, to - Math.max(from, earliestMinute)) * override / 60, 0)
+  const minutes = shifts.reduce((sum, [from, to]) => sum + Math.max(0, to - Math.max(from, earliestMinute)), 0)
+  if (override != null) return { hours: minutes * override / 60, minutes }
 
   const base = day * DAY_MINUTES
   let available = 0
@@ -66,7 +72,7 @@ function capacityHours(day: number, calendar: WorkingCalendar, limits: Limit[], 
       i++
     }
   }
-  return available
+  return { hours: available, minutes }
 }
 
 /** Compare remaining hours with capacity before applying any display units. Count days, not pool-day pairs. */
@@ -95,16 +101,18 @@ export function evaluateCapacity(
       if (!(demand > 0)) continue
       const resource = supported.get(id), model = resolved.get(id)
       if (!resource || !model) continue
-      const capacity = model.calendar ? capacityHours(day, model.calendar, model.limits, model.override, day === dataDay ? dataMinute : 0) : null
-      if (capacity == null) {
+      const room = model.calendar ? capacityHours(day, model.calendar, model.limits, model.override, day === dataDay ? dataMinute : 0) : null
+      if (room == null) {
         period.unknownIds.add(id)
         continue
       }
       assessed = true
+      const { hours: capacity } = room
       const excess = demand - capacity
       if (excess <= Math.max(1e-8, Math.abs(capacity) * Number.EPSILON * 16)) continue
       exceeds = true
-      const breach: CapacityBreach = { day, resource, demand, capacity, excess, window: { from: 0, to: DAY_MINUTES },
+      const breach: CapacityBreach = { day, resource, demand, capacity, excess,
+        ...(capacity === 0 ? { zeroCause: room.minutes === 0 ? 'calendar' : 'limit' } : {}),
         source: model.override != null ? 'Manual' : 'XER' }
       period.breaches.push(breach)
     }
