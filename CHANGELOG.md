@@ -4,6 +4,17 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.55.0] - 2026-12-23
+
+### Added
+- **People view in Resources.** Switch both charts between hours and labour equivalents. The
+  histogram shows average crew per reporting workday, and its inspector shows the peak daily
+  crew. The S-curve remains cumulative and shows person-days. Hours per person per day are
+  editable in this view and default to 8. The file and its assignment quantities stay unchanged.
+- **Daily capacity checks.** Periods flag demand above a resource's effective P6 limit and
+  calendar availability. Inspect dates, excess hours and unknown capacities. A manual limit
+  overrides the file rate for this review. Display units and shift length do not change the check.
+
 ## [1.54.0] - 2026-12-23
 
 ### Added

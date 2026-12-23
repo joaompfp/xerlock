@@ -37,6 +37,8 @@ describe('people display', () => {
   it('finds concurrent daily demand rather than adding peaks from separate days', () => {
     const demand = new Map([[monday + 1, new Map([['a', 12], ['b', 30]])], [monday, new Map([['a', 36], ['b', 4]])]])
     expect(peakDemandByPeriod(demand, 'week').get(monday)).toEqual({ day: monday + 1, hours: 42 })
+    expect(peakDemandByPeriod(demand, 'week', new Set(['a'])).get(monday)).toEqual({ day: monday, hours: 36 })
+    expect(peakDemandByPeriod(demand, 'week', new Set(['b'])).get(monday)).toEqual({ day: monday + 1, hours: 30 })
   })
 
   it('keeps a safe display basis while the shift input is invalid', () => {

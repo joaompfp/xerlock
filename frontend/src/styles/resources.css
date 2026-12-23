@@ -6,12 +6,12 @@
 .resource-head, .resource-controls { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; min-width: 0; }
 .resource-select { display: grid; gap: var(--space-1); min-width: 0; font: var(--text-small); color: var(--ink-2); }
 .resource-controls .resource-select { width: min(335px, 100%); }
-.resource-select select { max-width: 100%; min-width: 0; min-height: 34px; padding: 4px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); background: var(--panel); font: inherit; }
+.resource-select select, .resource-select input { max-width: 100%; min-width: 0; min-height: 34px; padding: 4px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); background: var(--panel); font: inherit; }
 .period-toggle { display: flex; gap: var(--space-1); }
 .resource-view .btn-outline { transition: none; }
 .period-toggle button { min-height: 34px; }
 .period-toggle button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
-.resource-view :is(button, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.resource-view :is(button, select, input, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .resource-peak { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin-top: var(--space-3); }
 .resource-peak span { font: var(--text-small); color: var(--ink-2); }
 .resource-peak strong { font: var(--text-h2); font-variant-numeric: tabular-nums; }
@@ -20,6 +20,19 @@
 .resource-histogram { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px); align-items: start; gap: var(--space-4); margin-top: var(--space-3); }
 .resource-inspect { min-width: 0; }
 .resource-inspect select { width: 100%; }
+.resource-inspect p { margin: var(--space-2) 0; }
+.resource-shift { width: min(165px, 100%); }
+.resource-view button:disabled { opacity: 0.58; cursor: default; }
+.resource-chart-key > span { display: inline-block; vertical-align: middle; width: 12px; height: 3px; margin-right: var(--space-1); background: var(--crit); }
+.resource-capacity-readout { margin-top: var(--space-2); overflow-wrap: anywhere; }
+.resource-breach { padding: var(--space-2); border-radius: var(--radius-sm); color: var(--crit); background: var(--crit-soft); font: var(--text-small); }
+.resource-breach-list, .resource-capacity-editor { font: var(--text-small); }
+.resource-breach-list summary, .resource-capacity-editor summary { cursor: pointer; color: var(--ink-2); }
+.resource-breach-list ul { padding-inline-start: var(--space-5); margin: var(--space-2) 0; }
+.resource-capacity-editor { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--line-soft); }
+.resource-capacity-fields { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-2); }
+.capacity-target { width: min(335px, 100%); }
+.capacity-override { width: min(175px, 100%); }
 .resource-table-scroll { max-width: 100%; overflow: auto; margin: var(--space-2) 0; }
 .resource-table { border-collapse: collapse; width: 100%; font: var(--text-small); }
 .resource-table th, .resource-table td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--line-soft); }
@@ -41,5 +54,5 @@
 }
 @media print {
   .resource-panel { break-inside: avoid; }
-  .resource-controls { display: none; }
+  .resource-controls, .resource-capacity-editor { display: none; }
 }

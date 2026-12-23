@@ -177,6 +177,8 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
 **Resources** - hours and assignment quantities from a P6 XER
 - Monthly and weekly histograms of remaining work, stacked by resource on activity calendars
 - Cumulative planned and actual quantities, with a selector for individual resources
+- Hours / People switch: average labour crew and peak day in the histogram; cumulative person-days in the S-curve
+- Daily capacity flags using dated resource limits and calendars, with optional per-resource overrides
 - Catalogue totals and a Resources tab in the activity panel for the original assignment quantities
 - Try the synthetic resource example from the Resources view after opening the standard sample
 

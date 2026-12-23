@@ -32,11 +32,11 @@ export function personDayCurve(curve: { planned: ResourcePoint[]; actual: Resour
   return { planned: convert(curve.planned), actual: convert(curve.actual) }
 }
 
-export function peakDemandByPeriod(daily: Map<number, Map<string, number>>, grain: Grain) {
+export function peakDemandByPeriod(daily: Map<number, Map<string, number>>, grain: Grain, pools?: ReadonlySet<string>) {
   const peaks = new Map<number, { day: number; hours: number }>()
   for (const [day, quantities] of daily) {
     let hours = 0
-    for (const qty of quantities.values()) hours += qty
+    for (const [id, qty] of quantities) if (!pools || pools.has(id)) hours += qty
     if (hours <= 0) continue
     const bucket = periodStart(day, grain), current = peaks.get(bucket)
     if (!current || hours > current.hours || (hours === current.hours && day < current.day)) peaks.set(bucket, { day, hours })

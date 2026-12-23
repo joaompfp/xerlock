@@ -55,9 +55,10 @@ function* records(table?: RawTable): Generator<Cell> {
 }
 
 const resourceTypes = new Map([['RT_Labor', 'Labour'], ['RT_Equip', 'Equipment'], ['RT_Nonlabor', 'Non-labour'], ['RT_Mat', 'Material']])
-function resource(id: string, code: string, name: string, kind: string, unit: string | null, hasUnit = false): Resource {
+function resource(id: string, code: string, name: string, kind: string, unit: string | null): Resource {
   const timeType = kind === 'RT_Labor' || kind === 'RT_Equip' || kind === 'RT_Nonlabor'
-  const hourly = timeType && (!hasUnit || /^(h|hr|hrs|hours?)$/i.test(unit ?? ''))
+  const unitKey = unit?.replace(/[\s._-]/g, '')
+  const hourly = timeType && (!unitKey || /^(h|hrs?|hours?|mhs?|manhours?|personhours?)$/i.test(unitKey))
   return { id, code, name, type: resourceTypes.get(kind) ?? (kind || 'Unknown'), unit: hourly ? 'h' : unit, hourly }
 }
 
@@ -109,7 +110,7 @@ export function readResources(data: Schedule & { raw_tables_omitted?: boolean })
     const id = r('rsrc_id')
     if (!id) continue
     const code = r('rsrc_short_name') || id
-    catalogue.set(id, resource(id, code, r('rsrc_name') || code, r('rsrc_type'), units.get(r('unit_id')) || null, !!r('unit_id')))
+    catalogue.set(id, resource(id, code, r('rsrc_name') || code, r('rsrc_type'), units.get(r('unit_id')) || null))
     result.capacity.set(id, { calendarId: r('clndr_id'), limits: [] })
   }
   // A truncated rate table could hide an effective change. Keep manual limits available, but don't infer a file basis.

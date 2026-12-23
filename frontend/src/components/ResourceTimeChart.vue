@@ -2,7 +2,7 @@
   <div ref="plot" class="resource-plot">
     <svg :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" role="img"
       :aria-label="curve ? 'Cumulative planned and actual quantities' : 'Stacked remaining load'">
-      <text class="plot-axis" :x="left" y="13">{{ curve ? unit : `${unit} / ${grain}` }}</text>
+      <text class="plot-axis" :x="left" y="13">{{ axisLabel || (curve ? unit : `${unit} / ${grain}`) }}</text>
       <g v-for="n in ticks" :key="n">
         <line :x1="left" :x2="right" :y1="y(n)" :y2="y(n)" :class="n === 0 ? 'plot-zero' : 'plot-grid'" />
         <text class="plot-axis" :x="left - 6" :y="y(n) + 4" text-anchor="end">{{ axisNumber(n) }}</text>
@@ -17,11 +17,13 @@
       </template>
       <template v-else>
         <rect v-for="b in bars" :key="b.key" class="load-bar" :x="b.x" :width="barWidth" :y="b.y" :height="b.h" :fill="b.fill" />
+        <line v-for="i in warningBands" :key="i" class="load-breach" :x1="bandX(i) + band * 0.1" :x2="bandX(i) + band * 0.9"
+          :y1="top - 4" :y2="top - 4" />
         <!-- The labelled select below the chart exposes the same period selection to keyboard users. -->
         <rect v-for="(period, i) in periods" :key="period.start" class="load-hit"
           :class="{ inspected: period.start === inspected }" :x="bandX(i)" :width="band" :y="top" :height="bottom - top"
           @click="$emit('inspect', period.start)">
-          <title>{{ periodLabel(period, grain) }}: {{ formatQuantity(remainingTotal(period)) }} {{ unit }}</title>
+          <title>{{ periodLabel(period, grain) }}: {{ formatQuantity(remainingTotal(period)) }} {{ unit }}{{ flagged.has(period.start) ? ' · Over capacity' : '' }}</title>
         </rect>
       </template>
     </svg>
@@ -44,6 +46,8 @@ export default defineComponent({
     periods: { type: Array as PropType<ResourcePeriod[]>, required: true },
     grain: { type: String as PropType<Grain>, required: true },
     unit: { type: String, required: true },
+    axisLabel: { type: String, default: '' },
+    flagged: { type: Set as PropType<Set<number>>, default: () => new Set() },
     fills: { type: Map as PropType<Map<string, string>>, default: () => new Map() },
     inspected: { type: Number as PropType<number | null>, default: null },
     curve: { type: Object as PropType<{ planned: ResourcePoint[]; actual: ResourcePoint[] } | null>, default: null },
@@ -87,6 +91,7 @@ export default defineComponent({
       const bottom = Math.floor(low / step), top = Math.max(bottom + 1, Math.ceil(high / step))
       return Array.from({ length: top - bottom + 1 }, (_, i) => (bottom + i) * step)
     },
+    warningBands(): number[] { return this.periods.flatMap((p, i) => this.flagged.has(p.start) ? [i] : []) },
     timeTicks(): number[] {
       const count = this.periods.length
       const desired = Math.max(1, Math.floor((this.right - this.left) / (this.grain === 'week' ? 77 : 64)))
@@ -131,6 +136,7 @@ export default defineComponent({
 .plot-grid { stroke: var(--line-soft); }
 .plot-zero { stroke: var(--ink-3); }
 .load-hit { cursor: pointer; fill: transparent; }
+.load-breach { stroke: var(--crit); stroke-width: 3px; pointer-events: none; }
 .load-hit:hover, .load-hit.inspected { fill: var(--accent); fill-opacity: 0.08; }
 .plot-plan, .plot-actual { fill: none; stroke-width: 2.5px; }
 .plot-plan { stroke: var(--ink-3); stroke-dasharray: 6 4; }

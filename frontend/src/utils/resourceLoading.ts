@@ -48,6 +48,8 @@ interface ResourceSpread {
   end: number
   calendar: WorkingCalendar
   days: number
+  firstDayWeight: number
+  totalWeight: number
 }
 
 export interface ResourcePhasing extends Omit<ResourceLoading, 'periods' | 'rangeTooWide'> {
@@ -59,23 +61,28 @@ export interface ResourcePhasing extends Omit<ResourceLoading, 'periods' | 'rang
 function windowDays(a: ResourceAssignment, measure: ResourceMeasure, cal: WorkingCalendar,
   dd: number | null, ddMinute: number, cutoff: number | null) {
   const [from, to] = a.windows[measure]
-  let start = workDay(from), end = workDay(to)
+  let start = workDay(from), end = workDay(to), firstDayWeight = 1
   if (start == null) return null
   if (end != null && end > start && to && atMidnight(to)) end--
   if (measure === 'actual') {
     // An open actual window runs through the status date. Completed work must have a finish.
     if (end == null && !to && !a.complete && cutoff != null) end = cutoff - 1
     if (end != null && cutoff != null) end = Math.min(end, cutoff - 1)
-  } else if (measure === 'remaining' && dd != null && start <= dd) {
+} else if (measure === 'remaining' && dd != null && start <= dd) {
     const fromMinute = start === dd ? wallMinute(from?.slice(11)) ?? 0 : 0
     const toMinute = end === dd ? wallMinute(to?.slice(11)) ?? DAY_MINUTES : DAY_MINUTES
-    // A restart may be on the data-date day. Count it only if the shift still has working time.
-    start = dd + Number(ddMinute > 0 && !cal.hasWork(dd, Math.max(ddMinute, fromMinute), toMinute))
+    // Forecast on the data-date day uses the shift fraction still available to this assignment...
+    // but a window that already started before the data date keeps its day-level denominator.
+    if (ddMinute > 0 && start === dd && end != null && end > dd) {
+      const full = cal.minutes(dd), left = cal.minutes(dd, Math.max(ddMinute, fromMinute), toMinute)
+      if (full != null && (left ?? 0) > 0) firstDayWeight = (left ?? 0) / full
+      else start++
+    }
   }
-  return end != null && end >= start ? { start, end } : null
+  return end != null && end >= start ? { start, end, firstDayWeight } : null
 }
 
-/** Spread known quantities evenly over working days, with no rounding before aggregation.
+/** Spread quantities over activity workdays, including a partial forecast day at the data date.
  * Unknown windows stay in the catalogue totals and are disclosed separately from the plot. */
 export function phaseResourceLoading(
   assignments: ResourceAssignment[], calendars: CalendarInfo[], dataDate: string | null,
@@ -111,7 +118,7 @@ export function phaseResourceLoading(
       result.unphased[key].quantity += qty
       continue
     }
-    result.spreads.push({ id: a.resource.id, key, qty, calendar: cal, days, ...window })
+    result.spreads.push({ id: a.resource.id, key, qty, calendar: cal, days, totalWeight: days - 1 + window.firstDayWeight, ...window })
     result.earliest = Math.min(result.earliest, window.start)
     result.latest = Math.max(result.latest, window.end)
     if (key === 'planned') result.hasPlanned = true
@@ -139,8 +146,9 @@ export function bucketResourceLoading(phasing: ResourcePhasing, grain: Grain): R
       const p = byStart.get(start)!
       const n = s.calendar.count(Math.max(p.start, s.start), Math.min(p.end - 1, s.end))
       if (!n) continue
+      const weight = elapsed === 0 ? n - 1 + s.firstDayWeight : n
       elapsed += n
-      const qty = elapsed === s.days ? s.qty - applied : s.qty * (n / s.days)
+      const qty = elapsed === s.days ? s.qty - applied : s.qty * (weight / s.totalWeight)
       applied += qty
       if (s.key === 'remaining') p.remaining.set(s.id, (p.remaining.get(s.id) ?? 0) + qty)
       else p[s.key] += qty
@@ -162,11 +170,12 @@ export function dailyRemainingDemand(phasing: ResourcePhasing, limit = 2_000_000
   if (spreads.reduce((n, s) => n + s.end - s.start + 1, 0) > limit) return null
   const daily = new Map<number, Map<string, number>>()
   for (const s of spreads) {
-    const each = s.qty / s.days
+    const each = s.qty / s.totalWeight
     let elapsed = 0, applied = 0
     for (let day = s.start; day <= s.end; day++) {
       if (!s.calendar.workingDay(day)) continue
-      const qty = ++elapsed === s.days ? s.qty - applied : each
+      const weight = elapsed === 0 ? s.firstDayWeight : 1
+      const qty = ++elapsed === s.days ? s.qty - applied : each * weight
       applied += qty
       let row = daily.get(day)
       if (!row) daily.set(day, row = new Map())

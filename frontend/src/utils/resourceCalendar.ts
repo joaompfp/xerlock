@@ -47,17 +47,18 @@ function readShifts(periods: WorkPeriod[]): Interval[] | null {
 }
 
 export function workingCalendar(calendar: CalendarInfo) {
-  const week = Array.from({ length: 7 }, (_, i) => readShifts(calendar.weekdays[String(i + 1)] ?? []))
-  const pattern = week.map(day => Number(!!day?.length))
+  const dayPattern = (periods: WorkPeriod[]) => ({ working: periods.length > 0, shifts: readShifts(periods) })
+  const week = Array.from({ length: 7 }, (_, i) => dayPattern(calendar.weekdays[String(i + 1)] ?? []))
+  const pattern = week.map(day => Number(day.working))
   const perWeek = pattern.reduce((a, b) => a + b, 0)
-  const exceptions = new Map<number, Interval[] | null>()
+  const exceptions = new Map<number, ReturnType<typeof dayPattern>>()
   for (const e of calendar.exceptions) {
     const day = workDay(e.date)
-    if (day != null) exceptions.set(day, readShifts(e.periods))
+    if (day != null) exceptions.set(day, dayPattern(e.periods))
   }
   const days = [...exceptions.keys()].sort((a, b) => a - b)
   const prefix = [0]
-  for (const d of days) prefix.push(prefix.at(-1)! + Number(!!exceptions.get(d)?.length) - pattern[weekday(d)])
+  for (const d of days) prefix.push(prefix.at(-1)! + Number(exceptions.get(d)!.working) - pattern[weekday(d)])
   function correctionsBefore(day: number): number {
     let lo = 0, hi = days.length
     while (lo < hi) {
@@ -67,13 +68,13 @@ export function workingCalendar(calendar: CalendarInfo) {
     }
     return prefix[lo]
   }
-  const shifts = (day: number): Interval[] | null => exceptions.has(day) ? exceptions.get(day)! : week[weekday(day)]
+  const get = (day: number) => exceptions.get(day) ?? week[weekday(day)]
   return {
     name: calendar.clndr_name,
     // The parser also returns an empty pattern for a missing blob. It cannot certify closure by itself.
-    hasWorkingTime: perWeek > 0 || [...exceptions.values()].some(day => !!day?.length),
-    shifts,
-    workingDay: (day: number) => Boolean(shifts(day)?.length),
+    hasWorkingTime: perWeek > 0 || [...exceptions.values()].some(day => day.working),
+    shifts: (day: number) => get(day).shifts,
+    workingDay: (day: number) => get(day).working,
     count(start: number, end: number): number {
       if (end < start) return 0
       const span = end - start + 1
@@ -81,8 +82,8 @@ export function workingCalendar(calendar: CalendarInfo) {
       for (let i = 0; i < span % 7; i++) count += pattern[weekday(start + i)]
       return count + correctionsBefore(end + 1) - correctionsBefore(start)
     },
-    hasWork(day: number, from: number, to: number): boolean {
-      return shifts(day)?.some(([start, finish]) => Math.max(start, from) < Math.min(finish, to)) ?? false
+    minutes(day: number, from = 0, to = DAY_MINUTES): number | null {
+      return get(day).shifts?.reduce((sum, [start, finish]) => sum + Math.max(0, Math.min(finish, to) - Math.max(start, from)), 0) ?? null
     },
   }
 }

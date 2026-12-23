@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { CalendarInfo } from '../types/schedule'
 import { workDay } from './resourceCalendar'
 import { evaluateCapacity } from './resourceCapacity'
-import type { Resource } from './resources'
+import type { Resource, ResourceAssignment } from './resources'
+import { dailyRemainingDemand, phaseResourceLoading } from './resourceLoading'
 
 const monday = workDay('2026-04-06')!
 const limits = new Map([
@@ -30,6 +31,38 @@ describe('capacity screening', () => {
     expect(result.breaches).toHaveLength(2)
     expect(result.breaches.find(b => b.day === monday)).toMatchObject({ demand: 36, capacity: 32, excess: 4 })
     expect(result.unknown.map(r => r.id)).toEqual(['b', 'c'])
+  })
+
+  it('keeps an equipment resource assessed when the People view filters charts', () => {
+    const plant: Resource = { ...resources[0], id: 'plant', code: 'PLANT', name: 'Plant', type: 'Equipment' }
+    const result = evaluateCapacity(new Map([[monday, new Map([['plant', 10]])]]), [plant],
+      new Map([['plant', { calendarId: 'res', limits: [] }]]), calendars, new Map(), 'week').get(monday)!
+    expect(result).toMatchObject({ daysOver: 0, assessedDays: 0 })
+    expect(result.unknown.map(r => r.id)).toEqual(['plant'])
+  })
+
+  it('phases demand and capacity over the same partial data-date shift', () => {
+    const dataDate = '2026-04-06 15:00'
+    const forecast: ResourceAssignment = {
+      resource: resources[0], calendarId: 'res', complete: false,
+      quantities: { planned: null, actual: null, remaining: 30 },
+      windows: { planned: [null, null], actual: [null, null], remaining: ['2026-04-06 08:00', '2026-04-08 12:00'] },
+    }
+    const day = dailyRemainingDemand(phaseResourceLoading([forecast], calendars, dataDate))!
+    // Half of Monday's shift remains for this pool and closes the window on it.
+    expect(day.get(monday)?.get('a')).toBe(6)
+    expect(day.has(monday + 1)).toBe(false)
+    const datedLimits = new Map([['a', { calendarId: 'res', limits: [
+      { effective: '2026-01-01', maximum: 3 }, { effective: '2026-04-08', maximum: 6 },
+    ] }]])
+    const result = evaluateCapacity(day, resources, datedLimits, calendars, new Map(), 'week', dataDate).get(monday)!
+    expect(result).toMatchObject({ daysOver: 0, assessedDays: 2 })
+  })
+
+  it('only credits the shifts still available after the data-date time', () => {
+    const todaysRemaining = new Map([[monday, new Map([['a', 9]])]])
+    const result = evaluateCapacity(todaysRemaining, resources, limits, calendars, new Map(), 'week', '2026-04-06 16:00').get(monday)!
+    expect(result.worst).toMatchObject({ day: monday, demand: 9, capacity: 5, excess: 4 })
   })
 
   it('uses the override rate on the resource calendar and keeps an explicit zero limit', () => {

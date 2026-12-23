@@ -16,7 +16,18 @@ try {
   await page.route('**/*', route => {
     const req = route.request()
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method())) {
-      if (new URL(req.url()).origin === new URL(base).origin || req.postData()?.includes('RESOURCE-DEMO')) uploads.push(req.url())
+      const url = new URL(req.url()), body = req.postData() ?? ''
+      const sameOrigin = url.origin === new URL(base).origin
+      const scheduleData = /RESOURCE-DEMO|TASKRSRC|sample-resources\.xer|Electrical crew/i.test(body)
+      // Only the hosted Cloudflare edge adds this beacon. Keep matching any schedule data as a write.
+      let rum = false
+      if (sameOrigin && url.pathname === '/cdn-cgi/rum' && req.method() === 'POST' && !scheduleData) {
+        try {
+          const payload = JSON.parse(body)
+          rum = typeof payload.eventType === 'number' && typeof payload.siteToken === 'string'
+        } catch { /* an unrecognised write fails below */ }
+      }
+      if ((sameOrigin && !rum) || scheduleData) uploads.push(req.url())
       return route.fulfill({ status: 204 })
     }
     return route.continue()
@@ -46,7 +57,40 @@ try {
   assert.match(await inventory.getByRole('row', { name: /Back-up crew/ }).innerText(), /Unassigned/)
   assert.match(await inventory.getByRole('row', { name: /Pipe stock/ }).innerText(), /500/)
   assert.match(await main.locator('.resource-curve-values').innerText(), /Planned.*134 h.*Actual.*14 h/s)
+  const people = main.getByRole('button', { name: 'People', exact: true })
+  const hours = main.getByRole('button', { name: 'Hours', exact: true })
+  const capacityReadout = main.getByRole('region', { name: 'Daily capacity for inspected period' })
+  await people.press('Enter')
+  assert.match(await peak.innerText(), /Apr 2026.*0\.49 people/s)
+  assert.match(await main.getByText(/^Peak day /).innerText(), /2\.58 people/)
+  assert.match(await main.locator('.resource-curve-values').innerText(), /16\.75 person-days.*1\.75 person-days/s)
+  const selector = main.getByRole('combobox', { name: 'Resource', exact: true })
+  assert.deepEqual(await selector.getByRole('option').allTextContents(), ['All labour resources', 'CIVIL: Civil crew', 'ELEC: Electrical crew', 'SPARE: Back-up crew'])
+  assert.match(await capacityReadout.innerText(), /03-Apr-26.*14 h above capacity/s)
+  assert.match(await capacityReadout.innerText(), /Capacity unknown on one or more days: CIVIL/)
+  assert.ok(await main.locator('svg .load-breach').count() > 0)
+  const shift = main.getByRole('spinbutton', { name: 'Hours per person per day', exact: true })
+  assert.equal(await shift.inputValue(), '8')
+  const defaultCapacity = await capacityReadout.innerText()
+  await shift.fill('10')
+  await shift.press('Tab')
+  assert.match(await peak.innerText(), /0\.39 people/)
+  assert.match(await main.getByText(/^Peak day /).innerText(), /2\.07 people/)
+  assert.match(await main.locator('.resource-curve-values').innerText(), /13\.4 person-days.*1\.4 person-days/s)
+  assert.equal(await capacityReadout.innerText(), defaultCapacity, 'changing display hours leaves the capacity report unchanged')
   if (shots) await page.screenshot({ path: `${shots}/resources-desktop.png` })
+  await main.getByText('Configure capacity', { exact: true }).click()
+  await main.getByRole('combobox', { name: 'Capacity resource', exact: true }).selectOption({ label: 'ELEC: Electrical crew' })
+  const max = main.getByRole('spinbutton', { name: 'Manual Max Units / Time', exact: true })
+  await max.fill('1')
+  await max.press('Tab')
+  assert.match(await capacityReadout.innerText(), /5 days over capacity/)
+  await max.fill('')
+  await max.press('Tab')
+  assert.equal(await capacityReadout.innerText(), defaultCapacity, 'clearing a manual limit restores the XER limit')
+  await main.getByText('Configure capacity', { exact: true }).click()
+  await hours.click()
+  assert.match(await main.locator('.resource-curve-values').innerText(), /Planned.*134 h.*Actual.*14 h/s)
   await main.getByRole('button', { name: 'Weekly', exact: true }).press('Enter')
   assert.match(await peak.innerText(), /30-Mar-26.*69\.33 h/s)
   const inspect = main.getByRole('combobox', { name: 'Inspect period', exact: true })
@@ -59,6 +103,7 @@ try {
   await main.getByText('No remaining load in this selection.', { exact: true }).waitFor()
   await main.getByRole('combobox', { name: 'Resource', exact: true }).selectOption({ label: 'All hourly resources' })
   await main.getByRole('button', { name: 'Monthly', exact: true }).click()
+  await people.click()
 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
   await page.addScriptTag({ content: axe })
@@ -97,7 +142,7 @@ try {
 
   assert.deepEqual(errors, [], 'browser errors')
   assert.deepEqual(uploads, [], 'no upload or same-origin write')
-  console.log(`Resources: empty state, demo, plots, periods, units, responsive layout, axe and assignment dock passed at ${base}`)
+  console.log(`Resources: empty state, demo, plots, periods, people, capacity, responsive layout, axe and assignment dock passed at ${base}`)
 } finally {
   await browser.close()
 }

@@ -91,10 +91,17 @@ describe('XER resource inventory', () => {
     const data = schedule()
     data.raw_tables.RSRC = table('rsrc_id rsrc_short_name rsrc_type unit_id',
       ['7', 'CREW', 'RT_Labor', '20'], ['8', 'PLANT', 'RT_Equip', ''], ['9', 'ODD', 'RT_Labor', '15'])
-    data.raw_tables.UMEASURE = table('unit_id unit_abbrev', ['15', 'm'], ['20', 'hrs'])
+    data.raw_tables.UMEASURE = table('unit_id unit_abbrev', ['15', 'm'], ['20', 'Man-hours'])
     const model = readResources(data)
     expect(model.resources.filter(r => isLabour(r.resource)).map(r => r.resource.id)).toEqual(['7'])
     expect(model.resources.find(r => r.resource.id === '9')?.resource).toMatchObject({ unit: 'm', hourly: false })
+  })
+
+  it('retains the type-based hour default when an optional unit definition is not exported', () => {
+    const data = schedule()
+    data.raw_tables.RSRC = table('rsrc_id rsrc_short_name rsrc_type unit_id', ['7', 'CREW', 'RT_Labor', '9999'])
+    const r = readResources(data).resources.find(r => r.resource.id === '7')?.resource
+    expect(r).toMatchObject({ hourly: true, unit: 'h' })
   })
 
   it('keeps role-only assignments and assignments whose resource row was not exported', () => {

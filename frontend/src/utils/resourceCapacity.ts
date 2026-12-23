@@ -9,6 +9,7 @@ export interface CapacityBreach {
   demand: number
   capacity: number
   excess: number
+  window: { from: number; to: number }
   source: 'XER' | 'Manual'
 }
 
@@ -44,18 +45,18 @@ function limitIndex(limits: Limit[], minute: number): number {
   return low - 1
 }
 
-function capacityHours(day: number, calendar: WorkingCalendar, limits: Limit[], override: number | undefined): number | null {
+function capacityHours(day: number, calendar: WorkingCalendar, limits: Limit[], override: number | undefined, earliestMinute: number): number | null {
   if (!calendar.hasWorkingTime || (override == null && !limits.length)) return null
   const shifts = calendar.shifts(day)
   if (!shifts) return null
-  if (override != null) return shifts.reduce((sum, [from, to]) => sum + (to - from) * override / 60, 0)
+  if (override != null) return shifts.reduce((sum, [from, to]) => sum + Math.max(0, to - Math.max(from, earliestMinute)) * override / 60, 0)
 
   const base = day * DAY_MINUTES
   let available = 0
   for (const [from, to] of shifts) {
-    let cursor = base + from
-    const finish = base + to
+    let cursor = base + Math.max(from, earliestMinute)
     let i = limitIndex(limits, cursor)
+    const finish = base + to
     while (cursor < finish) {
       const limit = limits[i]?.maximum
       if (limit == null) return null
@@ -71,8 +72,10 @@ function capacityHours(day: number, calendar: WorkingCalendar, limits: Limit[], 
 /** Compare remaining hours with capacity before applying any display units. Count days, not pool-day pairs. */
 export function evaluateCapacity(
   daily: Map<number, Map<string, number>>, resources: Resource[], definitions: Map<string, ResourceCapacityDefinition>,
-  calendars: CalendarInfo[], overrides: ReadonlyMap<string, number>, grain: Grain,
+  calendars: CalendarInfo[], overrides: ReadonlyMap<string, number>, grain: Grain, dataDate: string | null = null,
 ): Map<number, PeriodCapacity> {
+  const dataDay = workDay(dataDate)
+  const dataMinute = wallMinute(dataDate?.slice(11)) ?? 0
   const supported = new Map(resources.filter(r => r.hourly).map(r => [r.id, r]))
   const work = new Map(calendars.map(c => [c.clndr_id, workingCalendar(c)]))
   const resolved = new Map<string, { calendar: WorkingCalendar | undefined; limits: Limit[]; override: number | undefined }>()
@@ -92,7 +95,7 @@ export function evaluateCapacity(
       if (!(demand > 0)) continue
       const resource = supported.get(id), model = resolved.get(id)
       if (!resource || !model) continue
-      const capacity = model.calendar ? capacityHours(day, model.calendar, model.limits, model.override) : null
+      const capacity = model.calendar ? capacityHours(day, model.calendar, model.limits, model.override, day === dataDay ? dataMinute : 0) : null
       if (capacity == null) {
         period.unknownIds.add(id)
         continue
@@ -101,7 +104,8 @@ export function evaluateCapacity(
       const excess = demand - capacity
       if (excess <= Math.max(1e-8, Math.abs(capacity) * Number.EPSILON * 16)) continue
       exceeds = true
-      const breach: CapacityBreach = { day, resource, demand, capacity, excess, source: model.override != null ? 'Manual' : 'XER' }
+      const breach: CapacityBreach = { day, resource, demand, capacity, excess, window: { from: 0, to: DAY_MINUTES },
+        source: model.override != null ? 'Manual' : 'XER' }
       period.breaches.push(breach)
     }
     period.assessedDays += Number(assessed)

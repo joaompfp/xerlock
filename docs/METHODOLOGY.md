@@ -471,16 +471,31 @@ resource ID. Planned is `target_qty`; actual is `act_reg_qty` plus `act_ot_qty`;
 unit where exported. Zero-quantity assignments remain visible. Missing quantities, or quantities
 without a usable working window, are not treated as load.
 
-- **Histogram:** remaining quantity divided evenly over the assignment's remaining working days.
+- **Histogram:** remaining quantity divided over the assignment's remaining working days in
+  proportion to their available calendar time. A forecast restarting mid-shift on the data
+  date shares that first day with the elapsed part of the shift.
   The dates are `restart_date` and `reend_date`, falling back to the activity's remaining dates,
   then its stored early dates. The spread starts no earlier than the data date and excludes
   completed work. Work can restart on the data-date day if working time remains in its window.
   The activity's calendar governs working days, including holidays and overrides.
   Months start on day one and weeks on Monday. Select a period to read the stack by resource.
+  - **People:** the labour-only histogram divides each period's hours by the working days on
+    the named reporting calendar and the chosen hours per person per day (8 by default). Work
+    falling outside the reporting calendar stays in the numerator, so totals still reconcile;
+    the denominator is common to the whole stack. The inspector also shows the largest daily
+    crew for the displayed pools on one activity day. A period with no reporting workdays
+    can still be inspected in Hours.
+  - **Daily capacity:** sums remaining demand on each activity's calendar and compares it with
+    the resource calendar's working hours at the effective `RSRCRATE.max_qty_per_hr` rate.
+    On the data-date day it uses working time after the data-date time. A day with work booked on an exported resource holiday can breach zero capacity. Unknown
+    limits or calendars stay unassessed. A manual Max Units / Time override uses the same
+    resource calendar. Flags stay in hours when chart units or the display shift length change.
 - **S-curve:** cumulative planned and recorded actual quantities. Planned uses the target dates
   in the export, falling back to the activity's target dates. Actual uses assignment or activity
   actual dates, ending at the reported finish or at the data date for ongoing work; actual never
   extends past the data-date day where one is present. Both use the same working-day spread.
+  The People setting shows cumulative person-days by dividing labour hours by the chosen hours
+  per person per day. The S-curve remains cumulative and shows effort rather than crew size.
 
 The curves estimate when the file's quantities fall. They do not reconstruct P6's time-distributed
 actuals, custom curves or resource levelling. The default stack combines hourly assignments only.
