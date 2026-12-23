@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RawTable, Schedule } from '../types/schedule'
 import { makeActivity, makeProject } from '../testing/factories'
-import { readResources } from './resources'
+import { isLabour, readResources } from './resources'
 
 function table(fields: string, ...rows: string[][]): RawTable {
   return { fields: fields.split(' '), rows, row_count: rows.length, truncated: false }
@@ -69,6 +69,32 @@ describe('XER resource inventory', () => {
     const model = readResources(data)
     expect(model.invalidQuantities).toBe(2)
     expect(model.resources.find(r => r.resource.id === '7')?.total.remaining).toBeNull()
+  })
+
+  it('keeps the activity reporting calendar and dated resource capacity separate', () => {
+    const data = schedule()
+    data.raw_tables.RSRC = table('rsrc_id rsrc_short_name rsrc_type clndr_id def_qty_per_hr',
+      ['7', 'CREW', 'RT_Labor', '45', '99'], ['8', 'PLANT', 'RT_Equip', '45', '10'])
+    data.raw_tables.RSRCRATE = table('rsrc_id start_date max_qty_per_hr shift_period_id',
+      ['7', '2026-03-06', '0', ''], ['7', '2026-03-01 13:30', '32', ''],
+      ['7', '2026-03-09', '64', '77'], ['7', '2026-03-12', '', ''])
+    const model = readResources(data)
+    expect(model.projectCalendarId).toBe('22')
+    expect(model.capacity.get('7')).toEqual({ calendarId: '45', limits: [
+      { effective: '2026-03-01 13:30', maximum: 32 }, { effective: '2026-03-06', maximum: 0 },
+      { effective: '2026-03-09', maximum: null }, { effective: '2026-03-12', maximum: null },
+    ] })
+    expect(model.capacity.get('8')).toEqual({ calendarId: '45', limits: [] })
+  })
+
+  it('does not count equipment or an explicitly non-hour resource as people', () => {
+    const data = schedule()
+    data.raw_tables.RSRC = table('rsrc_id rsrc_short_name rsrc_type unit_id',
+      ['7', 'CREW', 'RT_Labor', '20'], ['8', 'PLANT', 'RT_Equip', ''], ['9', 'ODD', 'RT_Labor', '15'])
+    data.raw_tables.UMEASURE = table('unit_id unit_abbrev', ['15', 'm'], ['20', 'hrs'])
+    const model = readResources(data)
+    expect(model.resources.filter(r => isLabour(r.resource)).map(r => r.resource.id)).toEqual(['7'])
+    expect(model.resources.find(r => r.resource.id === '9')?.resource).toMatchObject({ unit: 'm', hourly: false })
   })
 
   it('keeps role-only assignments and assignments whose resource row was not exported', () => {

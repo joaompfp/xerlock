@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarInfo } from '../types/schedule'
-import { workDay, workDayLabel, resourceLoading, cumulativeResourcePoints } from './resourceLoading'
+import { workDay, workDayLabel, resourceLoading, cumulativeResourcePoints, phaseResourceLoading, dailyRemainingDemand } from './resourceLoading'
 import type { ResourceAssignment } from './resources'
 
 const shift = [{ start: '08:00', finish: '16:00' }]
@@ -48,6 +48,26 @@ describe('linear resource loading', () => {
     expect(curve.planned.at(-1)?.value).toBe(84)
     expect(curve.actual.at(-1)).toEqual({ day: workDay('2026-04-01'), value: 14 })
     expect(result.unphased.actual.count).toBe(0)
+  })
+
+  it('uses the same working dates and data-date cutoff in daily demand as in the bars', () => {
+    const phased = phaseResourceLoading([assignment()], [calendar], '2026-03-31 16:00')
+    const daily = dailyRemainingDemand(phased)
+    expect([...daily!].map(([day, byResource]) => [iso(day), byResource.get('m')])).toEqual([
+      ['2026-04-01', 14], ['2026-04-02', 14], ['2026-04-03', 14], ['2026-04-04', 14], ['2026-04-06', 14],
+    ])
+    expect(dailyRemainingDemand(phased, 5)).toBeNull()
+  })
+
+  it('sums overlapping assignments to the same pool without losing anything across calendars', () => {
+    const additionalCalendar = { ...calendar, clndr_id: 'p2', exceptions: [{ date: '2026-04-02', periods: [] }] }
+    const a = assignment({ calendarId: 'p2', quantities: { planned: null, actual: null, remaining: 12 }, windows: {
+      planned: [null, null], actual: [null, null], remaining: ['2026-04-01', '2026-04-03'],
+    } })
+    const daily = dailyRemainingDemand(phaseResourceLoading([assignment(), a], [calendar, additionalCalendar], '2026-03-31 16:00'))!
+    expect(daily.get(workDay('2026-04-01')!)?.get('m')).toBe(20)
+    expect(daily.get(workDay('2026-04-02')!)?.get('m')).toBe(14)
+    expect([...daily.values()].reduce((sum, day) => sum + day.get('m')!, 0)).toBe(82)
   })
 
   it('excludes the following day when an assignment finishes at midnight', () => {

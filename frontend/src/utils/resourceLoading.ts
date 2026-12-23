@@ -1,8 +1,9 @@
 import type { CalendarInfo } from '../types/schedule'
 import { MEASURES, type ResourceAssignment, type ResourceMeasure } from './resources'
+import { DAY_MS, DAY_MINUTES, workDay, weekday, wallMinute, workingCalendar, type WorkingCalendar } from './resourceCalendar'
+export { workDay, workDayLabel } from './resourceCalendar'
 
 export type Grain = 'month' | 'week'
-const DAY = 86_400_000
 // Like Progress, allow up to 600 months (about 2,610 weeks) without silently clipping.
 const MAX_PERIODS: Record<Grain, number> = { month: 600, week: 2610 }
 
@@ -24,87 +25,38 @@ export interface ResourceLoading {
   rangeTooWide: boolean
 }
 
-// P6 dates name civil days on the schedule, not instants in the browser's timezone.
-// Using UTC ordinals for day arithmetic prevents DST from changing the bucket or the workday.
-export function workDay(value: string | null | undefined): number | null {
-  const text = value?.trim().slice(0, 10)
-  if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null
-  const n = Date.parse(text + 'T00:00:00Z') / DAY
-  return Number.isFinite(n) && workDayLabel(n) === text ? n : null
-}
-
-export function workDayLabel(day: number): string {
-  return new Date(day * DAY).toISOString().slice(0, 10)
-}
-
-const utcDate = (day: number) => new Date(day * DAY)
-const weekday = (day: number) => ((day + 4) % 7 + 7) % 7 // the epoch is a Thursday
 const atMidnight = (s: string) => /[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d\d:\d\d)?$/.test(s)
 
-const DAY_MINUTES = 24 * 60
-function wallMinute(value: string | null | undefined): number | null {
-  const match = /^(\d{2}):(\d{2})(?::(\d{2}))?/.exec(value ?? '')
-  if (!match) return null
-  const [, h, m, s] = match
-  const hour = Number(h), minute = Number(m), second = Number(s ?? 0)
-  if (minute >= 60 || second >= 60 || hour > 24 || (hour === 24 && (minute || second))) return null
-  return hour * 60 + minute + second / 60
-}
-
-function periodStart(day: number, grain: Grain): number {
+export function periodStart(day: number, grain: Grain): number {
   if (grain === 'week') return day - (weekday(day) + 6) % 7
-  const date = utcDate(day)
+  const date = new Date(day * DAY_MS)
   return day - date.getUTCDate() + 1
 }
 
 function nextPeriod(day: number, grain: Grain): number {
   if (grain === 'week') return day + 7
-  const date = utcDate(day)
+  const date = new Date(day * DAY_MS)
   date.setUTCMonth(date.getUTCMonth() + 1)
-  return date.getTime() / DAY
+  return date.getTime() / DAY_MS
 }
 
-type WorkCount = (start: number, end: number) => number
-function workingCalendar(calendar: CalendarInfo) {
-  const pattern = Array.from({ length: 7 }, (_, i) => Number(!!calendar.weekdays[String(i + 1)]?.length))
-  const perWeek = pattern.reduce((a, b) => a + b, 0)
-  const exceptions = new Map<number, CalendarInfo['exceptions'][number]['periods']>()
-  for (const e of calendar.exceptions) {
-    const day = workDay(e.date)
-    if (day != null) exceptions.set(day, e.periods)
-  }
-  const days = [...exceptions.keys()].sort((a, b) => a - b)
-  const prefix = [0]
-  for (const d of days) prefix.push(prefix.at(-1)! + Number(!!exceptions.get(d)?.length) - pattern[weekday(d)])
-  function correctionsBefore(day: number): number {
-    let lo = 0, hi = days.length
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1
-      if (days[mid] < day) lo = mid + 1
-      else hi = mid
-    }
-    return prefix[lo]
-  }
-  return {
-    count(start: number, end: number): number {
-      if (end < start) return 0
-      const span = end - start + 1
-      let count = Math.floor(span / 7) * perWeek
-      for (let i = 0; i < span % 7; i++) count += pattern[weekday(start + i)]
-      return count + correctionsBefore(end + 1) - correctionsBefore(start)
-    },
-    hasWork(day: number, from: number, to: number): boolean {
-      const periods = exceptions.get(day) ?? calendar.weekdays[String(weekday(day) + 1)] ?? []
-      return periods.some(p => {
-        const start = wallMinute(p.start), finish = wallMinute(p.finish)
-        if (start == null || finish == null) return false
-        return Math.max(start, from) < Math.min(finish === 0 ? DAY_MINUTES : finish, to)
-      })
-    },
-  }
+interface ResourceSpread {
+  id: string
+  key: ResourceMeasure
+  qty: number
+  start: number
+  end: number
+  calendar: WorkingCalendar
+  days: number
 }
 
-function windowDays(a: ResourceAssignment, measure: ResourceMeasure, cal: ReturnType<typeof workingCalendar>,
+export interface ResourcePhasing extends Omit<ResourceLoading, 'periods' | 'rangeTooWide'> {
+  earliest: number
+  latest: number
+  spreads: ResourceSpread[]
+}
+
+function windowDays(a: ResourceAssignment, measure: ResourceMeasure, cal: WorkingCalendar,
   dd: number | null, ddMinute: number, cutoff: number | null) {
   const [from, to] = a.windows[measure]
   let start = workDay(from), end = workDay(to)
@@ -125,21 +77,20 @@ function windowDays(a: ResourceAssignment, measure: ResourceMeasure, cal: Return
 
 /** Spread known quantities evenly over working days, with no rounding before aggregation.
  * Unknown windows stay in the catalogue totals and are disclosed separately from the plot. */
-export function resourceLoading(
-  assignments: ResourceAssignment[], calendars: CalendarInfo[], dataDate: string | null, grain: Grain,
-): ResourceLoading {
+export function phaseResourceLoading(
+  assignments: ResourceAssignment[], calendars: CalendarInfo[], dataDate: string | null,
+): ResourcePhasing {
   const dataDay = workDay(dataDate)
   const dataMinute = wallMinute(dataDate?.slice(11)) ?? 0
   // An export can stamp the data date at midnight yet record actuals on that day.
   const cutoff = dataDay == null ? null : dataDay + 1
-  const result: ResourceLoading = {
-    periods: [], dataDay, actualThrough: null, hasPlanned: false, rangeTooWide: false,
+  const result: ResourcePhasing = {
+    spreads: [], earliest: Infinity, latest: -Infinity, dataDay, actualThrough: null, hasPlanned: false,
     completedRemaining: { count: 0, quantity: 0 },
     unphased: { planned: { count: 0, quantity: 0 }, actual: { count: 0, quantity: 0 }, remaining: { count: 0, quantity: 0 } },
   }
   const work = new Map(calendars.map(c => [c.clndr_id, workingCalendar(c)]))
-  const spreads: { id: string; key: ResourceMeasure; qty: number; start: number; end: number; workDays: WorkCount; days: number }[] = []
-  let earliest = Infinity, latest = -Infinity, lastActual = -Infinity, actualZero = false
+  let lastActual = -Infinity, actualZero = false
   for (const a of assignments) for (const key of MEASURES) {
     const qty = a.quantities[key]
     if (qty == null) continue
@@ -160,16 +111,23 @@ export function resourceLoading(
       result.unphased[key].quantity += qty
       continue
     }
-    spreads.push({ id: a.resource.id, key, qty, workDays: cal.count, days, ...window })
-    earliest = Math.min(earliest, window.start)
-    latest = Math.max(latest, window.end)
+    result.spreads.push({ id: a.resource.id, key, qty, calendar: cal, days, ...window })
+    result.earliest = Math.min(result.earliest, window.start)
+    result.latest = Math.max(result.latest, window.end)
     if (key === 'planned') result.hasPlanned = true
     if (key === 'actual') lastActual = Math.max(lastActual, window.end)
   }
-  if (!spreads.length) return result
+  if (!result.spreads.length) return result
   if (Number.isFinite(lastActual)) result.actualThrough = cutoff ?? lastActual + 1
   else if (actualZero && !result.unphased.actual.count) result.actualThrough = cutoff
 
+  return result
+}
+
+export function bucketResourceLoading(phasing: ResourcePhasing, grain: Grain): ResourceLoading {
+  const { earliest, latest, spreads, ...stats } = phasing
+  const result = { ...stats, periods: [] as ResourcePeriod[], rangeTooWide: false }
+  if (!spreads.length) return result
   const byStart = new Map<number, ResourcePeriod>()
   for (let start = periodStart(earliest, grain); start <= latest; start = nextPeriod(start, grain)) {
     if (byStart.size === MAX_PERIODS[grain]) { result.rangeTooWide = true; return result }
@@ -179,7 +137,7 @@ export function resourceLoading(
     let applied = 0, elapsed = 0
     for (let start = periodStart(s.start, grain); start <= s.end; start = nextPeriod(start, grain)) {
       const p = byStart.get(start)!
-      const n = s.workDays(Math.max(p.start, s.start), Math.min(p.end - 1, s.end))
+      const n = s.calendar.count(Math.max(p.start, s.start), Math.min(p.end - 1, s.end))
       if (!n) continue
       elapsed += n
       const qty = elapsed === s.days ? s.qty - applied : s.qty * (n / s.days)
@@ -190,6 +148,32 @@ export function resourceLoading(
   }
   result.periods = [...byStart.values()]
   return result
+}
+
+export function resourceLoading(
+  assignments: ResourceAssignment[], calendars: CalendarInfo[], dataDate: string | null, grain: Grain,
+): ResourceLoading {
+  return bucketResourceLoading(phaseResourceLoading(assignments, calendars, dataDate), grain)
+}
+
+/** Daily forecast, from the same phasing as the period totals. Null means the selection is too large to inspect daily. */
+export function dailyRemainingDemand(phasing: ResourcePhasing, limit = 2_000_000): Map<number, Map<string, number>> | null {
+  const spreads = phasing.spreads.filter(s => s.key === 'remaining')
+  if (spreads.reduce((n, s) => n + s.end - s.start + 1, 0) > limit) return null
+  const daily = new Map<number, Map<string, number>>()
+  for (const s of spreads) {
+    const each = s.qty / s.days
+    let elapsed = 0, applied = 0
+    for (let day = s.start; day <= s.end; day++) {
+      if (!s.calendar.workingDay(day)) continue
+      const qty = ++elapsed === s.days ? s.qty - applied : each
+      applied += qty
+      let row = daily.get(day)
+      if (!row) daily.set(day, row = new Map())
+      row.set(s.id, (row.get(s.id) ?? 0) + qty)
+    }
+  }
+  return daily
 }
 
 export interface ResourcePoint { day: number; value: number }

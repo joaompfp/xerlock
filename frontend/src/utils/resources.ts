@@ -32,7 +32,13 @@ export interface ResourceSummary {
   status: 'Unassigned' | 'Assigned, no load' | 'Quantities unavailable' | 'Loaded'
 }
 
+export interface ResourceLimit { effective: string; maximum: number | null }
+export interface ResourceCapacityDefinition { calendarId: string; limits: ResourceLimit[] }
+
 export interface ResourceData {
+  projectCalendarId: string
+  capacity: Map<string, ResourceCapacityDefinition>
+  capacityPartial: boolean
   resources: ResourceSummary[]
   byTask: Map<number, ResourceAssignment[]>
   partial: boolean
@@ -48,10 +54,18 @@ function* records(table?: RawTable): Generator<Cell> {
   for (const row of table.rows) yield field => row[cols.get(field) ?? -1]?.trim() ?? ''
 }
 
-function resource(id: string, code: string, name: string, kind: string, unit: string | null): Resource {
-  const types = new Map([['RT_Labor', 'Labour'], ['RT_Equip', 'Equipment'], ['RT_Nonlabor', 'Non-labour'], ['RT_Mat', 'Material']])
-  const hourly = kind === 'RT_Labor' || kind === 'RT_Equip' || kind === 'RT_Nonlabor'
-  return { id, code, name, type: types.get(kind) ?? (kind || 'Unknown'), unit: hourly ? 'h' : unit, hourly }
+const resourceTypes = new Map([['RT_Labor', 'Labour'], ['RT_Equip', 'Equipment'], ['RT_Nonlabor', 'Non-labour'], ['RT_Mat', 'Material']])
+function resource(id: string, code: string, name: string, kind: string, unit: string | null, hasUnit = false): Resource {
+  const timeType = kind === 'RT_Labor' || kind === 'RT_Equip' || kind === 'RT_Nonlabor'
+  const hourly = timeType && (!hasUnit || /^(h|hr|hrs|hours?)$/i.test(unit ?? ''))
+  return { id, code, name, type: resourceTypes.get(kind) ?? (kind || 'Unknown'), unit: hourly ? 'h' : unit, hourly }
+}
+
+export const isLabour = (r: Resource): boolean => r.hourly && r.type === 'Labour'
+
+function xerNumber(value: string): number | null {
+  const n = Number(value)
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) && Math.abs(n) <= Number.MAX_SAFE_INTEGER ? n : null
 }
 
 function summarize(r: Resource, assignments: ResourceAssignment[]): ResourceSummary {
@@ -72,7 +86,8 @@ function summarize(r: Resource, assignments: ResourceAssignment[]): ResourceSumm
  * resources with no work in this project stay visible, with no quantities inferred. */
 export function readResources(data: Schedule & { raw_tables_omitted?: boolean }): ResourceData {
   const result: ResourceData = {
-    resources: [], byTask: new Map(), partial: false, unmatched: 0, invalidQuantities: 0,
+    resources: [], byTask: new Map(), projectCalendarId: '', capacity: new Map(), capacityPartial: false,
+    partial: false, unmatched: 0, invalidQuantities: 0,
     unavailable: data.project.source_format && data.project.source_format !== 'xer' ? 'format'
       : data.raw_tables_omitted ? 'omitted' : null,
   }
@@ -85,14 +100,26 @@ export function readResources(data: Schedule & { raw_tables_omitted?: boolean })
     if (row('proj_id') === proj) { defaultCal = row('clndr_id'); break }
   }
 
+  result.projectCalendarId = defaultCal
+  result.capacityPartial = !!raw.RSRCRATE?.truncated
+
   const units = new Map(Array.from(records(raw.UMEASURE), r => [r('unit_id'), r('unit_abbrev') || r('unit_name')]))
   const catalogue = new Map<string, Resource>()
   for (const r of records(raw.RSRC)) {
     const id = r('rsrc_id')
     if (!id) continue
     const code = r('rsrc_short_name') || id
-    catalogue.set(id, resource(id, code, r('rsrc_name') || code, r('rsrc_type'), units.get(r('unit_id')) || null))
+    catalogue.set(id, resource(id, code, r('rsrc_name') || code, r('rsrc_type'), units.get(r('unit_id')) || null, !!r('unit_id')))
+    result.capacity.set(id, { calendarId: r('clndr_id'), limits: [] })
   }
+  // A truncated rate table could hide an effective change. Keep manual limits available, but don't infer a file basis.
+  if (!result.capacityPartial) for (const row of records(raw.RSRCRATE)) {
+    const definition = result.capacity.get(row('rsrc_id'))
+    if (!definition) continue
+    const n = xerNumber(row('max_qty_per_hr'))
+    definition.limits.push({ effective: row('start_date'), maximum: !row('shift_period_id') && n != null && n >= 0 ? n : null })
+  }
+  for (const definition of result.capacity.values()) definition.limits.sort((a, b) => a.effective.localeCompare(b.effective))
 
   const byResource = new Map<string, ResourceAssignment[]>()
   const activities = new Map(data.activities.map(a => [a.task_id, a]))
@@ -102,10 +129,9 @@ export function readResources(data: Schedule & { raw_tables_omitted?: boolean })
   }
   function quantity(value: string): number | null {
     if (!value) return null
-    const n = Number(value)
-    if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) && Math.abs(n) <= Number.MAX_SAFE_INTEGER) return n
-    result.invalidQuantities++
-    return null
+    const n = xerNumber(value)
+    if (n == null) result.invalidQuantities++
+    return n
   }
   for (const row of records(raw.TASKRSRC)) {
     const project = row('proj_id')
