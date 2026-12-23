@@ -472,8 +472,9 @@ unit where exported. Zero-quantity assignments remain visible. Missing quantitie
 without a usable working window, are not treated as load.
 
 - **Histogram:** remaining quantity divided over the assignment's remaining working days in
-  proportion to their available calendar time. A forecast restarting mid-shift on the data
-  date shares that first day with the elapsed part of the shift.
+  proportion to their available calendar time, counted from the data date. When the data date
+  falls inside a shift, the data-date day shares its load with the shift time still available
+  after it, whether the window spans the data date or restarts on it.
   The dates are `restart_date` and `reend_date`, falling back to the activity's remaining dates,
   then its stored early dates. The spread starts no earlier than the data date and excludes
   completed work. Work can restart on the data-date day if working time remains in its window.

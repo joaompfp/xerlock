@@ -69,16 +69,18 @@ function windowDays(a: ResourceAssignment, measure: ResourceMeasure, cal: Workin
     if (end == null && !to && !a.complete && cutoff != null) end = cutoff - 1
     if (end != null && cutoff != null) end = Math.min(end, cutoff - 1)
 } else if (measure === 'remaining' && dd != null && start <= dd) {
-    const fromMinute = start === dd ? wallMinute(from?.slice(11)) ?? 0 : 0
-    const toMinute = end === dd ? wallMinute(to?.slice(11)) ?? DAY_MINUTES : DAY_MINUTES
-    // Forecast on the data-date day uses the shift fraction still available to this assignment...
-    // but a window that already started before the data date keeps its day-level denominator.
-    if (ddMinute > 0 && start === dd && end != null && end > dd) {
-      const full = cal.minutes(dd), left = cal.minutes(dd, Math.max(ddMinute, fromMinute), toMinute)
-      if (full != null && (left ?? 0) > 0) firstDayWeight = (left ?? 0) / full
-      else start++
-    }
+  // Remaining work cannot precede the data date: the spread starts there, even when the
+  // stored window is stale. A window that ends before the data date then reads as undatable.
+  const fromMinute = start === dd ? wallMinute(from?.slice(11)) ?? 0 : 0
+  const toMinute = end === dd ? wallMinute(to?.slice(11)) ?? DAY_MINUTES : DAY_MINUTES
+  start = dd
+  if (ddMinute > 0 && end != null && end > dd) {
+    // The data-date day shares its load with the shift time still available after the data date.
+    const full = cal.minutes(dd), left = cal.minutes(dd, Math.max(ddMinute, fromMinute), toMinute)
+    if (full != null && (left ?? 0) > 0) firstDayWeight = (left ?? 0) / full
+    else start++
   }
+}
   return end != null && end >= start ? { start, end, firstDayWeight } : null
 }
 

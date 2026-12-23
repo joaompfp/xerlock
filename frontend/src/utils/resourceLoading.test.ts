@@ -22,6 +22,8 @@ function assignment(patch: Partial<ResourceAssignment> = {}): ResourceAssignment
 
 const monthly = (a: ResourceAssignment[], dd = null as string | null) => resourceLoading(a, [calendar], dd, 'month')
 const iso = (day: number) => workDayLabel(day)
+/** Quantities split across dates keep full float precision; comparing two exact literals is brittle. */
+const within = (n: number) => expect.closeTo(n, 6)
 
 describe('linear resource loading', () => {
   it('uses the activity calendar across month boundaries, including a holiday and a working Saturday', () => {
@@ -37,18 +39,27 @@ describe('linear resource loading', () => {
     ])
   })
 
+  it('leaves remaining work scheduled entirely before the data date unphased', () => {
+    const past = assignment({ quantities: { planned: null, actual: null, remaining: 40 },
+      windows: { planned: [null, null], actual: [null, null], remaining: ['2026-03-02', '2026-03-06'] } })
+    const result = monthly([past], '2026-03-31 16:00')
+    expect(result.periods.every(p => p.remaining.size === 0)).toBe(true)
+    expect(result.unphased.remaining).toEqual({ count: 1, quantity: 40 })
+  })
+
   it('puts all recorded actual on or before the data date and all forecast on or after it', () => {
     const result = monthly([assignment()], '2026-03-31 16:00')
-    expect(result.periods.map(p => [p.actual, p.remaining.get('m')])).toEqual([[14, 20], [0, 50]])
-    // A window that predates a mid-shift data date keeps its day-level denominator...
+    expect(result.periods.map(p => [p.actual, p.remaining.get('m')])).toEqual([[14, undefined], [0, 70]])
+    // A window spanning a mid-shift data date spreads remaining work from the data date on,
+    // sharing the data-date day with the shift time still available after it.
     const started = monthly([assignment()], '2026-03-31 12:00')
-    expect(started.periods.map(p => p.remaining.get('m'))).toEqual([70 * 2 / 7, 70 * 5 / 7])
-    // ...while one restarting on the data date shares its first day with the elapsed part of the shift.
+    expect(started.periods.map(p => p.remaining.get('m'))).toEqual([within(70 * 0.5 / 5.5), within(70 - 70 * 0.5 / 5.5)])
+    // A restart after the data-date time keeps even less of that day; one at midnight keeps the whole day.
     const restart = monthly([assignment({ quantities: { planned: null, actual: null, remaining: 70 },
-    windows: { planned: [null, null], actual: [null, null], remaining: ['2026-03-31 08:00', '2026-04-06'] } })], '2026-03-31 12:00')
-    expect(restart.periods.map(p => p.remaining.get('m'))).toEqual([70 * (0.5 / 5.5), 70 * (5 / 5.5)])
+    windows: { planned: [null, null], actual: [null, null], remaining: ['2026-03-31 14:00', '2026-04-06'] } })], '2026-03-31 12:00')
+    expect(restart.periods.map(p => p.remaining.get('m'))).toEqual([within(70 * 0.25 / 5.25), within(70 - 70 * 0.25 / 5.25)])
     const midnight = monthly([assignment()], '2026-03-31 00:00')
-    expect(midnight.periods.map(p => p.remaining.get('m'))).toEqual([70 * 2 / 7, 70 * 5 / 7])
+    expect(midnight.periods.map(p => p.remaining.get('m'))).toEqual([within(70 / 6), within(70 - 70 / 6)])
     const curve = cumulativeResourcePoints(result)
     expect(curve.planned.at(-1)?.value).toBe(84)
     expect(curve.actual.at(-1)).toEqual({ day: workDay('2026-04-01'), value: 14 })
@@ -59,8 +70,7 @@ describe('linear resource loading', () => {
     const phased = phaseResourceLoading([assignment()], [calendar], '2026-03-31 16:00')
     const daily = dailyRemainingDemand(phased)
     expect([...daily!].map(([day, byResource]) => [iso(day), byResource.get('m')])).toEqual([
-      ['2026-03-27', 10], ['2026-03-31', 10], ['2026-04-01', 10], ['2026-04-02', 10], ['2026-04-03', 10],
-      ['2026-04-04', 10], ['2026-04-06', 10],
+      ['2026-04-01', 14], ['2026-04-02', 14], ['2026-04-03', 14], ['2026-04-04', 14], ['2026-04-06', 14],
     ])
     expect(dailyRemainingDemand(phased, 5)).toBeNull()
   })
@@ -71,8 +81,8 @@ describe('linear resource loading', () => {
       planned: [null, null], actual: [null, null], remaining: ['2026-04-01', '2026-04-03'],
     } })
     const daily = dailyRemainingDemand(phaseResourceLoading([assignment(), a], [calendar, additionalCalendar], '2026-03-31 16:00'))!
-    expect(daily.get(workDay('2026-04-01')!)?.get('m')).toBe(16)
-    expect(daily.get(workDay('2026-04-02')!)?.get('m')).toBe(10)
+    expect(daily.get(workDay('2026-04-01')!)?.get('m')).toBe(20)
+    expect(daily.get(workDay('2026-04-02')!)?.get('m')).toBe(14)
     expect([...daily.values()].reduce((sum, day) => sum + day.get('m')!, 0)).toBe(82)
   })
 
