@@ -34,12 +34,14 @@
         float {{ formatFloat(activity.recalc.stored.total_float_hrs, activity.calendar_hrs_per_day) }}{{ activity.recalc.differs.length ? ' (differs)' : activity.recalc.differs_known ? ' (the same)' : ' (whether it differs is not known)' }}.
       </p>
 
-      <div v-if="withNotes" class="dock-tabs" role="tablist">
+      <div v-if="withNotes || assignments.length" class="dock-tabs" role="tablist" aria-label="Activity detail views">
         <button role="tab" :aria-selected="tab === 'logic' ? 'true' : 'false'" :class="{ on: tab === 'logic' }" @click="tab = 'logic'">Relationships</button>
-        <button role="tab" :aria-selected="tab === 'notes' ? 'true' : 'false'" :class="{ on: tab === 'notes' }" @click="tab = 'notes'">Notes<em v-if="annotations[activity.task_id]"> ●</em></button>
+        <button v-if="withNotes" role="tab" :aria-selected="tab === 'notes' ? 'true' : 'false'" :class="{ on: tab === 'notes' }" @click="tab = 'notes'">Notes<em v-if="annotations[activity.task_id]"> ●</em></button>
+        <button v-if="assignments.length" type="button" role="tab" :aria-selected="tab === 'resources'"
+          :class="{ on: tab === 'resources' }" @click="tab = 'resources'">Resources</button>
       </div>
 
-      <div v-show="tab === 'logic' || !withNotes" class="dock-logic">
+      <div v-show="tab === 'logic'" class="dock-logic">
         <div v-for="side in sides" :key="side.key" class="dock-side">
           <h4 class="dock-side-title">{{ side.title }} <em>{{ side.items.length }}</em></h4>
           <div class="dock-scroll">
@@ -73,6 +75,8 @@
         </div>
       </div>
 
+      <ActivityResourceAssignments v-if="assignments.length && tab === 'resources'" :assignments="assignments" />
+
       <!-- Kept mounted (hidden, not removed) while the tables are shown, so a draft survives a look at the logic; it scrolls
            inside the fixed-height panel so its Save and Remove controls are always reachable. -->
       <div v-if="withNotes" v-show="tab === 'notes'" class="dock-notes">
@@ -90,11 +94,13 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, type PropType } from 'vue'
+import { defineComponent, inject, type PropType } from 'vue'
 import { formatDate, formatHours, formatFloat, formatLag, statusLabel } from '../utils/format'
 import { relTypeLabel, cstrLabel, displayStart, displayEnd } from '../utils/p6'
 import { markClass, markTitle } from '../utils/recalcMode'
 import AnnotationEditor from './AnnotationEditor.vue'
+import ActivityResourceAssignments from './ActivityResourceAssignments.vue'
+import { resourceAssignmentsKey, type ResourceAssignment } from '../utils/resources'
 import Icon from './Icon.vue'
 import type { Activity, Relationship } from '../types/schedule'
 import type { Annotations } from '../utils/annotations'
@@ -104,7 +110,8 @@ type EnrichedRel = Relationship & { activity: Activity | undefined }
 
 export default defineComponent({
   name: 'ActivityDetailDock',
-  components: { AnnotationEditor, Icon },
+  components: { AnnotationEditor, ActivityResourceAssignments, Icon },
+  setup() { return { resourceAssignmentsFor: inject(resourceAssignmentsKey, () => []) } },
   props: {
     activity: { type: Object as PropType<Activity | null>, default: null },
     // task_id → activity, for enriching predecessor/successor entries
@@ -119,9 +126,13 @@ export default defineComponent({
   },
   emits: ['close', 'select', 'jump', 'annotate', 'unannotate'],
   data() {
-    return { tab: 'logic' as 'logic' | 'notes' }
+    return { tab: 'logic' as 'logic' | 'notes' | 'resources' }
   },
   computed: {
+    assignments(): ResourceAssignment[] {
+      if (!this.activity) return []
+      return this.resourceAssignmentsFor(this.activity.task_id)
+    },
     // P6's percent-complete type: which progress measure the figure is.
     pctBasis(): string {
       const labels: Record<string, string> = { CP_Drtn: 'Duration % complete', CP_Units: 'Units % complete', CP_Phys: 'Physical % complete' }

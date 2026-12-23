@@ -1,0 +1,36 @@
+ERMHDR	23.12	2026-03-31	Project	SYNTHETIC-DEMO	XERlock
+%T	PROJECT
+%F	proj_id	proj_short_name	clndr_id	last_recalc_date	plan_start_date
+%R	1	RESOURCE-DEMO	1	2026-03-31 16:00	2026-03-27 08:00
+%T	CALENDAR
+%F	clndr_id	default_flag	clndr_name	proj_id	clndr_type	day_hr_cnt	week_hr_cnt	clndr_data
+%R	1	Y	Demo workweek	1	CA_Project	8	40	(0||CalendarData()((0||DaysOfWeek()((0||1()())(0||2()((0||0(s|08:00|f|16:00)())))(0||3()((0||0(s|08:00|f|16:00)())))(0||4()((0||0(s|08:00|f|16:00)())))(0||5()((0||0(s|08:00|f|16:00)())))(0||6()((0||0(s|08:00|f|16:00)())))(0||7()())))(0||Exceptions()((0||0(d|46111)())(0||1(d|46116)((0||0(s|08:00|f|16:00)())))))))
+%T	PROJWBS
+%F	wbs_id	proj_id	wbs_short_name	wbs_name	parent_wbs_id	seq_num
+%R	1	1	DEMO	Resource loading example		0
+%T	TASK
+%F	task_id	proj_id	wbs_id	clndr_id	task_code	task_name	status_code	task_type	complete_pct_type	target_drtn_hr_cnt	remain_drtn_hr_cnt	early_start_date	early_end_date	target_start_date	target_end_date	act_start_date	restart_date	reend_date
+%R	10	1	1	1	A100	Electrical first fix	TK_Active	TT_Task	CP_Units	56	40	2026-04-01 08:00	2026-04-06 16:00	2026-03-27 08:00	2026-04-06 16:00	2026-03-27 08:00	2026-04-01 08:00	2026-04-06 16:00
+%R	20	1	1	1	A200	Civil works	TK_NotStart	TT_Task	CP_Units	24	24	2026-04-03 08:00	2026-04-06 16:00	2026-04-03 08:00	2026-04-06 16:00
+%R	30	1	1	1	A300	Pipe delivery	TK_NotStart	TT_Task	CP_Units	8	8	2026-04-02 08:00	2026-04-02 16:00	2026-04-02 08:00	2026-04-02 16:00
+%R	40	1	1	1	A400	Supplier review	TK_NotStart	TT_Task	CP_Drtn	8	8	2026-04-03 08:00	2026-04-03 16:00	2026-04-03 08:00	2026-04-03 16:00
+%R	50	1	1	1	A500	Inspection	TK_NotStart	TT_Task	CP_Drtn	8	8	2026-04-06 08:00	2026-04-06 16:00	2026-04-06 08:00	2026-04-06 16:00
+%R	60	1	1	1	A600	Final clean	TK_NotStart	TT_Task	CP_Units	16	16	2026-05-04 08:00	2026-05-05 16:00	2026-05-04 08:00	2026-05-05 16:00
+%T	RSRC
+%F	rsrc_id	rsrc_short_name	rsrc_name	rsrc_type	unit_id
+%R	1	ELEC	Electrical crew	RT_Labor
+%R	2	CIVIL	Civil crew	RT_Labor
+%R	3	PIPE	Pipe stock	RT_Mat	7
+%R	4	OTHER	Supplier equipment	RT_Equip
+%R	5	SPARE	Back-up crew	RT_Labor
+%T	UMEASURE
+%F	unit_id	unit_abbrev	unit_name
+%R	7	m	Metres
+%T	TASKRSRC
+%F	taskrsrc_id	proj_id	task_id	rsrc_id	target_qty	act_reg_qty	act_ot_qty	remain_qty
+%R	1	1	10	1	84	10	4	70
+%R	2	1	20	2	20	0	0	20
+%R	3	1	30	3	500	0	0	500
+%R	4	1	40	4	0	0	0	0
+%R	5	1	60	2	30	0	0	30
+%E

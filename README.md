@@ -47,7 +47,7 @@ tracing rebuilds an activity's driving path link by link.*
 
 ## Features
 
-**The shell** - a sidebar grouping the thirteen views as *Programme* / *Analysis* / *Audit*, with
+**The shell** - a sidebar grouping the views as *Programme* / *Analysis* / *Audit*, with
 the project, its data date and the Health Check score always in view. Light and dark themes,
 both real, with the semantic state colours re-lit per theme so criticality never changes
 meaning. Works down to a phone, where the sidebar slides over from a hamburger.
@@ -173,6 +173,12 @@ meaning. Works down to a phone, where the sidebar slides over from a hamburger.
 - 4/8-week look-ahead window with remaining vs original durations
 - Duration-weighted S-curve: planned, earned (original less remaining duration) and forecast,
   anchored to the data date
+
+**Resources** - hours and assignment quantities from a P6 XER
+- Monthly and weekly histograms of remaining work, stacked by resource on activity calendars
+- Cumulative planned and actual quantities, with a selector for individual resources
+- Catalogue totals and a Resources tab in the activity panel for the original assignment quantities
+- Try the synthetic resource example from the Resources view after opening the standard sample
 
 **Calendars** - the check most tools can't do without P6
 ![Calendar viewer](docs/screenshots/calendars.png)

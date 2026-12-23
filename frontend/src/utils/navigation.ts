@@ -10,6 +10,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'gantt', label: 'Gantt chart' },
     { id: 'story', label: 'Critical path' },
     { id: 'progress', label: 'Progress' },
+    { id: 'resources', label: 'Resources' },
   ] },
   { label: 'Analysis', items: [
     { id: 'health', label: 'Health check' },

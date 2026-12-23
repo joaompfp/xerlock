@@ -462,6 +462,31 @@ additive or subtractive). It is the evidence-gathering step those methods start 
   - Spreading is linear in calendar time, not working time. At monthly resolution the
     difference is small, and the curve does not depend on calendar decoding.
 
+## Resource loading
+
+**Programme > Resources** reads `RSRC` and `TASKRSRC` from a P6 XER. The catalogue lists
+exported resources, including unassigned ones, and sums the displayed project's assignments by
+resource ID. Planned is `target_qty`; actual is `act_reg_qty` plus `act_ot_qty`; remaining is
+`remain_qty`. Labour and equipment quantities use hours, and materials keep their `UMEASURE`
+unit where exported. Zero-quantity assignments remain visible. Missing quantities, or quantities
+without a usable working window, are not treated as load.
+
+- **Histogram:** remaining quantity divided evenly over the assignment's remaining working days.
+  The dates are `restart_date` and `reend_date`, falling back to the activity's remaining dates,
+  then its stored early dates. The spread starts no earlier than the data date and excludes
+  completed work. Work can restart on the data-date day if working time remains in its window.
+  The activity's calendar governs working days, including holidays and overrides.
+  Months start on day one and weeks on Monday. Select a period to read the stack by resource.
+- **S-curve:** cumulative planned and recorded actual quantities. Planned uses the target dates
+  in the export, falling back to the activity's target dates. Actual uses assignment or activity
+  actual dates, ending at the reported finish or at the data date for ongoing work; actual never
+  extends past the data-date day where one is present. Both use the same working-day spread.
+
+The curves estimate when the file's quantities fall. They do not reconstruct P6's time-distributed
+actuals, custom curves or resource levelling. The default stack combines hourly assignments only.
+Single-resource views keep non-hour quantities separate. Totals can include known quantities that
+could not be dated; the view identifies those amounts. Parsing and calculations run in the browser.
+
 ## Microsoft Project files
 
 XERlock reads Microsoft Project files since 1.2.0: Project XML (File > Save As > XML, the

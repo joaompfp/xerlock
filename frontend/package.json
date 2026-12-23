@@ -3,7 +3,7 @@
   "description": "XERlock — self-hosted Primavera P6 .xer and Microsoft Project review tool: Gantt, critical path, health checks, progress, compare, and working copies with a hash manifest",
   "license": "AGPL-3.0-or-later",
   "private": true,
-  "version": "1.53.0",
+  "version": "1.54.0",
   "type": "module",
   "scripts": {
     "dev": "node scripts/prepare-standalone.mjs && vite",
@@ -30,7 +30,8 @@
     "check:health-history": "node scripts/ui-health-history.mjs",
     "check:fragnet": "node scripts/ui-fragnet.mjs",
     "check:halfstep-sequence": "node scripts/ui-halfstep-sequence.mjs",
-    "check:dock": "node scripts/ui-dock.mjs"
+    "check:dock": "node scripts/ui-dock.mjs",
+    "check:resources": "node scripts/ui-resources.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

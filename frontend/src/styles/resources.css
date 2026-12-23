@@ -1,0 +1,45 @@
+.resource-view { display: grid; gap: var(--space-4); min-width: 0; }
+.resource-panel { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); padding: var(--space-4); min-width: 0; }
+.resource-panel h2 { font: var(--text-h2); margin: 0; }
+.resource-panel > p { margin: var(--space-2) 0; }
+.resource-panel > p:last-child { margin-bottom: 0; }
+.resource-head, .resource-controls { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; min-width: 0; }
+.resource-select { display: grid; gap: var(--space-1); min-width: 0; font: var(--text-small); color: var(--ink-2); }
+.resource-controls .resource-select { width: min(335px, 100%); }
+.resource-select select { max-width: 100%; min-width: 0; min-height: 34px; padding: 4px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); background: var(--panel); font: inherit; }
+.period-toggle { display: flex; gap: var(--space-1); }
+.resource-view .btn-outline { transition: none; }
+.period-toggle button { min-height: 34px; }
+.period-toggle button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.resource-view :is(button, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.resource-peak { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin-top: var(--space-3); }
+.resource-peak span { font: var(--text-small); color: var(--ink-2); }
+.resource-peak strong { font: var(--text-h2); font-variant-numeric: tabular-nums; }
+.resource-caption { color: var(--ink-3); font: var(--text-small); }
+.resource-warning { color: var(--near); background: var(--near-soft); padding: var(--space-2); border-radius: var(--radius-sm); font: var(--text-small); }
+.resource-histogram { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px); align-items: start; gap: var(--space-4); margin-top: var(--space-3); }
+.resource-inspect { min-width: 0; }
+.resource-inspect select { width: 100%; }
+.resource-table-scroll { max-width: 100%; overflow: auto; margin: var(--space-2) 0; }
+.resource-table { border-collapse: collapse; width: 100%; font: var(--text-small); }
+.resource-table th, .resource-table td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--line-soft); }
+.resource-table thead th { background: var(--panel-2); color: var(--ink-2); white-space: nowrap; }
+.resource-table td.qty, .resource-table th.qty { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.resource-table .resource-selected { background: var(--accent-soft); }
+.resource-table .resource-name { display: block; font-weight: 400; overflow-wrap: anywhere; min-width: 14ch; }
+.resource-breakdown { margin-top: var(--space-2); }
+.resource-breakdown tbody th { overflow-wrap: anywhere; }
+.resource-chart-column { min-width: 0; }
+.resource-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: 0; margin: var(--space-1) 0 0; list-style: none; font: var(--text-small); color: var(--ink-2); overflow-wrap: anywhere; }
+.resource-breakdown i, .resource-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: var(--space-1); }
+.resource-link { color: var(--accent); background: none; padding: 0; border: 0; cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.resource-curve-values { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0; font: var(--text-small); }
+.resource-curve-values i { display: inline-block; width: 16px; border-top: 2px solid var(--mk-teal); margin: 0 var(--space-1) 3px 0; }
+.resource-curve-values .series-plan { border-top: 2px dashed var(--ink-3); }
+@media (max-width: 1000px) {
+  .resource-histogram { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+}
+@media print {
+  .resource-panel { break-inside: avoid; }
+  .resource-controls { display: none; }
+}

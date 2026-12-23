@@ -202,6 +202,11 @@
         <ProgressView :data="data" @jump="jumpToActivity" />
       </div>
 
+      <!-- Resources use the file's stored dates and quantities in either calculation mode. -->
+      <div v-if="opened.includes('resources') && resourceModel" v-show="tab === 'resources'" class="section section-full">
+        <ResourcesView :data="data" :model="resourceModel" :busy="loading" @sample="loadSample('resources')" />
+      </div>
+
       <!-- Health Check -->
       <div v-if="opened.includes('health')" v-show="tab === 'health'" class="section section-full">
         <HealthCheck
@@ -364,6 +369,8 @@ import recalcMode from './mixins/recalcMode'
 import ReviewView from './components/ReviewView.vue'
 import TableInspector from './components/TableInspector.vue'
 import ProgressView from './components/ProgressView.vue'
+import ResourcesView from './components/ResourcesView.vue'
+import { readResources, resourceAssignmentsKey, type ResourceData } from './utils/resources'
 import CompareView from './components/CompareView.vue'
 import RiskView from './components/RiskView.vue'
 import WhatIfView from './components/WhatIfView.vue'
@@ -427,8 +434,10 @@ function applyTheme(theme: Theme): void {
 export default defineComponent({
   name: 'App',
   mixins: [recalcMode],
-  components: { Icon, StartHere, RecalcBanner, CalcSettingsLine, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView, DocumentView },
-  provide() { return { explain: this.explain } },
+  components: { Icon, StartHere, RecalcBanner, CalcSettingsLine, NearCriticalWatchlist, UploadScreen, AppSidebar, WBSNode, CriticalPathGraph, GanttChart, HealthCheck, ProgressView, ResourcesView, CompareView, CalendarView, TableInspector, ActivityTable, ReviewView, RiskView, WhatIfView, WorkingCopyView, DocumentView },
+  provide() {
+    return { explain: this.explain, [resourceAssignmentsKey]: (taskId: number) => this.resourceModel?.byTask.get(taskId) ?? [] }
+  },
   data() {
     return {
       /** The views whose own content does not carry the 'Calculated under' line. */
@@ -528,6 +537,7 @@ export default defineComponent({
   },
   computed: {
     appVersion(): string { return APP_VERSION },
+    resourceModel(): ResourceData | null { return this.data ? readResources(this.data) : null },
     // The release notes of the version running, so a reviewer can tie a figure to the code behind it.
     releaseUrl(): string { return `https://github.com/joaompfp/xerlock/releases/tag/v${APP_VERSION}` },
     // Open review notes, ready to become P6 notebook topics in a working copy. Keyed by
@@ -696,16 +706,17 @@ export default defineComponent({
         clearInterval(stageTimer)
       }
     },
-    async loadSample(kind: 'xer' | 'xml' = 'xer') {
-      // The bundled demo schedule (fully synthetic), as a P6 export or as Project would
-      // save it — fetched from our own static assets and pushed through the exact same
-      // upload path as a user file.
+    async loadSample(kind: 'xer' | 'xml' | 'resources' = 'xer') {
+      // Synthetic demos use the same local parser as a file the user chooses.
       try {
-        const name = 'sample-schedule.' + kind
+        const name = kind === 'resources' ? 'sample-resources.xer' : 'sample-schedule.' + kind
         const res = await fetch(import.meta.env.BASE_URL + name)
+        if (!res.ok) throw new Error('Sample unavailable')
         const blob = await res.blob()
-        await this.uploadFile(new File([blob], name))
-        this.startHere = !!this.data && shouldShowStartHere(localStorage)
+        if (await this.uploadFile(new File([blob], name))) {
+          this.startHere = kind !== 'resources' && shouldShowStartHere(localStorage)
+          if (kind === 'resources') this.selectTab('resources')
+        }
       } catch {
         this.failLoad('Could not load the sample project.')
       }

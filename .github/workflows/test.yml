@@ -118,6 +118,8 @@ jobs:
         working-directory: frontend
       - run: npm run check:dock -- http://localhost:8000/
         working-directory: frontend
+      - run: npm run check:resources -- http://localhost:8000/
+        working-directory: frontend
       - name: Developer test programmes (a second server with them switched on)
         run: |
           cp examples/sample-schedule.xer "/tmp/Now v3.xer"

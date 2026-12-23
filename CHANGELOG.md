@@ -4,6 +4,15 @@ All notable changes to XERlock. Versions follow [Semantic Versioning](https://se
 a change to what an existing figure means, or to the API contract the frontend and saved
 snapshots rely on, is a major version.
 
+## [1.54.0] - 2026-12-23
+
+### Added
+- **Programme > Resources** for P6 XERs. Inspect monthly or Monday-to-Sunday stacks of remaining
+  quantities on the activity calendars, filter to a resource, and compare cumulative planned and
+  actual quantities. The catalogue lists exported resources and keeps zero-quantity assignments.
+  The activity panel has a Resources tab wherever the activity has assignments. The view and its
+  synthetic example run in the browser in both builds.
+
 ## [1.53.0] - 2026-12-15
 
 ### Changed
