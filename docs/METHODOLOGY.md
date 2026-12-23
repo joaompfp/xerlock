@@ -490,7 +490,9 @@ without a usable working window, are not treated as load.
     the resource calendar's working hours at the effective `RSRCRATE.max_qty_per_hr` rate.
     On the data-date day it uses working time after the data-date time. A day with work booked on an exported resource holiday can breach zero capacity. Unknown
     limits or calendars stay unassessed. A manual Max Units / Time override uses the same
-    resource calendar. Flags stay in hours when chart units or the display shift length change.
+    resource calendar. The check reads every hourly resource in the file, not the chart
+    selection, so the People filter cannot hide an equipment flag. Flags stay in hours when
+    display units or the shift length change.
 - **S-curve:** cumulative planned and recorded actual quantities. Planned uses the target dates
   in the export, falling back to the activity's target dates. Actual uses assignment or activity
   actual dates, ending at the reported finish or at the data date for ongoing work; actual never

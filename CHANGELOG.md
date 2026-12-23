@@ -13,7 +13,8 @@ snapshots rely on, is a major version.
   editable in this view and default to 8. The file and its assignment quantities stay unchanged.
 - **Daily capacity checks.** Periods flag demand above a resource's effective P6 limit and
   calendar availability. Inspect dates, excess hours and unknown capacities. A manual limit
-  overrides the file rate for this review. Display units and shift length do not change the check.
+  overrides the file rate for this review. The check covers the whole resource catalogue and is
+  unaffected by display units, the shift length or the People filter.
 
 ## [1.54.0] - 2026-12-23
 

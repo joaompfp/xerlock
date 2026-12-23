@@ -68,7 +68,7 @@
             :hours-per-person="hoursPerPerson" :capacity="capacity.get(inspected.start)" @inspect="inspectStart = $event" />
         </div>
         <p v-if="flagged.size" class="resource-caption resource-chart-key"><span aria-hidden="true"></span> Marked periods include a day over capacity.</p>
-        <p v-if="daily == null && !loading.rangeTooWide" class="resource-warning">This selection is too large for daily peaks and capacity checks. Choose an individual resource.</p>
+        <p v-if="catalogueDaily == null && !loading.rangeTooWide" class="resource-warning">This file is too large for daily peaks and capacity checks.</p>
         <p v-if="model.capacityPartial" class="resource-warning">The rate table is incomplete. Only manual limits are used for capacity.</p>
         <p v-if="people && reportingCalendar" class="resource-caption">Average crew uses {{ reportingCalendar.name }} as the reporting calendar. Peak day shows the largest estimated daily crew in the period.</p>
         <p class="resource-caption">Uses dates stored in the XER. Demand is spread over activity workdays. Capacity is checked per day on the resource calendar and does not change with display units.</p>
@@ -156,16 +156,17 @@ export default defineComponent({
     },
     phased() { return phaseResourceLoading(this.selected.flatMap(r => r.assignments), this.data.calendars, this.data.project.data_date) },
     loading(): ResourceLoading { return bucketResourceLoading(this.phased, this.grain) },
-    daily() { return this.loading.rangeTooWide ? null : dailyRemainingDemand(this.phased) },
+    cataloguePhased() { return phaseResourceLoading(this.model.resources.flatMap(r => r.assignments), this.data.calendars, this.data.project.data_date) },
+    catalogueDaily() { return dailyRemainingDemand(this.cataloguePhased) },
     capacity() {
-      return this.daily ? evaluateCapacity(this.daily, this.model.resources.map(r => r.resource), this.model.capacity,
+      return this.catalogueDaily ? evaluateCapacity(this.catalogueDaily, this.model.resources.map(r => r.resource), this.model.capacity,
         this.data.calendars, this.overrides, this.grain, this.data.project.data_date) : new Map<number, never>()
     },
     flagged(): Set<number> { return new Set([...this.capacity].filter(([, p]) => p.daysOver).map(([start]) => start)) },
     peakDays() {
-      if (!this.people || !this.daily) return new Map<number, never>()
-      const pools = new Set(this.selectable.map(r => r.resource.id))
-      return peakDemandByPeriod(this.daily, this.grain, pools)
+      if (!this.people || !this.catalogueDaily) return new Map<number, never>()
+      const pools = new Set(this.selected.map(r => r.resource.id))
+      return peakDemandByPeriod(this.catalogueDaily, this.grain, pools)
     },
     crew() { return this.people ? crewHistogram(this.rawHistogram, this.reportingCalendar, this.hoursPerPerson) : null },
     histogram(): ResourcePeriod[] { return this.crew?.periods ?? this.rawHistogram },
